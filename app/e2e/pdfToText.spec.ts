@@ -58,6 +58,15 @@ test('Unicode, column order, missing pages and UTF-8 download match the visible 
   if (process.env.PDF_TOOLS_VISUAL_DIR) await page.screenshot({ path: `${process.env.PDF_TOOLS_VISUAL_DIR}/text-export-${info.project.name}.png`, fullPage: true })
 })
 
+test('PT-IMP-007: the UTF-8 download keeps the normalized Unicode filename', async ({ page }) => {
+  await page.goto('pdf-to-text/')
+  await page.locator('input[type=file]').setInputFiles({ name: 'Re\u0301sume\u0301.報告📄.pdf', mimeType: 'application/pdf', buffer: await mixedPdf() })
+  await convert(page)
+  const result = await download(page)
+  expect(result.name).toBe('Résumé.報告📄.txt')
+  expect(new TextDecoder('utf-8', { fatal: true }).decode(result.bytes)).toContain(unicodeText)
+})
+
 test('scan-only PDFs produce an OCR notice without a blank file; invalid sources recover', async ({ page }) => {
   await page.goto('pdf-to-text/'); await choose(page, await readFile('../fixtures/pdf/F-008-scan-like.pdf'), 'scan.pdf')
   await page.getByRole('button', { name: 'Export text', exact: true }).click()

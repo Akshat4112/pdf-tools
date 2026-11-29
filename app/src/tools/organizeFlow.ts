@@ -1,3 +1,4 @@
+import { readableOutputStem } from '../security/fileNames'
 import { organizePdf, type OrganizePlanEntry } from '../engines/pdflib'
 import { openDocument, type PdfjsPage } from '../engines/pdfjs'
 import { runJob, CancelledError, type JobEvents } from '../jobs/orchestrator'
@@ -61,7 +62,7 @@ export function startOrganize(input: OrganizeInput, events: JobEvents = {}) {
       }
     } finally { await output.destroy() }
     check()
-    const stem = inp.file.displayName.replace(/\.[^.]*$/, '').replace(/[^\w.-]+/g, '_').slice(0, 50) || 'document'
+    const stem = readableOutputStem(inp.file.displayName, 'document')
     return verifyOutput({ name: `${stem}-${inp.mode === 'rotate' ? 'rotated' : 'organized'}.pdf`, mimeType: 'application/pdf', bytes, expectedPages: inp.plan.length })
   }, events)
 }

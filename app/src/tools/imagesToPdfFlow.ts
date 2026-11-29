@@ -1,3 +1,4 @@
+import { readableOutputStem } from '../security/fileNames'
 import { PDFDocument, clip, concatTransformationMatrix, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb } from 'pdf-lib'
 import { IMAGE_LIMITS, readImageMetadata } from '../engines/imageMetadata'
 import { openDocument } from '../engines/pdfjs'
@@ -66,7 +67,7 @@ export function startImagesToPdf(input: ImagesToPdfInput, events: JobEvents = {}
       }
     } finally { await output.destroy() }
     check()
-    const stem = (inp.images[0].displayName.split(/[\\/]/).pop() ?? '').replace(/\.[^.]*$/, '').replace(/[^\w.-]+/g,'_').slice(0,50) || 'images'
+    const stem = readableOutputStem(inp.images[0].displayName, 'images')
     return verifyOutput({ name: `${stem}-images.pdf`, mimeType: 'application/pdf', bytes, expectedPages: plans.length })
   }, events)
 }

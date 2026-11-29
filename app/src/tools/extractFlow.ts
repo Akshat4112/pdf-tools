@@ -9,6 +9,7 @@
  * The original file is never mutated (PT-PD-002 §3) — a new copy is written.
  */
 
+import { readableOutputStem } from '../security/fileNames'
 import { extractPages } from '../engines/pdflib'
 import { parsePageRanges } from '../lib/pageRanges'
 import { runJob, CancelledError } from '../jobs/orchestrator'
@@ -47,10 +48,7 @@ export function startExtract(
       const extracted = await extractPages(inp.file.bytes, pages)
       ctx.reportProgress(0.6, 'verifying output…')
 
-      const stem = (inp.file.displayName ?? 'document')
-        .replace(/\.[^.]*$/, '')
-        .replace(/[^\w.-]+/g, '_')
-        .slice(0, 50) || 'document'
+      const stem = readableOutputStem(inp.file.displayName ?? 'document', 'document')
 
       const out = await verifyOutput({
         name: `${stem}-extracted.pdf`,

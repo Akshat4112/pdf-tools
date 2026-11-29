@@ -10,6 +10,7 @@
  * this module owns the flow logic so both unit tests and UI share it.
  */
 
+import { readableOutputStem } from '../security/fileNames'
 import { mergePdfs } from '../engines/pdflib'
 import { runJob, runPageWise, CancelledError } from '../jobs/orchestrator'
 import type { Job, JobProgress } from '../jobs/orchestrator'
@@ -84,7 +85,7 @@ export function startMerge(
 /** Deterministic, collision-safe output name derived from the first input. */
 function outputNameFor(input: MergeInput): string {
   const first = input.files[0]?.displayName ?? 'document'
-  const stem = first.replace(/\.[^.]*$/, '').replace(/[^\w.-]+/g, '_').slice(0, 50) || 'merged'
+  const stem = readableOutputStem(first, 'merged')
   return `${stem}-merged.pdf`
 }
 

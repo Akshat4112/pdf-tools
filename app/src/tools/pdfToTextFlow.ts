@@ -1,3 +1,4 @@
+import { readableOutputStem } from '../security/fileNames'
 import { openDocument, type PdfjsDocument } from '../engines/pdfjs'
 import { CancelledError, runJob, type JobEvents } from '../jobs/orchestrator'
 import { verifyOutput, type VerifiedOutput } from '../outputs/verify'
@@ -82,7 +83,7 @@ export function startPdfToText(input: PdfToTextInput, events: JobEvents = {}) {
       const readback = encoder.encode(decoded)
       if (readback.length !== bytes.length || !readback.every((value, index) => value === bytes[index])) throw toolError('E-OUT-01', 'The text file did not pass UTF-8 verification.', 'retry-job')
       ctx.reportProgress(0.95, 'Verifying UTF-8 text')
-      const stem = meta.displayName.replace(/\.[^.]*$/, '').replace(/[^\w.-]+/g, '_').slice(0, 60) || 'document'
+      const stem = readableOutputStem(meta.displayName, 'document', 60)
       const output = await verifyOutput({ name: `${stem}.txt`, mimeType: 'text/plain', bytes })
       check()
       return { ...report, kind: 'text', output }

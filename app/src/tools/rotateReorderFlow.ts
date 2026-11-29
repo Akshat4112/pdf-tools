@@ -14,6 +14,7 @@
  * readback through the independent reader.
  */
 
+import { readableOutputStem } from '../security/fileNames'
 import { organizePdf, type OrganizePlanEntry } from '../engines/pdflib'
 import { parsePageRanges } from '../lib/pageRanges'
 import { runJob, CancelledError } from '../jobs/orchestrator'
@@ -131,10 +132,7 @@ export function startRotate(
       const result = await organizePdf(inp.file.bytes, plan)
       ctx.reportProgress(0.7, 'verifying output…')
 
-      const stem = (inp.file.displayName ?? 'document')
-        .replace(/\.[^.]*$/, '')
-        .replace(/[^\w.-]+/g, '_')
-        .slice(0, 50) || 'document'
+      const stem = readableOutputStem(inp.file.displayName ?? 'document', 'document')
 
       const out = await verifyOutput({
         name: `${stem}-rotated.pdf`,
@@ -196,10 +194,7 @@ export function startReorder(
       const result = await organizePdf(inp.file.bytes, plan)
       ctx.reportProgress(0.7, 'verifying output…')
 
-      const stem = (inp.file.displayName ?? 'document')
-        .replace(/\.[^.]*$/, '')
-        .replace(/[^\w.-]+/g, '_')
-        .slice(0, 50) || 'document'
+      const stem = readableOutputStem(inp.file.displayName ?? 'document', 'document')
 
       const out = await verifyOutput({
         name: `${stem}-reordered.pdf`,
