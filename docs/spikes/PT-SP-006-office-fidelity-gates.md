@@ -1,6 +1,6 @@
 # PT-SP-006 — Browser Office conversion fidelity gate (initial evaluation protocol)
 
-Status: **in progress — protocol only, no engine approved**. This is a bounded first slice of the existing PT-SP-006 task, not a new backlog item or a release commitment.
+Status: **in progress — no browser engine approved**. The synthetic LibreOffice baseline records evidence for selected fixture slices only. It does not enable a browser feature or create a release commitment.
 
 ## Scope and constraints
 
@@ -45,6 +45,19 @@ Use generated documents with invented content only; keep originals and expected 
 | PDF → DOCX | Text reconstruction, not faithful editing | **Unverified** — reading order and layout loss must be disclosed |
 | PDF → XLSX | User-reviewed table reconstruction | **Unverified** — formula-injection defenses mandatory |
 | PDF → PPTX | One rasterized image per page | **Unverified** — explicitly non-editable output |
+
+## Current independent renderer baseline
+
+Generate the synthetic corpus and run the benchmark:
+
+```sh
+python3 scripts/generate_office_probes.py
+python3 scripts/generate_office_probes.py --check
+python3 scripts/benchmark_office_rendering.py
+```
+
+The Office probe workflow runs these commands using LibreOffice and Poppler.
+The report records each generated source's SHA-256, the renderer version, PDF text readback and text geometry. The bounded O-05 spreadsheet slice independently checks that the source contains merge A1:B1, hidden row 3 and print area A1:B4. The PDF must contain the merged heading, both visible-column markers and the marker on the print boundary, omit the hidden-row and outside-print-area sentinels, and fit on one landscape page with no extracted words outside its bounds. The workflow fails if this readback or geometry capture fails. This verifies one print-area and hidden-row case; charts, visual merged-cell geometry, typed formula fidelity and browser conversion remain unverified.
 
 ## Remaining mandatory PT-SP-006 work
 

@@ -51,6 +51,44 @@ def common(kind: str, main: str, content_type: str, extra_overrides: tuple[tuple
         ),
     }
 
+def complex_spreadsheet(path: Path) -> None:
+    """Generate O-05's synthetic merge, hidden-row and print-area slice."""
+    parts = common(
+        "officeDocument", "xl/workbook.xml",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+        (("xl/worksheets/sheet1.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"),),
+    )
+    parts["xl/workbook.xml"] = xml(
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<sheets><sheet name="PrintProbe" sheetId="1" r:id="rId1"/></sheets>'
+        '<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'
+        'PrintProbe!$A$1:$B$4</definedName></definedNames></workbook>'
+    )
+    parts["xl/_rels/workbook.xml.rels"] = xml(
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+        'Target="worksheets/sheet1.xml"/></Relationships>'
+    )
+    def cell(address: str, token: str) -> str:
+        return f'<c r="{address}" t="inlineStr"><is><t>{token}</t></is></c>'
+
+    parts["xl/worksheets/sheet1.xml"] = xml(
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<dimension ref="A1:D7"/><cols><col min="1" max="4" width="24" customWidth="1"/></cols><sheetData>'
+        f'<row r="1">{cell("A1", "MergedHeading")}</row>'
+        f'<row r="2">{cell("A2", "VisibleLeft")}{cell("B2", "VisibleRight")}'
+        f'{cell("D2", "OutsidePrintColumns")}</row>'
+        f'<row r="3" hidden="1">{cell("A3", "HiddenRowSentinel")}</row>'
+        f'<row r="4">{cell("B4", "PrintAreaEdge")}</row>'
+        f'<row r="7">{cell("A7", "OutsidePrintRows")}</row>'
+        '</sheetData><mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>'
+        '<pageMargins left="0.5" right="0.5" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>'
+        '<pageSetup paperSize="1" orientation="landscape"/></worksheet>'
+    )
+    archive(path, parts)
+
+
 def generate() -> list[dict]:
     doc = OUT / "O-01-basic.docx"
     parts = common("officeDocument", "word/document.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml")
@@ -78,6 +116,9 @@ def generate() -> list[dict]:
         '<c r="B1"><v>42</v></c></row></sheetData></worksheet>'
     )
     archive(book, parts)
+
+    complex_book = OUT / "O-05-print-area.xlsx"
+    complex_spreadsheet(complex_book)
 
     deck = OUT / "O-06-basic.pptx"
     parts = common("officeDocument", "ppt/presentation.xml", "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml", (("ppt/slides/slide1.xml", "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"),))
@@ -108,6 +149,13 @@ def generate() -> list[dict]:
     return [
         {"id": "O-01", "file": doc, "expected": {"text": MARKER}},
         {"id": "O-04", "file": book, "expected": {"sheet": "Probe", "A1": "Probe", "B1": "42"}},
+        {"id": "O-05", "file": complex_book, "expected": {
+            "sheet": "PrintProbe", "print_area": "A1:B4", "merged_range": "A1:B1", "hidden_row": 3,
+            "cell_text": {
+                "A1": "MergedHeading", "A2": "VisibleLeft", "B2": "VisibleRight", "D2": "OutsidePrintColumns",
+                "A3": "HiddenRowSentinel", "B4": "PrintAreaEdge", "A7": "OutsidePrintRows",
+            },
+        }},
         {"id": "O-06", "file": deck, "expected": {"slides": 1, "text": "Office slide probe"}},
     ]
 
@@ -123,7 +171,7 @@ def verify(path: Path, fixture_id: str) -> None:
                 ET.fromstring(z.read(name))
         content_types = ET.fromstring(z.read("[Content_Types].xml"))
         overrides = {node.attrib["PartName"]: node.attrib["ContentType"] for node in content_types.findall("{http://schemas.openxmlformats.org/package/2006/content-types}Override")}
-        if fixture_id == "O-04":
+        if fixture_id in {"O-04", "O-05"}:
             assert overrides.get("/xl/worksheets/sheet1.xml") == "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
         elif fixture_id == "O-06":
             assert overrides.get("/ppt/slides/slide1.xml") == "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
@@ -136,6 +184,19 @@ def verify(path: Path, fixture_id: str) -> None:
             root = ET.fromstring(z.read("xl/worksheets/sheet1.xml"))
             assert root.find(".//x:c[@r='A1']/x:is/x:t", NS).text == "Probe"
             assert root.find(".//x:c[@r='B1']/x:v", NS).text == "42"
+        elif fixture_id == "O-05":
+            root = ET.fromstring(z.read("xl/workbook.xml"))
+            assert root.find(".//x:sheet", NS).attrib["name"] == "PrintProbe"
+            name = root.find(".//x:definedName[@name='_xlnm.Print_Area']", NS)
+            assert name is not None and name.attrib["localSheetId"] == "0" and name.text == "PrintProbe!$A$1:$B$4"
+            root = ET.fromstring(z.read("xl/worksheets/sheet1.xml"))
+            assert [node.attrib["ref"] for node in root.findall(".//x:mergeCell", NS)] == ["A1:B1"]
+            assert [node.attrib["r"] for node in root.findall(".//x:row[@hidden='1']", NS)] == ["3"]
+            assert root.find("x:pageSetup", NS).attrib["orientation"] == "landscape"
+            assert {node.attrib["r"]: node.find("x:is/x:t", NS).text for node in root.findall(".//x:c", NS)} == {
+                "A1": "MergedHeading", "A2": "VisibleLeft", "B2": "VisibleRight", "D2": "OutsidePrintColumns",
+                "A3": "HiddenRowSentinel", "B4": "PrintAreaEdge", "A7": "OutsidePrintRows",
+            }
         elif fixture_id == "O-06":
             root = ET.fromstring(z.read("ppt/presentation.xml"))
             assert len(root.findall(".//{http://schemas.openxmlformats.org/presentationml/2006/main}sldId")) == 1

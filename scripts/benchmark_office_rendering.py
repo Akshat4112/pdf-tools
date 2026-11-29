@@ -7,7 +7,9 @@ than silently treated as successful conversions.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -18,12 +20,18 @@ from xml.etree.ElementTree import ParseError
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "fixtures" / "office"
 REPORT = CORPUS / "renderer-report.json"
-FIXTURES = ("O-01-basic.docx", "O-04-basic.xlsx", "O-06-basic.pptx", "O-02-table-columns.docx")
+DOCX_SLICE = "O-02-table-columns.docx"
+PRINT_AREA_SLICE = "O-05-print-area.xlsx"
+FIXTURES = ("O-01-basic.docx", "O-04-basic.xlsx", "O-06-basic.pptx", DOCX_SLICE, PRINT_AREA_SLICE)
 EXPECTED = {
-    "O-02-table-columns.docx": ["TableAlpha", "TableBeta", "ColumnLeft", "ColumnRight"],
+    DOCX_SLICE: ["TableAlpha", "TableBeta", "ColumnLeft", "ColumnRight"],
     "O-01-basic.docx": ["Synthetic", "office probe"],
     "O-04-basic.xlsx": ["Probe", "42"],
     "O-06-basic.pptx": ["Office slide probe"],
+    PRINT_AREA_SLICE: ["MergedHeading", "VisibleLeft", "VisibleRight", "PrintAreaEdge"],
+}
+EXCLUDED = {
+    PRINT_AREA_SLICE: ["HiddenRowSentinel", "OutsidePrintColumns", "OutsidePrintRows"],
 }
 
 
@@ -56,18 +64,35 @@ def complex_docx(path: Path) -> None:
 
 def benchmark() -> dict:
     results = []
+    renderer = shutil.which("libreoffice") or shutil.which("soffice")
+    renderer_version = None
+    if renderer:
+        try:
+            version = command([renderer, "--version"], timeout=15)
+            if version.returncode == 0:
+                renderer_version = version.stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            pass
     with tempfile.TemporaryDirectory(prefix="office-probe-") as tmp:
         output = Path(tmp) / "pdf"
         output.mkdir()
         profile = Path(tmp) / "lo-profile"
-        complex_source = Path(tmp) / "O-02-table-columns.docx"
+        complex_source = Path(tmp) / DOCX_SLICE
         complex_docx(complex_source)
         for name in FIXTURES:
             source = complex_source if name == complex_source.name else CORPUS / name
-            record = {"fixture": name, "renderer": "LibreOffice headless", "status": "unverified"}
+            record = {
+                "fixture": name,
+                "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+                "renderer": "LibreOffice headless",
+                "renderer_version": renderer_version,
+                "status": "unverified",
+            }
             try:
+                if not renderer:
+                    raise FileNotFoundError("libreoffice or soffice not found")
                 proc = command([
-                    "libreoffice", "-env:UserInstallation=" + profile.as_uri(),
+                    renderer, "-env:UserInstallation=" + profile.as_uri(),
                     "--headless", "--convert-to", "pdf", "--outdir", str(output), str(source)
                 ])
                 pdf = output / (source.stem + ".pdf")
@@ -87,12 +112,29 @@ def benchmark() -> dict:
                                         extracted.returncode == 0 and record["page_count"] and
                                         all(record["expected_text_checks"].values())
                                         else "text_readback_failed")
+                    if name == PRINT_AREA_SLICE:
+                        record["excluded_text_checks"] = {token: token not in text for token in EXCLUDED[name]}
+                        record["expected_page_count"] = 1
+                        record["status"] = (
+                            "print_area_readback_pass" if record["status"] == "text_readback_pass"
+                            and record["page_count"] == record["expected_page_count"]
+                            and all(record["excluded_text_checks"].values())
+                            else "print_area_readback_failed"
+                        )
                     try:
                         bbox = command(["pdftotext", "-bbox", str(pdf), "-"])
                         if bbox.returncode != 0:
                             raise ValueError("Poppler bbox extraction failed")
                         record["text_geometry"] = measure(bbox.stdout)
                         record["geometry_status"] = "measured"
+                        if name == PRINT_AREA_SLICE:
+                            pages = record["text_geometry"]["pages"]
+                            record["expected_geometry_checks"] = {
+                                "one_landscape_page": len(pages) == 1 and pages[0]["width_pt"] > pages[0]["height_pt"],
+                                "no_off_page_words": all(page["outside_page_words"] == 0 for page in pages),
+                            }
+                            if not all(record["expected_geometry_checks"].values()):
+                                record["status"] = "print_area_readback_failed"
                     except (ValueError, ParseError, OSError, subprocess.TimeoutExpired) as exc:
                         record["geometry_status"] = "measurement_failed"
                         record["geometry_diagnostic"] = str(exc)[:500]
@@ -101,18 +143,22 @@ def benchmark() -> dict:
                 record["diagnostic"] = str(exc)[:500]
             results.append(record)
     return {
-        "scope": "Synthetic basic and table/column OOXML to PDF through LibreOffice on CI Linux",
+        "scope": "Synthetic basic, Word table/column and spreadsheet print-area OOXML to PDF through LibreOffice",
         "limitations": [
             "Not a browser-only conversion benchmark",
             "Not Microsoft Office compatibility evidence",
             "Text extraction is not visual-layout or font fidelity",
-            "Table and column text readback does not establish structural fidelity; charts, print areas and scans not yet tested"
+            "The spreadsheet probe checks print-area and hidden-row text exclusion, not visual merge fidelity; charts and scans are not tested"
         ],
         "results": results,
     }
 
 
 if __name__ == "__main__":
-    assert all((CORPUS / name).is_file() for name in FIXTURES if name != "O-02-table-columns.docx"), "Generate fixtures first"
-    REPORT.write_text(json.dumps(benchmark(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert all((CORPUS / name).is_file() for name in FIXTURES if name != DOCX_SLICE), "Generate fixtures first"
+    report = benchmark()
+    REPORT.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(REPORT.read_text(encoding="utf-8"))
+    spreadsheet = next(result for result in report["results"] if result["fixture"] == PRINT_AREA_SLICE)
+    if spreadsheet["status"] != "print_area_readback_pass" or spreadsheet.get("geometry_status") != "measured":
+        raise SystemExit("O-05 synthetic print-area baseline failed; see renderer-report.json")
