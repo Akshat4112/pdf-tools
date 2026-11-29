@@ -10,6 +10,7 @@
  * — the flow proves the remainder equals [1..pageCount] minus selection.
  */
 
+import { readableOutputStem } from '../security/fileNames'
 import { deletePages } from '../engines/pdflib'
 import { parsePageRanges } from '../lib/pageRanges'
 import { runJob, CancelledError } from '../jobs/orchestrator'
@@ -76,10 +77,7 @@ export function startDelete(
       if (ctx.isCancelled()) throw new CancelledError()
       ctx.reportProgress(0.6, 'verifying output…')
 
-      const stem = (inp.file.displayName ?? 'document')
-        .replace(/\.[^.]*$/, '')
-        .replace(/[^\w.-]+/g, '_')
-        .slice(0, 50) || 'document'
+      const stem = readableOutputStem(inp.file.displayName ?? 'document', 'document')
 
       const out = await verifyOutput({
         name: `${stem}-pages-removed.pdf`,

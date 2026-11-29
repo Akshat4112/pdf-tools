@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sanitizeFileName, safeDownloadName } from '../security/fileNames'
+import { readableOutputStem, sanitizeFileName, safeDownloadName } from '../security/fileNames'
 import { FileSession } from '../session/fileSession'
 import { validateFile } from '../validation/validate'
 import { buildZip, verifyOutput, zipEntryName } from '../outputs/verify'
@@ -17,6 +17,15 @@ describe('PT-SEC-001 filename boundaries', () => {
   ])('normalizes %j at the selection boundary', (raw, expected) => {
     expect(sanitizeFileName(raw)).toBe(expected)
     expect(validateFile(raw, pdf, 'pdf').displayName).toBe(expected)
+  })
+
+  it('keeps readable NFC stems, multiple dots and whole Unicode characters for generated outputs', () => {
+    expect(readableOutputStem('Re\u0301sume\u0301.報告📄.pdf')).toBe('Résumé.報告📄')
+    expect(readableOutputStem('report\u202e.2026\u2069.pdf')).toBe('report.2026')
+    expect(readableOutputStem('', 'images')).toBe('images')
+    const long = readableOutputStem('📄'.repeat(80) + '.pdf')
+    expect(long).toBe('📄'.repeat(50))
+    expect(safeDownloadName(long + '-merged.pdf', 'application/pdf')).toBe(long + '-merged.pdf')
   })
 
   it('uses the same policy when storing supported input files', () => {

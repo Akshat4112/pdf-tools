@@ -152,14 +152,16 @@ test('PT-IMP-007: Unicode archive names and same-name inputs roundtrip', async (
   const other = await PDFDocument.create()
   other.addPage([320, 432])
   await pick(page, [
-    { name: 'same.pdf', mimeType: 'application/pdf', buffer },
-    { name: 'same.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await other.save()) },
+    { name: 'Re\u0301sume\u0301.報告📄.pdf', mimeType: 'application/pdf', buffer },
+    { name: 'Re\u0301sume\u0301.報告📄.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await other.save()) },
   ])
   await page.getByRole('button', { name: 'Merge PDFs', exact: true }).click()
   await expect(result).toBeVisible()
   const merging = page.waitForEvent('download')
   await result.getByRole('button', { name: /^Download / }).click()
-  const merged = await PDFDocument.load(await readFile((await (await merging).path())!))
+  const mergeDownload = await merging
+  expect(mergeDownload.suggestedFilename()).toBe('Résumé.報告📄-merged.pdf')
+  const merged = await PDFDocument.load(await readFile((await mergeDownload.path())!))
   expect(merged.getPages().map(p => p.getWidth())).toEqual([288, 300, 320])
 })
 

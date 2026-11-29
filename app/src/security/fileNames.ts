@@ -30,6 +30,14 @@ export function sanitizeFileName(raw: string, fallback = 'document'): string {
   return name.replace(/[\s.]+$/g, '') || 'document'
 }
 
+/** Keep the readable Unicode input stem, leaving room for an operation suffix.
+ * The final MIME-bound download check still enforces the full filename limits. */
+export function readableOutputStem(raw: string, fallback = 'document', maxCodePoints = 50): string {
+  const stem = sanitizeFileName(raw, fallback).replace(/\.[^.]*$/, '')
+  const bounded = Array.from(stem).slice(0, maxCodePoints).join('').trimEnd()
+  return bounded || fallback
+}
+
 const EXTENSIONS: Readonly<Record<string, string>> = {
   'application/pdf': 'pdf', 'application/zip': 'zip', 'text/plain': 'txt',
   'image/jpeg': 'jpg', 'image/png': 'png',

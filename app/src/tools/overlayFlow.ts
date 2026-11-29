@@ -1,3 +1,4 @@
+import { readableOutputStem } from '../security/fileNames'
 import { concatTransformationMatrix, degrees, popGraphicsState, pushGraphicsState, rgb, type PDFDocument, type PDFFont } from 'pdf-lib'
 import { loadWritable } from '../engines/pdflib'
 import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
@@ -80,7 +81,7 @@ export function startOverlay(input: OverlayInput, events: JobEvents = {}) {
         ctx.reportProgress(0.65+0.3*(index+1)/expected.length,`Verified page ${sourcePages[index]}`)
       }
       check()
-      const stem=metadata.displayName.replace(/\.[^.]*$/,'').replace(/[^\w.-]+/g,'_').slice(0,50)||'document'
+      const stem = readableOutputStem(metadata.displayName, 'document')
       const output=await verifyOutput({name:`${stem}-${request.mode==='page-numbers'?'numbered':'watermarked'}.pdf`,mimeType:'application/pdf',bytes,expectedPages:sourcePages.length})
       return {output,appliedPages:selected,totalPages:count,previewPage:request.previewPage,previewText:plans.find(plan=>plan.page===(request.previewPage??1))?.text}
     } finally {clearInterval(monitor);await source?.destroy();await result?.destroy()}
