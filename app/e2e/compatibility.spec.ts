@@ -126,6 +126,88 @@ test('PT-QA-002: selection quota and two-tab isolation', async ({ page, context 
   }
 })
 
+test('PT-QA-002: cancel a 300-page merge without disrupting a second tab', async ({ page, context }) => {
+  test.setTimeout(90_000)
+  const syntheticPdf = async (pages: number, width: number) => {
+    const pdf = await PDFDocument.create()
+    for (let i = 0; i < pages; i++) pdf.addPage([width, 432])
+    return Buffer.from(await pdf.save())
+  }
+  // Exercise the published page budget independently of the 50 MiB size check.
+  // Distinct widths let us verify the second tab did not consume the first tab's files.
+  const [longA, longB, shortA, shortB] = await Promise.all([
+    syntheticPdf(150, 288), syntheticPdf(150, 300),
+    syntheticPdf(1, 312), syntheticPdf(1, 324),
+  ])
+  const failures: string[] = []
+  const other = await context.newPage()
+  const results = (target: Page) => target.getByRole('region', { name: 'Results', exact: true })
+  const merge = (target: Page) => target.getByRole('button', { name: 'Merge PDFs', exact: true })
+  const cancelled = page.getByRole('status', { name: 'Cancelled', exact: true })
+  for (const [label, target] of [['first', page], ['second', other]] as const) {
+    target.on('crash', () => failures.push(label + ' tab crashed'))
+    target.on('pageerror', error => failures.push(label + ': ' + error.message))
+  }
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  let blocked = 0
+  const pauseWorker = async (route: import('@playwright/test').Route) => {
+    blocked++
+    await gate
+    await route.continue()
+  }
+  try {
+    await Promise.all([page.goto('merge/'), other.goto('merge/')])
+    await pick(page, [
+      { name: 'synthetic-long-a.pdf', mimeType: 'application/pdf', buffer: longA },
+      { name: 'synthetic-long-b.pdf', mimeType: 'application/pdf', buffer: longB },
+    ])
+    await pick(other, [
+      { name: 'synthetic-short-a.pdf', mimeType: 'application/pdf', buffer: shortA },
+      { name: 'synthetic-short-b.pdf', mimeType: 'application/pdf', buffer: shortB },
+    ])
+
+    // Delay only this tab's real PDF worker. The other tab completes while that
+    // request is held, without racing a timer or making an external request.
+    await page.route('**/assets/pdf.worker.min.mjs', pauseWorker)
+    await merge(page).click()
+    await expect.poll(() => blocked).toBeGreaterThan(0)
+    await expect(page.getByRole('region', { name: 'Processing', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(cancelled).toBeVisible()
+
+    await merge(other).click()
+    await expect(results(other)).toBeVisible()
+    const readMerged = async (target: Page) => {
+      const pending = target.waitForEvent('download')
+      await results(target).getByRole('button', { name: /^Download / }).click()
+      return PDFDocument.load(await readFile((await (await pending).path())!))
+    }
+    const independent = await readMerged(other)
+    expect(independent.getPages().map(p => p.getWidth())).toEqual([312, 324])
+    await expect(results(page)).toHaveCount(0)
+
+    release()
+    await page.unrouteAll({ behavior: 'wait' })
+    await expect(cancelled).toBeVisible()
+    await expect(results(page)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Adjust settings', exact: true }).click()
+    await expect(page.locator('.file-row')).toHaveCount(2)
+    await merge(page).click()
+    await expect(results(page)).toBeVisible({ timeout: 30_000 })
+    const retried = await readMerged(page)
+    expect(retried.getPageCount()).toBe(300)
+    expect([retried.getPage(0).getWidth(), retried.getPage(149).getWidth(),
+      retried.getPage(150).getWidth(), retried.getPage(299).getWidth()]).toEqual([288, 288, 300, 300])
+    await expect(results(other)).toBeVisible()
+    expect(failures).toEqual([])
+  } finally {
+    release()
+    if (!page.isClosed()) await page.unroute('**/assets/pdf.worker.min.mjs', pauseWorker)
+    if (!other.isClosed()) await other.close()
+  }
+})
+
 test('PT-IMP-007: Unicode archive names and same-name inputs roundtrip', async ({ page }) => {
   test.setTimeout(90_000)
   const doc = await PDFDocument.create()

@@ -5,6 +5,7 @@ Status: **Automated compatibility in progress; manual support sign-off pending.*
 ## Evidence and boundaries
 
 - `app/e2e/compatibility.spec.ts` tests keyboard shortcut/focus, language switching, functional merge-download/readback/reset, 50 MiB size rejection, and isolation between two tabs on synthetic documents.
+- The automated two-tab cancellation probe pauses the real PDF worker in one tab with 300 synthetic pages, cancels that job, verifies an independent two-page download in the other tab, and retries the first tab with full page-count and boundary readback. This is a page-budget regression, not 50 MiB or low-memory device sign-off.
 - `app/playwright.compat.config.ts` runs the same test against installed Chromium, Firefox, and WebKit on Linux, plus Pixel 7 (Chromium) and iPhone 13 (WebKit) *emulation*. These emulations use desktop-class browser binaries, not Android Chrome or iOS Safari.
 - `.github/workflows/compatibility.yml` runs on exact PR/push commits. It must be green *alongside*, not instead of, the existing full R1 Chromium matrix and the independent-output QA suite.
 - Existing R1 checks cover 14 shipped tools, processing cancellation, failure recovery, quotas, responsive 320/390/768/1440 layouts, contrast, reduced motion, local data/network/storage audit, keyboard, and synthetic downloads. Cite the exact commit/run before declaring support.
