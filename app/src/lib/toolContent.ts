@@ -202,10 +202,10 @@ export const TOOL_CONTENT = {
     "steps": [
       "Choose a PDF and select Inspect PDF.",
       "Review the summary, metadata and document indicators.",
-      "Browse the page-dimension table when a full report is available."
+      "Browse the page-dimension table or enter a new title or author if the PDF is eligible."
     ],
-    "formats": "One PDF in; an on-screen information report. No modified PDF is produced.",
-    "limit": "Up to 50 MB and 300 pages for normal inspection. Password-protected files show a limited report; password entry and certificate validation are not supported.",
+    "formats": "One PDF in; an on-screen report and optional title/author edit in a new PDF copy. Editing is not full sanitization.",
+    "limit": "Up to 50 MB and 300 pages for normal inspection. Password-protected files show a limited report. Encrypted PDFs and documents with signature indicators or document-level XMP are inspection only. Password entry and certificate validation are not supported.",
     "example": "Inspect a synthetic 3-page PDF to compare each page’s visible size and rotation. Dimensions are shown in points and millimetres.",
     "faq": {
       "question": "Do metadata and signature indicators prove authenticity?",

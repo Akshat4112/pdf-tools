@@ -196,9 +196,9 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
   {
     id: 'doc-info', featureId: 'PT-FT-014', title: 'Document information',
-    description: 'Inspect page count, dimensions, metadata and indicators.',
-    acceptedInputs: ['pdf'], outputKind: 'view', engines: ['pdfjs'],
-    readOnly: true, route: '/doc-info',
+    description: 'Inspect pages and metadata, or edit the title and author in a PDF copy.',
+    acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
+    readOnly: false, route: '/doc-info',
     category: 'view',
     implemented: true,
   },

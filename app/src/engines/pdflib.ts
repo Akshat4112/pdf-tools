@@ -13,7 +13,7 @@
 import type { PDFDocument } from 'pdf-lib'
 import { QUOTAS, toOffsetZeroU8, toolError } from '../registry'
 
-export async function loadWritable(data: Uint8Array | ArrayBuffer): Promise<PDFDocument> {
+export async function loadWritable(data: Uint8Array | ArrayBuffer, options: { updateMetadata?: boolean } = {}): Promise<PDFDocument> {
   const bytes = toOffsetZeroU8(data instanceof Uint8Array ? data : new Uint8Array(data))
   if (bytes.byteLength === 0) {
     throw toolError('E-INPUT-03', 'The file is empty.', 'retry-file')
@@ -27,7 +27,7 @@ export async function loadWritable(data: Uint8Array | ArrayBuffer): Promise<PDFD
   }
   try {
     const { PDFDocument } = await import('pdf-lib')
-    return await PDFDocument.load(bytes, { ignoreEncryption: false })
+    return await PDFDocument.load(bytes, { ignoreEncryption: false, ...options })
   } catch (err) {
     const msg = String((err as Error).message ?? err)
     if (/encrypt/i.test(msg)) {
