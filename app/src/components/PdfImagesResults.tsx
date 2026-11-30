@@ -2,7 +2,7 @@ import { useLocale } from '../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PdfToImagesOutcome, VerifiedPageImage } from '../tools/pdfToImagesFlow'
 import type { VerifiedOutput } from '../outputs/verify'
-import { WorkspaceCleanupNote } from './ToolScreens'
+import { MobileDownloadHint, WorkspaceCleanupNote } from './ToolScreens'
 import { usePanelHeading } from './usePanelHeading'
 import { formatBytes } from './format'
 
@@ -50,6 +50,7 @@ export function PdfImagesResults({ outcome, onDownload, onAdjust, onReset, onExi
     <h2 ref={heading} tabIndex={-1} className="panel-title">{german ? "Fertig – deine Bilder sind bereit" : "Done — your images are ready"}</h2>
     <p className="panel-summary">{german ? `${outcome.images.length} Bilder und eine ZIP-Datei wurden erstellt und geprüft. Angezeigt werden die tatsächlichen Downloadgrößen.` : `${outcome.images.length} image${outcome.images.length === 1 ? '' : 's'} and the ZIP were generated and verified. Sizes below are the actual download sizes.`}</p>
     <p className="panel-hint" role="status">{german ? "Deine Dateien sind bereit. Vorschaubilder laden separat und sind für den Download nicht erforderlich." : "Your result is ready to download. Image previews load separately and are not required for downloading."}</p>
+    <MobileDownloadHint />
     <div className="pdf-images-zip">
       <span><strong>{outcome.zip.name}</strong><small>{formatBytes(outcome.zip.actualBytes)} · {german ? 'alle' : 'all'} {outcome.images.length} {german ? 'Bilder' : 'images'}</small></span>
       <button type="button" className="btn-primary" onClick={() => onDownload(outcome.zip)}>{german ? 'Alle als ZIP herunterladen' : 'Download all as ZIP'}</button>

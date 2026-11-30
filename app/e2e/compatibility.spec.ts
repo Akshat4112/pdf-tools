@@ -7,6 +7,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { unzipSync } from 'fflate'
+import { readImageMetadata } from '../src/engines/imageMetadata'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -193,4 +194,61 @@ test('PT-IMP-007: RTL controls and multibyte archive filename corpus', async ({ 
       expect(output.getPage(0).getWidth()).toBe(index === 0 ? 288 : 300)
     }
   }
+})
+
+test('PT-IMP-004: localized raster downloads work without the native share API', async ({ context, page, baseURL }, info) => {
+  test.skip(!info.project.use.hasTouch, 'Phone emulation only; not a physical device signoff')
+  test.setTimeout(90_000)
+
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined })
+  })
+  const origin = new URL(baseURL!).origin
+  const escaped: string[] = []
+  const filename = 'pt-imp-004-synthetic-phone.pdf'
+  const pagePaths = ['pdf-to-png/', 'de/pdf-to-jpg/'].map(path => new URL(path, baseURL).pathname)
+  const assets = new URL('assets/', baseURL).pathname
+  const brand = new URL('brand/', baseURL).pathname
+  const icon = new URL('favicon.svg', baseURL).pathname
+  await context.route('**/*', route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (['blob:', 'data:'].includes(url.protocol)) return route.continue()
+    const staticPath = pagePaths.includes(url.pathname) || url.pathname.startsWith(assets)
+      || url.pathname.startsWith(brand) || url.pathname === icon
+    if (url.origin === origin && request.method() === 'GET' && request.postDataBuffer() === null
+      && !url.search && staticPath && !url.href.includes(filename)) return route.continue()
+    escaped.push(`${request.method()} ${url.origin}`)
+    return route.abort()
+  })
+
+  const pdf = await PDFDocument.create()
+  pdf.addPage([72, 36]).drawRectangle({ x: 10, y: 10, width: 30, height: 12 })
+  const buffer = Buffer.from(await pdf.save())
+  for (const flow of [
+    { route: 'pdf-to-png/', kind: 'png', extension: 'png', create: 'Create images', results: 'Results', zip: 'Download all as ZIP', individual: /^Download .*\.png$/, hint: /browser’s downloads or Files app/ },
+    { route: 'de/pdf-to-jpg/', kind: 'jpeg', extension: 'jpg', create: 'JPG-Bilder erstellen', results: 'Ergebnisse', zip: 'Alle als ZIP herunterladen', individual: /^Datei .*\.jpg herunterladen$/, hint: /Downloads deines Browsers oder die Dateien-App/ },
+  ] as const) {
+    await page.goto(flow.route)
+    await pick(page, [{ name: filename, mimeType: 'application/pdf', buffer }])
+    await page.getByRole('button', { name: flow.create, exact: true }).tap()
+    const result = page.getByRole('region', { name: flow.results, exact: true })
+    await expect(result.getByText(flow.hint)).toBeVisible()
+
+    const pendingZip = page.waitForEvent('download')
+    await result.getByRole('button', { name: flow.zip, exact: true }).tap()
+    const archive = await pendingZip
+    const entries = unzipSync(await readFile((await archive.path())!))
+    const entryName = `pt-imp-004-synthetic-phone-page-1.${flow.extension}`
+    expect(Object.keys(entries)).toEqual([entryName])
+    expect(readImageMetadata(entries[entryName]).kind).toBe(flow.kind)
+
+    const pendingImage = page.waitForEvent('download')
+    await result.getByRole('button', { name: flow.individual }).tap()
+    const image = await pendingImage
+    expect(image.suggestedFilename()).toBe(entryName)
+    expect(await readFile((await image.path())!)).toEqual(Buffer.from(entries[entryName]))
+  }
+  expect(escaped).toEqual([])
 })
