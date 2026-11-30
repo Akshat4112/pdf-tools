@@ -19,6 +19,7 @@ NS = {
     "w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
     "x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
     "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+    "c": "http://schemas.openxmlformats.org/drawingml/2006/chart",
 }
 MARKER = "Synthetic Grüße 2026 — office probe"
 
@@ -89,6 +90,87 @@ def complex_spreadsheet(path: Path) -> None:
     archive(path, parts)
 
 
+CHART_TITLE = "Mineral Chart"
+CHART_VALUES = (("Quartz", 2), ("Mica", 5), ("Slate", 8))
+CHART_COLOR = "E06020"
+CHART_FIXTURE = "O-05-chart.xlsx"
+
+
+def chart_spreadsheet(path: Path) -> None:
+    """Generate one small column chart with data outside its printed range."""
+    relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    chart_ns = "http://schemas.openxmlformats.org/drawingml/2006/chart"
+    parts = common("officeDocument", "xl/workbook.xml",
+                   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml", (
+        ("xl/worksheets/sheet1.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"),
+        ("xl/drawings/drawing1.xml", "application/vnd.openxmlformats-officedocument.drawing+xml"),
+        ("xl/charts/chart1.xml", "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"),
+    ))
+
+    def relation(kind: str, target: str) -> bytes:
+        return xml(
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            f'<Relationship Id="rId1" Type="{relationships}/{kind}" Target="{target}"/></Relationships>'
+        )
+
+    parts["xl/workbook.xml"] = xml(
+        f'<workbook xmlns="{NS["x"]}" xmlns:r="{relationships}">'
+        '<sheets><sheet name="ChartProbe" sheetId="1" r:id="rId1"/></sheets>'
+        '<definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'
+        "ChartProbe!$A$1:$H$20</definedName></definedNames></workbook>"
+    )
+    parts["xl/_rels/workbook.xml.rels"] = relation("worksheet", "worksheets/sheet1.xml")
+    parts["xl/worksheets/_rels/sheet1.xml.rels"] = relation("drawing", "../drawings/drawing1.xml")
+    parts["xl/drawings/_rels/drawing1.xml.rels"] = relation("chart", "../charts/chart1.xml")
+    rows = "".join(
+        f'<row r="{i}"><c r="J{i}" t="inlineStr"><is><t>{label}</t></is></c>'
+        f'<c r="K{i}"><v>{value}</v></c></row>' for i, (label, value) in enumerate(CHART_VALUES, 2)
+    )
+    parts["xl/worksheets/sheet1.xml"] = xml(
+        f'<worksheet xmlns="{NS["x"]}" xmlns:r="{relationships}">'
+        '<dimension ref="J2:K4"/><sheetFormatPr defaultRowHeight="15"/>'
+        f'<sheetData>{rows}</sheetData>'
+        '<pageMargins left="0.75" right="0.75" top="1" bottom="1" header="0.5" footer="0.5"/>'
+        '<drawing r:id="rId1"/></worksheet>'
+    )
+    parts["xl/drawings/drawing1.xml"] = xml(
+        '<wsDr xmlns="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
+        f'xmlns:a="{NS["a"]}" xmlns:c="{chart_ns}" xmlns:r="{relationships}">'
+        '<oneCellAnchor><from><col>0</col><colOff>0</colOff>'
+        '<row>1</row><rowOff>0</rowOff></from><ext cx="4680000" cy="2880000"/>'
+        '<graphicFrame><nvGraphicFramePr><cNvPr id="1" name="Mineral Chart"/><cNvGraphicFramePr/>'
+        '</nvGraphicFramePr><xfrm/><a:graphic>'
+        f'<a:graphicData uri="{chart_ns}"><c:chart r:id="rId1"/></a:graphicData></a:graphic>'
+        '</graphicFrame><clientData/></oneCellAnchor></wsDr>'
+    )
+
+    def cache(values: list[str] | list[int]) -> str:
+        return f'<ptCount val="{len(values)}"/>' + "".join(
+            f'<pt idx="{i}"><v>{value}</v></pt>' for i, value in enumerate(values)
+        )
+
+    categories = cache([label for label, _ in CHART_VALUES])
+    amounts = cache([amount for _, amount in CHART_VALUES])
+    parts["xl/charts/chart1.xml"] = xml(
+        f'<chartSpace xmlns="{chart_ns}" xmlns:a="{NS["a"]}"><chart>'
+        f'<title><tx><rich><a:bodyPr/><a:p><a:r><a:t>{CHART_TITLE}</a:t></a:r></a:p></rich></tx></title>'
+        '<plotArea><barChart><barDir val="col"/><grouping val="clustered"/>'
+        '<ser><idx val="0"/><order val="0"/><spPr>'
+        f'<a:solidFill><a:srgbClr val="{CHART_COLOR}"/></a:solidFill><a:ln><a:noFill/></a:ln></spPr>'
+        f'<cat><strRef><f>ChartProbe!$J$2:$J$4</f><strCache>{categories}</strCache></strRef></cat>'
+        f'<val><numRef><f>ChartProbe!$K$2:$K$4</f><numCache><formatCode>General</formatCode>{amounts}'
+        '</numCache></numRef></val></ser><gapWidth val="150"/>'
+        '<axId val="10"/><axId val="100"/></barChart>'
+        '<catAx><axId val="10"/><scaling><orientation val="minMax"/></scaling><axPos val="b"/>'
+        '<tickLblPos val="nextTo"/><crossAx val="100"/><crosses val="autoZero"/><lblOffset val="100"/></catAx>'
+        '<valAx><axId val="100"/><scaling><orientation val="minMax"/><max val="10"/><min val="0"/></scaling>'
+        '<axPos val="l"/><majorGridlines/><tickLblPos val="nextTo"/><crossAx val="10"/>'
+        '<crosses val="autoZero"/><crossBetween val="between"/><majorUnit val="2"/></valAx>'
+        '</plotArea><plotVisOnly val="1"/><dispBlanksAs val="gap"/></chart></chartSpace>'
+    )
+    archive(path, parts)
+
+
 def generate() -> list[dict]:
     doc = OUT / "O-01-basic.docx"
     parts = common("officeDocument", "word/document.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml")
@@ -119,6 +201,9 @@ def generate() -> list[dict]:
 
     complex_book = OUT / "O-05-print-area.xlsx"
     complex_spreadsheet(complex_book)
+
+    chart_book = OUT / CHART_FIXTURE
+    chart_spreadsheet(chart_book)
 
     deck = OUT / "O-06-basic.pptx"
     parts = common("officeDocument", "ppt/presentation.xml", "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml", (("ppt/slides/slide1.xml", "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"),))
@@ -156,6 +241,10 @@ def generate() -> list[dict]:
                 "A3": "HiddenRowSentinel", "B4": "PrintAreaEdge", "A7": "OutsidePrintRows",
             },
         }},
+        {"id": "O-05-chart", "file": chart_book, "expected": {
+            "sheet": "ChartProbe", "print_area": "A1:H20", "chart_title": CHART_TITLE,
+            "categories_and_values": CHART_VALUES, "fill_rgb": CHART_COLOR,
+        }},
         {"id": "O-06", "file": deck, "expected": {"slides": 1, "text": "Office slide probe"}},
     ]
 
@@ -171,7 +260,7 @@ def verify(path: Path, fixture_id: str) -> None:
                 ET.fromstring(z.read(name))
         content_types = ET.fromstring(z.read("[Content_Types].xml"))
         overrides = {node.attrib["PartName"]: node.attrib["ContentType"] for node in content_types.findall("{http://schemas.openxmlformats.org/package/2006/content-types}Override")}
-        if fixture_id in {"O-04", "O-05"}:
+        if fixture_id in {"O-04", "O-05", "O-05-chart"}:
             assert overrides.get("/xl/worksheets/sheet1.xml") == "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
         elif fixture_id == "O-06":
             assert overrides.get("/ppt/slides/slide1.xml") == "application/vnd.openxmlformats-officedocument.presentationml.slide+xml"
@@ -197,6 +286,26 @@ def verify(path: Path, fixture_id: str) -> None:
                 "A1": "MergedHeading", "A2": "VisibleLeft", "B2": "VisibleRight", "D2": "OutsidePrintColumns",
                 "A3": "HiddenRowSentinel", "B4": "PrintAreaEdge", "A7": "OutsidePrintRows",
             }
+        elif fixture_id == "O-05-chart":
+            assert overrides.get("/xl/drawings/drawing1.xml") == "application/vnd.openxmlformats-officedocument.drawing+xml"
+            assert overrides.get("/xl/charts/chart1.xml") == "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+            workbook = ET.fromstring(z.read("xl/workbook.xml"))
+            assert workbook.find(".//x:definedName[@name='_xlnm.Print_Area']", NS).text == "ChartProbe!$A$1:$H$20"
+            sheet = ET.fromstring(z.read("xl/worksheets/sheet1.xml"))
+            assert sheet.find("x:drawing", NS) is not None
+            cells = [(row.find("x:c/x:is/x:t", NS).text, int(row.find("x:c/x:v", NS).text))
+                     for row in sheet.findall("x:sheetData/x:row", NS)]
+            assert tuple(cells) == CHART_VALUES
+            drawing = ET.fromstring(z.read("xl/drawings/drawing1.xml"))
+            assert drawing.find(".//c:chart", NS) is not None
+            chart = ET.fromstring(z.read("xl/charts/chart1.xml"))
+            assert chart.find("c:chart/c:title//a:t", NS).text == CHART_TITLE
+            series = chart.find(".//c:barChart/c:ser", NS)
+            assert series.find("c:cat/c:strRef/c:f", NS).text == "ChartProbe!$J$2:$J$4"
+            assert series.find("c:val/c:numRef/c:f", NS).text == "ChartProbe!$K$2:$K$4"
+            assert series.find("c:spPr/a:solidFill/a:srgbClr", NS).attrib["val"] == CHART_COLOR
+            assert [item.text for item in series.findall("c:cat/c:strRef/c:strCache/c:pt/c:v", NS)] == [label for label, _ in CHART_VALUES]
+            assert [int(item.text) for item in series.findall("c:val/c:numRef/c:numCache/c:pt/c:v", NS)] == [value for _, value in CHART_VALUES]
         elif fixture_id == "O-06":
             root = ET.fromstring(z.read("ppt/presentation.xml"))
             assert len(root.findall(".//{http://schemas.openxmlformats.org/presentationml/2006/main}sldId")) == 1

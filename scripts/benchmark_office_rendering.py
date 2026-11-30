@@ -13,8 +13,8 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from measure_office_layout import measure
-from generate_office_probes import archive, common, xml
+from measure_office_layout import measure, measure_chart_bars
+from generate_office_probes import CHART_COLOR, CHART_FIXTURE, CHART_TITLE, CHART_VALUES, archive, common, xml
 from xml.etree.ElementTree import ParseError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,13 +22,14 @@ CORPUS = ROOT / "fixtures" / "office"
 REPORT = CORPUS / "renderer-report.json"
 DOCX_SLICE = "O-02-table-columns.docx"
 PRINT_AREA_SLICE = "O-05-print-area.xlsx"
-FIXTURES = ("O-01-basic.docx", "O-04-basic.xlsx", "O-06-basic.pptx", DOCX_SLICE, PRINT_AREA_SLICE)
+FIXTURES = ("O-01-basic.docx", "O-04-basic.xlsx", "O-06-basic.pptx", DOCX_SLICE, PRINT_AREA_SLICE, CHART_FIXTURE)
 EXPECTED = {
     DOCX_SLICE: ["TableAlpha", "TableBeta", "ColumnLeft", "ColumnRight"],
     "O-01-basic.docx": ["Synthetic", "office probe"],
     "O-04-basic.xlsx": ["Probe", "42"],
     "O-06-basic.pptx": ["Office slide probe"],
     PRINT_AREA_SLICE: ["MergedHeading", "VisibleLeft", "VisibleRight", "PrintAreaEdge"],
+    CHART_FIXTURE: [CHART_TITLE, *(label for label, _ in CHART_VALUES)],
 }
 EXCLUDED = {
     PRINT_AREA_SLICE: ["HiddenRowSentinel", "OutsidePrintColumns", "OutsidePrintRows"],
@@ -37,6 +38,17 @@ EXCLUDED = {
 
 def command(args: list[str], timeout: int = 45) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, text=True, capture_output=True, timeout=timeout, check=False)
+
+
+def chart_readback(pdf: Path) -> dict:
+    raster = subprocess.run(
+        ["pdftoppm", "-f", "1", "-l", "1", "-scale-to", "1100", "-singlefile", str(pdf)],
+        capture_output=True, timeout=45, check=False,
+    )
+    if raster.returncode != 0:
+        raise ValueError("Poppler chart rasterization failed")
+    rgb = tuple(bytes.fromhex(CHART_COLOR))
+    return measure_chart_bars(raster.stdout, rgb, tuple(value for _, value in CHART_VALUES))
 
 
 def complex_docx(path: Path) -> None:
@@ -138,17 +150,29 @@ def benchmark() -> dict:
                     except (ValueError, ParseError, OSError, subprocess.TimeoutExpired) as exc:
                         record["geometry_status"] = "measurement_failed"
                         record["geometry_diagnostic"] = str(exc)[:500]
+                    if name == CHART_FIXTURE:
+                        try:
+                            record["chart_raster"] = chart_readback(pdf)
+                        except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+                            record["chart_diagnostic"] = str(exc)[:500]
+                        record["status"] = (
+                            "chart_readback_pass" if record["status"] == "text_readback_pass"
+                            and record["page_count"] == 1 and record.get("geometry_status") == "measured"
+                            and "chart_raster" in record and all(record["chart_raster"]["checks"].values())
+                            else "chart_readback_failed"
+                        )
             except (OSError, subprocess.TimeoutExpired) as exc:
                 record["status"] = "renderer_unavailable_or_timeout"
                 record["diagnostic"] = str(exc)[:500]
             results.append(record)
     return {
-        "scope": "Synthetic basic, Word table/column and spreadsheet print-area OOXML to PDF through LibreOffice",
+        "scope": "Synthetic basic, Word table/column and spreadsheet print-area/chart OOXML to PDF through LibreOffice",
         "limitations": [
             "Not a browser-only conversion benchmark",
             "Not Microsoft Office compatibility evidence",
             "Text extraction is not visual-layout or font fidelity",
-            "The spreadsheet probe checks print-area and hidden-row text exclusion, not visual merge fidelity; charts and scans are not tested"
+            "The spreadsheet print-area probe does not verify visual merge fidelity",
+            "The chart probe tests one solid-fill column series, not other chart types, font fidelity, or scans"
         ],
         "results": results,
     }
@@ -162,3 +186,6 @@ if __name__ == "__main__":
     spreadsheet = next(result for result in report["results"] if result["fixture"] == PRINT_AREA_SLICE)
     if spreadsheet["status"] != "print_area_readback_pass" or spreadsheet.get("geometry_status") != "measured":
         raise SystemExit("O-05 synthetic print-area baseline failed; see renderer-report.json")
+    chart = next(result for result in report["results"] if result["fixture"] == CHART_FIXTURE)
+    if chart["status"] != "chart_readback_pass":
+        raise SystemExit("O-05 synthetic chart baseline failed; see renderer-report.json")
