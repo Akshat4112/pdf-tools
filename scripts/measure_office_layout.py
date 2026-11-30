@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure text placement in synthetic Office-rendered PDFs using Poppler.
+"""Measure text placement and a synthetic column series in Office-rendered PDFs using Poppler.
 
 This is a geometry probe, not a visual fidelity or browser conversion claim.
 Run on synthetic benchmark outputs only.
@@ -35,6 +35,62 @@ def measure(xml):
         raise ValueError("No pages in Poppler output")
     return {"page_count": len(pages), "pages": pages,
             "limitation": "Text geometry only; no reference-render comparison or visual fidelity verdict."}
+
+
+def measure_chart_bars(ppm: bytes, color: tuple[int, int, int], values: tuple[int, ...]) -> dict:
+    """Measure one known solid-fill column series from Poppler's binary PPM."""
+    if not values or any(value <= 0 for value in values):
+        raise ValueError("Expected positive synthetic column values")
+    magic, size, maximum, pixels = ppm.split(b"\n", 3)
+    width, height = (int(n) for n in size.split())
+    if magic != b"P6" or maximum != b"255" or not (1 <= width <= 1100 and 1 <= height <= 1100):
+        raise ValueError("Expected a bounded 8-bit RGB Poppler raster")
+    if len(pixels) != width * height * 3:
+        raise ValueError("Poppler raster payload does not match dimensions")
+
+    tops, bottoms, counts = [height] * width, [-1] * width, [0] * width
+    red, green, blue = color
+    for y in range(height):
+        row_start = y * width * 3
+        for x in range(width):
+            pos = row_start + x * 3
+            if (abs(pixels[pos] - red) <= 18 and abs(pixels[pos + 1] - green) <= 18
+                    and abs(pixels[pos + 2] - blue) <= 18):
+                tops[x] = min(tops[x], y)
+                bottoms[x] = y
+                counts[x] += 1
+
+    bars = []
+    x = 0
+    while x < width:
+        start = x
+        while x < width and counts[x] >= 8:
+            x += 1
+        if x - start >= 5:
+            top = min(tops[start:x])
+            bottom = max(bottoms[start:x]) + 1
+            bars.append({"bounds_px": [start, top, x, bottom], "height_px": bottom - top, "width_px": x - start})
+        elif x == start:
+            x += 1
+
+    heights = [bar["height_px"] for bar in bars]
+    widths = [bar["width_px"] for bar in bars]
+    baselines = [bar["bounds_px"][3] for bar in bars]
+    expected_count = len(bars) == len(values)
+    maximum_height = max(heights, default=1)
+    ratios = [round(h / maximum_height, 4) for h in heights]
+    return {
+        "raster_width": width, "raster_height": height, "bars": bars, "height_ratios": ratios,
+        "checks": {
+            "expected_bar_count": expected_count,
+            "common_baseline": expected_count and max(baselines) - min(baselines) <= 3,
+            "comparable_bar_widths": expected_count and max(widths) - min(widths) <= max(3, max(widths) * 0.15),
+            "heights_follow_values": expected_count and all(
+                abs(actual / maximum_height - value / max(values)) <= 0.08
+                for actual, value in zip(heights, values)
+            ),
+        },
+    }
 
 
 def main():
