@@ -1,6 +1,6 @@
 # PT-CORE-017 — Document information inspector
 
-`/doc-info/` provides a read-only, in-memory report for one local PDF within the existing 50 MB / 300-page limits. It does not extract page text, render pages, alter the source, generate an output file, ask for a password, verify certificates, or write document information to logs or storage.
+The inspection action in `/doc-info/` provides a read-only, in-memory report for one local PDF within the existing 50 MB / 300-page limits. It does not extract page text, render pages, alter the source, generate an output file, ask for a password, verify certificates, or write document information to logs or storage.
 
 ## Report contract
 
@@ -16,7 +16,13 @@ Metadata/signature-read failures produce generic warnings with unknown indicator
 
 ## Lifecycle
 
-Each inspection owns a cancellable PDF.js worker. The cancellation monitor starts before loading; pending metadata, signature and page requests race an abort signal, and cancellation terminates the worker. Page cleanup and document teardown run on completion/error/cancellation. Job identity and mounted-state guards discard late results. Selecting/replacing/removing a source clears the prior report immediately and cancels the prior job. Retry retains the source; Start over/Clear files/tool exit discard the report and source references. No object URLs, result blobs, localStorage, sessionStorage or IndexedDB are needed.
+Each inspection owns a cancellable PDF.js worker. The cancellation monitor starts before loading; pending metadata, signature and page requests race an abort signal, and cancellation terminates the worker. Page cleanup and document teardown run on completion/error/cancellation. Job identity and mounted-state guards discard late results. Selecting/replacing/removing a source clears the prior report immediately and cancels the prior job. Retry retains the source; Start over/Clear files/tool exit discard the report and source references. Inspection needs no object URLs or result blobs; neither workflow writes to localStorage, sessionStorage or IndexedDB.
+
+## Optional title/author copy (partial PT-EDIT-013)
+
+The editor only updates the selected Info title/author values. Blank fields retain their old values; the original PDF is never rewritten. It requires a readable PDF with no reported encryption, digital signatures or document-level XMP; the writer also blocks a catalog metadata or permissions entry. Before download, PDF.js independently verifies page count, the updated title/author and the unchanged standard Info fields. Results and download URLs are scoped to the current browser session and cleared when settings or files change.
+
+This is not metadata removal or full sanitization. Attachments, hidden data, document content and other metadata are outside the edit scope. Do not use this feature to make a document safe for publication. Known Info/XMP removal with independent object and XMP inspection remains outstanding.
 
 ## Evidence
 
