@@ -8,11 +8,11 @@ export function germanSplitArticleHtml(): string {
   <section aria-labelledby="split-modes-de">
     <h2 id="split-modes-de">Drei Arten der Aufteilung</h2>
     <ul>
-      <li><strong>Eigene Seitenbereiche:</strong> Trenne Seitenbereiche mit Kommas, zum Beispiel 3-4, 1-2. Jeder Bereich erzeugt eine PDF-Datei in der angegebenen Reihenfolge. Nicht gewählte Seiten werden nicht übernommen. Bereiche dürfen sich überschneiden; dieselbe Seite kann daher in mehreren Teilen vorkommen.</li>
+      <li><strong>Eigene Seitenbereiche:</strong> Gib mindestens zwei durch Kommas getrennte Bereiche ein, zum Beispiel 3-4, 1-2. Jeder Bereich erzeugt eine PDF-Datei in der angegebenen Reihenfolge. Nicht gewählte Seiten werden nicht übernommen. Bereiche dürfen sich überschneiden; dieselbe Seite kann daher in mehreren Teilen vorkommen.</li>
       <li><strong>Alle N Seiten:</strong> Lege eine positive ganze Seitenzahl pro Datei fest. Das gesamte Dokument wird aufgeteilt; der letzte Teil kann kürzer sein.</li>
       <li><strong>Eine Datei pro Seite:</strong> Jede Seite wird zu einer eigenen PDF-Datei.</li>
     </ul>
-    <p>Prüfe die Vorschau und die Seiten jedes Teils vor dem Start. Ein einzelner eigener Bereich teilt das Dokument nicht: Ergänze einen weiteren Bereich oder nutze „PDF-Seiten extrahieren“ (derzeit auf Englisch). Seitenzahlen beginnen bei 1. Rückwärtsbereiche und Seiten außerhalb des Dokuments sind ungültig.</p>
+    <p>Prüfe die Vorschau und die Seiten jedes Teils vor dem Start. Für nur eine Seite oder einen einzelnen Bereich nutze <a href="/pdf-tools/de/extract-pages/">PDF-Seiten extrahieren</a>. Seitenzahlen beginnen bei 1. Rückwärtsbereiche und Seiten außerhalb des Dokuments sind ungültig.</p>
   </section>
   <section aria-labelledby="split-formats-de">
     <h2 id="split-formats-de">Formate, Download und Grenzen</h2>
@@ -33,7 +33,7 @@ export function germanSplitArticleHtml(): string {
     <h2>Weitere Werkzeuge und Anleitungen</h2>
     <ul>
       <li><a href="/pdf-tools/de/merge/" hreflang="de">PDFs zusammenfügen</a></li>
-      <li><a href="/pdf-tools/extract-pages/" hreflang="en">PDF-Seiten extrahieren (Englisch)</a></li>
+      <li><a href="/pdf-tools/de/extract-pages/" hreflang="de">PDF-Seiten extrahieren</a></li>
       <li><a href="/pdf-tools/guides/share-selected-pages/" hreflang="en">Ausgewählte Seiten weitergeben (Englisch)</a></li>
       <li><a href="/pdf-tools/help/" hreflang="en">Hilfe und FAQ (Englisch)</a></li>
     </ul>

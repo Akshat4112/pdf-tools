@@ -27,7 +27,7 @@ export function germanRotateArticleHtml(): string {
     <ul>
       <li><a href="/pdf-tools/de/merge/" hreflang="de">PDFs zusammenfügen</a></li>
       <li><a href="/pdf-tools/de/split/" hreflang="de">PDF teilen</a></li>
-      <li><a href="/pdf-tools/organize/" hreflang="en">PDF-Seiten organisieren (Englisch)</a></li>
+      <li><a href="/pdf-tools/de/organize/" hreflang="de">PDF-Seiten organisieren</a></li>
       <li><a href="/pdf-tools/help/" hreflang="en">Hilfe und FAQ (Englisch)</a></li>
     </ul>
   </nav>`

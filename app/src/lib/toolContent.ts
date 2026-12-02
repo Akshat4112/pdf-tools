@@ -21,15 +21,15 @@ export const TOOL_CONTENT = {
     "intro": "Separate a PDF into smaller documents for sharing specific sections. Split by explicit page ranges, a fixed number of pages per part, or one PDF per page.",
     "steps": [
       "Choose one PDF and a split mode.",
-      "Enter ranges or the number of pages per part, then review the planned parts.",
+      "For Custom ranges, enter at least two ranges separated by commas, such as 1, 2-3. For Every N pages, enter a page count. Review the planned parts.",
       "Split the PDF and download the ZIP containing the new PDFs."
     ],
     "formats": "One PDF in; a ZIP of PDF parts out.",
     "limit": "Up to 50 MB and 300 pages per input. Every requested page must exist in the source.",
     "example": "With a synthetic 3-page PDF, choosing one file per page produces a ZIP containing three single-page PDFs.",
     "faq": {
-      "question": "Can I download one combined PDF instead?",
-      "answer": "Split produces separate documents inside a ZIP. Use Extract pages when you want selected pages together in one PDF."
+      "question": "Can I download just one selected page or range?",
+      "answer": "Use Extract pages to save one selected page or range as a PDF. Split puts its results in a ZIP. To save each page as a separate PDF, choose One file per page."
     }
   },
   "rotate": {

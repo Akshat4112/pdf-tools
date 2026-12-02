@@ -5,6 +5,7 @@ import { GERMAN_ROTATE_META } from './germanRotateMeta'
 describe('German Rotate public content', () => {
   it('provides complete static help and accurate published metadata', () => {
     const html = germanRotateStaticHtml()
+    expect(html).toContain('<a href="/pdf-tools/de/organize/" hreflang="de">PDF-Seiten organisieren</a>')
     expect(html).toContain('PDF-Seiten')
     expect(html).toContain('90-Grad-Schritten')
     expect(html).toContain('JavaScript')

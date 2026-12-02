@@ -8,6 +8,7 @@ describe('complete German Split guidance', () => {
     expect(germanSplitArticleHtml()).not.toContain('<h1')
     for (const text of ['Eigene Seitenbereiche', 'Alle N Seiten', 'Eine Datei pro Seite', 'überschneiden', 'Nicht gewählte Seiten', 'letzte Teil kann kürzer', 'ZIP-Datei', '50 MiB', '300 Seiten', '300 PDF-Teile', 'Digitale Signaturen', 'Betriebssystemspeichers', 'JavaScript']) expect(html).toContain(text)
     expect(html).toContain('href="/pdf-tools/de/merge/" hreflang="de"')
-    expect(html).toContain('href="/pdf-tools/extract-pages/" hreflang="en"')
+    expect(html).toContain('mindestens zwei durch Kommas getrennte Bereiche')
+    expect(html).toContain('href="/pdf-tools/de/extract-pages/" hreflang="de"')
   })
 })

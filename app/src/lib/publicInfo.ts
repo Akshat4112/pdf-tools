@@ -42,21 +42,21 @@ const pages: Record<string, { heading: string; body: string }> = {
     </section>
     <section><h2>Choose the right PDF task</h2><ul>
       <li><a href="/pdf-tools/merge/">Merge PDFs</a> combines several documents in the order shown.</li>
-      <li><a href="/pdf-tools/split/">Split PDF</a> creates separate files from page ranges or fixed-size parts.</li>
+      <li><a href="/pdf-tools/split/">Split PDF</a> puts separate PDFs in a ZIP. Choose at least two custom ranges, fixed-size parts or one PDF per page. For one selected page or range, use Extract pages.</li>
       <li><a href="/pdf-tools/extract-pages/">Extract pages</a> keeps chosen pages together. <a href="/pdf-tools/delete-pages/">Delete pages</a> removes whole pages from a copy, not sensitive content elsewhere.</li>
-      <li><a href="/pdf-tools/organize/">Organize pages</a> reorders, rotates and duplicates pages with a review step.</li>
-      <li><a href="/pdf-tools/images-to-pdf/">JPG/PNG to PDF</a> assembles supported images. <a href="/pdf-tools/pdf-to-jpg/">PDF to JPG</a> and <a href="/pdf-tools/pdf-to-png/">PDF to PNG</a> export rendered pages as images.</li>
+      <li><a href="/pdf-tools/rotate/">Rotate PDF</a> turns selected pages in 90-degree steps. <a href="/pdf-tools/organize/">Organize pages</a> reorders, rotates and duplicates pages with a review step.</li>
+      <li><a href="/pdf-tools/images-to-pdf/">JPG/PNG to PDF</a> assembles supported images. <a href="/pdf-tools/pdf-to-jpg/">PDF to JPG</a> and <a href="/pdf-tools/pdf-to-png/">PDF to PNG</a> export rendered pages as individual images or in a ZIP.</li>
       <li><a href="/pdf-tools/reader/">PDF Reader</a> reads, navigates, searches existing text and prints. <a href="/pdf-tools/pdf-to-text/">PDF to text</a> exports an existing selectable text layer; it does not perform OCR.</li>
-      <li><a href="/pdf-tools/doc-info/">Document information</a> inspects page dimensions and metadata without rewriting a PDF.</li>
+      <li><a href="/pdf-tools/doc-info/">Document information</a> inspects page dimensions and metadata without changing the original. For eligible PDFs, you can edit the title or author and download a new copy. This does not remove all metadata.</li>
       <li><a href="/pdf-tools/page-numbers/">Page numbers</a> and <a href="/pdf-tools/watermark/">Watermark</a> add visible marks to a new PDF copy.</li>
     </ul></section>
     <section><h2>Frequently asked questions</h2>
       <h3>Are my documents uploaded?</h3><p>Selected document contents are processed by the shipped tools within this browser. Loading this website and its assets still makes requests to GitHub Pages. Read the <a href="/pdf-tools/privacy/">privacy notice</a> for the distinction.</p>
-      <h3>Why is my PDF rejected?</h3><p>Check that it is a supported file, not empty or encrypted, and within the limits shown for the tool. The common input limit is 50 MiB per file and 300 PDF pages. Some workflows have tighter output, memory or page constraints. This release does not unlock password-protected PDFs.</p>
+      <h3>Why is my PDF rejected?</h3><p>Check that it is a supported, non-empty file within the limits shown for the tool. Most tools expect an unencrypted PDF. Document information can show a limited report for a locked PDF but cannot unlock it. The common limits are 50 MiB per file and 300 PDF pages; particular tools may have tighter limits.</p>
       <h3>Why is there no text in my exported file?</h3><p>Scanned pages may contain only images. PDF to text extracts existing text, not text recognized from images. OCR is not available in the shipped release.</p>
       <h3>Does removing pages or adding a watermark make a document private?</h3><p>No. Page removal is not content redaction; a visible watermark does not hide or securely erase underlying content. Keep originals and review every page of the output.</p>
       <h3>Will my signed PDF stay signed?</h3><p>Rewriting a PDF can invalidate digital signatures and can omit interactive fields, annotations, bookmarks or metadata. Signed documents should be checked independently. The app does not certify signature validity.</p>
-      <h3>Where are my results?</h3><p>Use the Download control to save verified results to your device. Browser download folders and any files you print or save are outside the app's reset control.</p>
+      <h3>Where are my results?</h3><p>When a tool creates a file, use its Download control. On an iPhone, check Downloads in Files and tap a ZIP to open its contents. Browser download folders and any files you print or save are outside the app's reset control.</p>
     </section>
     <section><h2>Report a problem</h2><p>For reproducible bugs or feature feedback, open a <a href="${ISSUE}" rel="noopener noreferrer">public GitHub issue</a>. Include browser and OS versions, the tool, steps and a synthetic example you created. <strong>Never post personal, confidential, password-protected or financial documents, names or document screenshots publicly.</strong> Issues are public and are not a secure support inbox.</p></section>
     <p>Read <a href="/pdf-tools/limitations/">supported formats and limitations</a> and <a href="${LICENSE}" rel="noopener noreferrer">the MIT license</a>.</p>`,
@@ -74,7 +74,7 @@ const pages: Record<string, { heading: string; body: string }> = {
       <p>Following links to GitHub issues, source code or external documentation also takes you to those sites under their own policies. Downloading the publicly offered synthetic examples requests those example files from GitHub Pages.</p>
     </section>
     <section><h2>Storage and tracking in this app</h2>
-      <p>This release intentionally avoids saving selected document contents in localStorage, sessionStorage, IndexedDB, cookies or a cloud workspace. It does not embed an on-site analytics tracker or document-processing telemetry. Language selection is held in memory only, so it resets after a full page reload. Browser history, downloads and normal browser/platform operations are separate from app storage.</p>
+      <p>This release intentionally avoids saving selected document contents in localStorage, sessionStorage, IndexedDB, cookies or a cloud workspace. It does not embed an on-site analytics tracker or document-processing telemetry. The app does not save a language preference in browser storage. When you reload, the page URL determines the initial language: published German pages use <code>/pdf-tools/de/</code>; other pages default to English. Browser history, downloads and normal browser/platform operations are separate from app storage.</p>
       <p>Printing uses your browser and operating system's print facilities. Choosing a printer or a PDF output location may involve services outside this site's control.</p>
     </section>
     <section><h2>Your choices and limitations</h2>
@@ -92,9 +92,11 @@ const pages: Record<string, { heading: string; body: string }> = {
       <li>The common per-file input ceiling is <strong>50 MiB</strong> (52,428,800 bytes) and supported PDF inputs are generally limited to <strong>300 pages</strong>. Individual tools may impose tighter limits on total pages, number of files, outputs, resolution or memory; follow the limits displayed in each workspace.</li>
       <li>Large files, complex fonts, image-heavy pages and low-memory phones may process slowly, time out or fail. Device and browser capabilities vary; no universal no-crash or fidelity guarantee is made.</li>
       <li>JPG and PNG exports render PDF page appearance as pixels; they do not preserve selectable text or necessarily extract original embedded images. PDF-to-text exports existing text only; it does not recognize scanned text or preserve original layout.</li>
+      <li>PDF to JPG and PDF to PNG limit each rendered image to 8,192 pixels per side and 16 million pixels total, and limit the combined encoded images to 50 MiB. Check the workspace for the selected tool’s limits.</li>
     </ul></section>
     <section><h2>PDF fidelity and signatures</h2>
       <p>A modified PDF copy can invalidate cryptographic signatures and can omit or change interactive forms, annotations, bookmarks, JavaScript actions and some metadata. Output verification checks supported properties; it does not prove every object or interactive feature has been preserved. The document-information inspector reports indicators rather than validating a signature certificate.</p>
+      <p>Document information can update the title or author of an eligible PDF in a new copy. Encrypted PDFs, PDFs with signature indicators, and PDFs with document-level XMP metadata are inspection only. Changing title or author is not metadata sanitization.</p>
       <p>Deleting whole pages does not redact information elsewhere in a PDF. An overlaid watermark is not encryption, redaction or tamper protection. Cropping or covering content should never be assumed to securely remove it. Use a separately validated redaction workflow when secure removal is required.</p>
     </section>
     <section><h2>Local-processing boundaries</h2>

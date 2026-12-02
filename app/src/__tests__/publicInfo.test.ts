@@ -29,4 +29,22 @@ describe('PT-REL-001 authored public help, privacy and limitations pages', () =>
     expect(publicInfoHtml('/limitations')).toContain('not')
     expect(publicInfoHtml('/help')).toContain('Never post personal')
   })
+  it('links all 14 shipped tools and distinguishes ZIPs, images and metadata copies', () => {
+    const help = publicInfoHtml('/help')!
+    for (const route of ['merge', 'split', 'rotate', 'extract-pages', 'delete-pages', 'organize', 'images-to-pdf', 'pdf-to-jpg', 'pdf-to-png', 'reader', 'pdf-to-text', 'doc-info', 'page-numbers', 'watermark']) {
+      expect(help).toContain(`href="/pdf-tools/${route}/"`)
+    }
+    expect(help).toContain('puts separate PDFs in a ZIP')
+    expect(help).toContain('at least two custom ranges')
+    expect(help).toContain('Downloads in Files')
+    expect(help).toContain('title or author and download a new copy')
+    expect(help).toContain('limited report for a locked PDF but cannot unlock it')
+  })
+  it('explains route-based language and states actual raster and metadata limitations', () => {
+    expect(publicInfoHtml('/privacy')).toContain('the page URL determines the initial language')
+    const limitations = publicInfoHtml('/limitations')!
+    expect(limitations).toContain('8,192 pixels per side and 16 million pixels')
+    expect(limitations).toContain('combined encoded images to 50 MiB')
+    expect(limitations).toContain('not metadata sanitization')
+  })
 })
