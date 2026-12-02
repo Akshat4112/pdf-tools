@@ -22,7 +22,7 @@ export function germanImagesToPdfArticleHtml(): string {
   <nav class="related-tools" aria-label="Weitere PDF-Werkzeuge"><h2>Weitere Werkzeuge</h2><ul>
     <li><a href="/pdf-tools/de/merge/" hreflang="de">PDFs zusammenfügen</a></li>
     <li><a href="/pdf-tools/de/organize/" hreflang="de">PDF-Seiten organisieren</a></li>
-    <li><a href="/pdf-tools/pdf-to-jpg/" hreflang="en">PDF in JPG umwandeln (Englisch)</a></li>
+    <li><a href="/pdf-tools/de/pdf-to-jpg/" hreflang="de">PDF in JPG umwandeln</a></li>
   </ul></nav>`
 }
 export function germanImagesToPdfStaticHtml(): string {

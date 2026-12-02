@@ -71,7 +71,7 @@ test('German Split: direct/static/no-JS page has reciprocal metadata and localiz
   await expect(page.getByRole('button', { name: 'PDF teilen', exact: true })).toBeDisabled()
   await expect(page.locator('#public-structured-data')).toHaveCount(0)
   await expect(page.getByRole('contentinfo').getByRole('link', { name: 'PDF teilen', exact: true })).toHaveAttribute('href', '/pdf-tools/de/split/')
-  await expect(page.getByRole('link', { name: 'PDF-Seiten extrahieren (Englisch)', exact: true })).toHaveAttribute('href', '/pdf-tools/extract-pages/')
+  await expect(page.locator('.related-tools').getByRole('link', { name: 'PDF-Seiten extrahieren', exact: true })).toHaveAttribute('href', '/pdf-tools/de/extract-pages/')
   await page.reload()
   await expect(page.getByRole('combobox', { name: 'Sprache', exact: true })).toHaveValue('de')
   const context = await browser.newContext({ javaScriptEnabled: false })

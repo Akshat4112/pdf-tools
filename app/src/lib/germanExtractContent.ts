@@ -24,7 +24,7 @@ export function germanExtractArticleHtml(): string {
     <h2>Weitere Werkzeuge</h2><ul>
     <li><a href="/pdf-tools/de/delete-pages/" hreflang="de">PDF-Seiten entfernen</a></li>
     <li><a href="/pdf-tools/de/split/" hreflang="de">PDF teilen</a></li>
-    <li><a href="/pdf-tools/organize/" hreflang="en">PDF-Seiten organisieren (Englisch)</a></li>
+    <li><a href="/pdf-tools/de/organize/" hreflang="de">PDF-Seiten organisieren</a></li>
     <li><a href="/pdf-tools/help/" hreflang="en">Hilfe (Englisch)</a></li>
     </ul>
   </nav>`

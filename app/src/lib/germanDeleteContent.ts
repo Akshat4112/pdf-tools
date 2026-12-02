@@ -24,7 +24,7 @@ export function germanDeleteArticleHtml(): string {
     <ul>
       <li><a href="/pdf-tools/de/rotate/" hreflang="de">PDF drehen</a></li>
       <li><a href="/pdf-tools/de/split/" hreflang="de">PDF teilen</a></li>
-      <li><a href="/pdf-tools/extract-pages/" hreflang="en">PDF-Seiten extrahieren (Englisch)</a></li>
+      <li><a href="/pdf-tools/de/extract-pages/" hreflang="de">PDF-Seiten extrahieren</a></li>
       <li><a href="/pdf-tools/help/" hreflang="en">Hilfe und FAQ (Englisch)</a></li>
     </ul></nav>`
 }

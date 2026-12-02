@@ -17,6 +17,12 @@ describe('public tool guides', () => {
     expect(new Set(Object.values(TOOL_CONTENT).map(c => c.intro)).size).toBe(14)
     expect(new Set(Object.values(TOOL_CONTENT).map(c => c.example)).size).toBe(14)
   })
+  it('clarifies Split custom ranges and routes single excerpts to Extract pages', () => {
+    const html = toolArticleHtml('split', 'Split PDF')
+    expect(html).toContain('enter at least two ranges')
+    expect(html).toContain('Use Extract pages to save one selected page or range')
+    expect(html).toContain('choosing one file per page produces a ZIP')
+  })
   it('keeps published page-selection and organization examples true to the actual plans', () => {
     expect(pageSelectionPlan('extract-pages', '3, 1', 3).output).toEqual([3, 1])
     expect(pageSelectionPlan('delete-pages', '2', 3).output).toEqual([1, 3])
