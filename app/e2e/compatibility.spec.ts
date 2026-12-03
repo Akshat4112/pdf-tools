@@ -309,8 +309,8 @@ test('PT-IMP-004: localized raster downloads work without the native share API',
   pdf.addPage([72, 36]).drawRectangle({ x: 10, y: 10, width: 30, height: 12 })
   const buffer = Buffer.from(await pdf.save())
   for (const flow of [
-    { route: 'pdf-to-png/', kind: 'png', extension: 'png', create: 'Create images', results: 'Results', zip: 'Download all as ZIP', individual: /^Download .*\.png$/, hint: /browser’s downloads or Files app/ },
-    { route: 'de/pdf-to-jpg/', kind: 'jpeg', extension: 'jpg', create: 'JPG-Bilder erstellen', results: 'Ergebnisse', zip: 'Alle als ZIP herunterladen', individual: /^Datei .*\.jpg herunterladen$/, hint: /Downloads deines Browsers oder die Dateien-App/ },
+    { route: 'pdf-to-png/', kind: 'png', extension: 'png', create: 'Create images', results: 'Results', zip: 'Download all as ZIP', individual: 'Download image', hint: /browser’s downloads or Files app/ },
+    { route: 'de/pdf-to-jpg/', kind: 'jpeg', extension: 'jpg', create: 'JPG-Bilder erstellen', results: 'Ergebnisse', zip: 'Alle als ZIP herunterladen', individual: 'Bild herunterladen', hint: /Downloads deines Browsers oder die Dateien-App/ },
   ] as const) {
     await page.goto(flow.route)
     await pick(page, [{ name: filename, mimeType: 'application/pdf', buffer }])
@@ -326,8 +326,12 @@ test('PT-IMP-004: localized raster downloads work without the native share API',
     expect(Object.keys(entries)).toEqual([entryName])
     expect(readImageMetadata(entries[entryName]).kind).toBe(flow.kind)
 
+    const individualName = `${flow.individual} — ${entryName}`
+    const individual = result.getByRole('button', { name: individualName, exact: true })
+    await expect(individual).toHaveText(flow.individual)
+    await expect(individual).toHaveAccessibleName(individualName)
     const pendingImage = page.waitForEvent('download')
-    await result.getByRole('button', { name: flow.individual }).tap()
+    await individual.tap()
     const image = await pendingImage
     expect(image.suggestedFilename()).toBe(entryName)
     expect(await readFile((await image.path())!)).toEqual(Buffer.from(entries[entryName]))
