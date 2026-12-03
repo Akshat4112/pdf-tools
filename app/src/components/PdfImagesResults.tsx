@@ -41,6 +41,7 @@ export function PdfImagesResults({ outcome, onDownload, onAdjust, onReset, onExi
 }) {
   const { t, locale } = useLocale()
   const german = locale === 'de'
+  const downloadImageLabel = german ? 'Bild herunterladen' : 'Download image'
   const heading = usePanelHeading()
   const [start, setStart] = useState(0)
   const queue = useRef(Promise.resolve())
@@ -60,7 +61,7 @@ export function PdfImagesResults({ outcome, onDownload, onAdjust, onReset, onExi
         <EncodedPreview image={image} schedule={schedule} />
         <p className="pdf-image-name" title={image.name}>{image.name}</p>
         <p className="panel-hint">{german ? "Seite" : "Page"} {image.sourcePage} · {image.width} × {image.height} px · {formatBytes(image.actualBytes)}</p>
-        <button type="button" className="btn-ghost" aria-label={german ? `Datei ${image.name} herunterladen` : `Download ${image.name}`} onClick={() => onDownload(image)}>{german ? 'Bild herunterladen' : 'Download image'}</button>
+        <button type="button" className="btn-ghost" aria-label={`${downloadImageLabel} — ${image.name}`} onClick={() => onDownload(image)}>{downloadImageLabel}</button>
       </article>)}
     </div>
     <nav className="page-pagination" aria-label={german ? "Ergebnisbilder" : "Result image pages"}>
