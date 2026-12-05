@@ -109,7 +109,7 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
       execFileSync('python3',['-c',`import pymupdf,sys; sys.path.insert(0,'../scripts'); from validate_outputs import pixel_error; d=pymupdf.open(${JSON.stringify(join(dir,'output.pdf'))}); a=d[0].get_pixmap(matrix=pymupdf.Matrix(96/72,96/72)); b=pymupdf.Pixmap(${JSON.stringify(join(dir,'source.png'))}); assert pixel_error(a,b)<2`])
     }
     if(route==='pdf-to-png'||route==='pdf-to-jpg') {
-      const ext=route==='pdf-to-png'?'png':'jpg';await save(page,dir,`individual.${ext}`,`Download source-page-3.${ext}`)
+      const ext=route==='pdf-to-png'?'png':'jpg';await save(page,dir,`individual.${ext}`,`Download image — source-page-3.${ext}`)
       execFileSync('python3',['-c',`import zipfile; from pathlib import Path; p=Path(${JSON.stringify(dir)}); assert (p/'individual.${ext}').read_bytes()==zipfile.ZipFile(p/'output.zip').read('source-page-3.${ext}')`])
     }
   } finally {await rm(dir,{recursive:true,force:true})}
