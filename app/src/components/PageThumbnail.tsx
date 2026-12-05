@@ -17,7 +17,11 @@ export function PageThumbnail({ doc, pageNumber, selected, deleting, onToggle, r
   background?: 'white' | 'transparent'
 }) {
   const { t, locale } = useLocale()
-  const pageLabel = locale === 'de' ? `Seite ${pageNumber}` : `Page ${pageNumber}`
+  const german = locale === 'de'
+  const pageLabel = german ? `Seite ${pageNumber}` : `Page ${pageNumber}`
+  const selectionLabel = german
+    ? selected ? (deleting ? 'Entfernen' : 'Ausgewählt') : 'Auswählen'
+    : selected ? (deleting ? 'Remove' : 'Selected') : 'Select'
   const canvas = useRef<HTMLCanvasElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
 
@@ -57,9 +61,9 @@ export function PageThumbnail({ doc, pageNumber, selected, deleting, onToggle, r
       aria-label={label ?? pageLabel} aria-pressed={selected} onClick={onToggle}>
       <span className={`page-image${background === 'transparent' ? ' is-transparent' : ''}`}>
         <canvas ref={canvas} aria-hidden="true" />
-        {status !== 'ready' ? <span className="page-placeholder">{t(status === 'loading' ? 'Loading preview…' : 'Preview unavailable')}</span> : null}
+        {status !== 'ready' ? <span className="page-placeholder">{status === 'loading' ? (german ? 'Vorschau wird geladen …' : 'Loading preview…') : t('Preview unavailable')}</span> : null}
       </span>
-      <span className="page-pick-label">{caption ?? pageLabel}<span>{detail ?? t(selected ? (deleting ? 'Remove' : 'Selected') : 'Select')}</span></span>
+      <span className="page-pick-label">{caption ?? pageLabel}<span>{detail ?? selectionLabel}</span></span>
     </button>
   )
 }

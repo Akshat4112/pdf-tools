@@ -37,6 +37,17 @@ const PDF_TO_JPG_DE: Readonly<Record<string, string>> = {
   'This renders pages. It does not extract the original images embedded in the PDF.': 'Das Werkzeug rendert Seiten und extrahiert keine Originalbilder aus der PDF.',
 }
 
+// Keep raster-specific copy in this lazy workspace, not the initial catalog bundle.
+function germanRasterProgress(detail: string): string {
+  const checking = /^Checking page (\d+) of (\d+)$/.exec(detail)
+  if (checking) return `Seite ${checking[1]} von ${checking[2]} wird geprüft`
+  const rendered = /^Rendered and verified page (\d+) of (\d+)$/.exec(detail)
+  if (rendered) return `Seite ${rendered[1]} von ${rendered[2]} wurde gerendert und geprüft`
+  if (detail === 'Packing verified images') return 'Geprüfte Bilder werden gepackt'
+  if (detail === 'Verified the image archive') return 'Bildarchiv wurde geprüft'
+  return detail
+}
+
 export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to-png'; onExit?: () => void }) {
   const { t: baseT, locale } = useLocale()
   const germanJpg = locale === 'de' && mode === 'pdf-to-jpg'
@@ -194,7 +205,7 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
         details={canRun ? [germanJpg ? `Ausgabereihenfolge: ${configuration.pages.join(', ')}` : `Output page order: ${configuration.pages.join(', ')}`, previewHelp, t('This renders pages. It does not extract the original images embedded in the PDF.')] : undefined}
         actionLabel={createLabel} onConfirm={run} onCancel={onExit} disabled={!canRun} disabledReason={problem ? t(problem.message) : rangeMessage ?? qualityMessage ?? t('Wait for a valid page selection and dimension check.')} />
     </> : null}
-    {phase === 'processing' ? <ProcessingPanel label={processingLabel} progress={progress} onCancel={() => job.current?.cancel()} /> : null}
+    {phase === 'processing' ? <ProcessingPanel label={processingLabel} progress={germanJpg && progress.detail ? { ...progress, detail: germanRasterProgress(progress.detail) } : progress} onCancel={() => job.current?.cancel()} /> : null}
     {phase === 'result' && result ? <PdfImagesResults outcome={result} onDownload={download} onAdjust={resetJob} onReset={reset} onExit={onExit} /> : null}
     {phase === 'failed' && error ? <FailurePanel error={error} onRetry={resetJob} onReset={reset} /> : null}
     {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={resetJob} /> : null}
