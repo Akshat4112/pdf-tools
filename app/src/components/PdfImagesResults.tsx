@@ -8,6 +8,7 @@ import { formatBytes } from './format'
 
 /** Results display the actual encoded images without creating preview object URLs. */
 function EncodedPreview({ image, schedule }: { image: VerifiedPageImage; schedule(work: () => Promise<void>): void }) {
+  const { t } = useLocale()
   const ref = useRef<HTMLCanvasElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   useEffect(() => {
@@ -32,7 +33,7 @@ function EncodedPreview({ image, schedule }: { image: VerifiedPageImage; schedul
   }, [image, schedule])
   return <div className={`page-image${image.background === 'transparent' ? ' is-transparent' : ''}`}>
     <canvas ref={ref} aria-hidden="true" />
-    {status !== 'ready' ? <span className="page-placeholder">{status === 'loading' ? 'Loading preview…' : 'Preview unavailable — download still available'}</span> : null}
+    {status !== 'ready' ? <span className="page-placeholder">{t(status === 'loading' ? 'Loading preview…' : 'Preview unavailable — download still available')}</span> : null}
   </div>
 }
 

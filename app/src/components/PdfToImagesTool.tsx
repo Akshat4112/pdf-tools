@@ -18,7 +18,6 @@ import { formatBytes } from './format'
 
 const PDF_TO_JPG_DE: Readonly<Record<string, string>> = {
   'Render PDF pages as images, with no uploads. Your original PDF stays untouched.': 'PDF-Seiten ohne Upload als Bilder exportieren. Dein Original bleibt unverändert.',
-  'Choose pages and image settings': 'Seiten und JPG-Einstellungen auswählen',
   'Image format': 'Bildformat',
   'Resolution': 'Auflösung',
   'JPG quality (%)': 'JPG-Qualität (%)',
@@ -28,19 +27,13 @@ const PDF_TO_JPG_DE: Readonly<Record<string, string>> = {
   'Previous pages': 'Vorherige Seiten',
   'Next pages': 'Nächste Seiten',
   'Output dimensions and size estimate': 'Ausgabeabmessungen und Größenschätzung',
-  'Create your images': 'JPG-Bilder erstellen',
-  'Create images': 'JPG-Bilder erstellen',
-  'Creating your images': 'JPG-Bilder werden erstellt',
   'Choose a valid PDF, page selection and image settings.': 'Wähle ein gültiges PDF und passende Seiten- und Bildeinstellungen.',
   'Wait for a valid page selection and dimension check.': 'Wähle gültige Seiten aus und prüfe die Bildabmessungen.',
   'Reading the PDF…': 'PDF wird gelesen …',
   'Checking image dimensions…': 'Bildabmessungen werden geprüft …',
-  'PDF image settings': 'JPG-Einstellungen',
   'PDF page previews': 'PDF-Seitenvorschau',
   'PDF preview pages': 'Seiten der PDF-Vorschau',
-  'Use page numbers and ranges separated by commas, in the order you want. Repeated pages are included once. Higher DPI makes larger images. JPG always has a white background; PNG can keep unpainted areas transparent.': 'Gib Seitenzahlen und Bereiche durch Kommas getrennt in der gewünschten Reihenfolge ein. Wiederholungen zählen nur einmal. Höhere DPI ergeben größere Dateien. JPG hat einen weißen Hintergrund.',
   'This is a pixel-memory estimate, not the encoded download size. Actual JPG/PNG size depends on content and quality and is shown after conversion. Encoded images are limited to 50 MB in total; the ZIP adds a small amount of overhead.': 'Dies ist eine Schätzung des unkomprimierten Speicherbedarfs, nicht der Downloadgröße. Die tatsächliche Größe hängt von Bildinhalt und Qualität ab. Insgesamt sind 50 MB Bilddaten erlaubt; das ZIP benötigt etwas mehr.',
-  'The layout preview shows the page appearance. JPG compression can affect fine detail; actual encoded previews are shown after conversion.': 'Die Vorschau zeigt die Seitendarstellung. JPG-Komprimierung kann Details verändern. Die fertigen Bilder werden nach der Konvertierung angezeigt.',
   'This renders pages. It does not extract the original images embedded in the PDF.': 'Das Werkzeug rendert Seiten und extrahiert keine Originalbilder aus der PDF.',
 }
 
@@ -67,7 +60,17 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
   const doc = selected && documentState?.fileId === selected.id ? documentState.doc : undefined
   const readError = selected && documentState?.fileId === selected.id ? documentState.error : undefined
   const phase = phaseFromJobState(state)
-  const tool = getTool(options.format === 'jpeg' ? 'pdf-to-jpg' : 'pdf-to-png')
+  const jpeg = options.format === 'jpeg'
+  const formatLabel = jpeg ? 'JPG' : 'PNG'
+  const tool = getTool(jpeg ? 'pdf-to-jpg' : 'pdf-to-png')
+  const createLabel = germanJpg ? `${formatLabel}-Bilder erstellen` : 'Create images'
+  const processingLabel = germanJpg ? `${formatLabel}-Bilder werden erstellt` : 'Creating your images'
+  const rangeHelp = germanJpg
+    ? `Gib Seitenzahlen und Bereiche durch Kommas getrennt in der gewünschten Reihenfolge ein. Wiederholungen zählen nur einmal. Höhere DPI ergeben größere Dateien. ${jpeg ? 'JPG hat einen weißen Hintergrund.' : 'PNG kann unbemalte Bereiche transparent lassen.'}`
+    : 'Use page numbers and ranges separated by commas, in the order you want. Repeated pages are included once. Higher DPI makes larger images. JPG always has a white background; PNG can keep unpainted areas transparent.'
+  const previewHelp = germanJpg
+    ? `Die Vorschau zeigt die Seitendarstellung.${jpeg ? ' JPG-Komprimierung kann Details verändern.' : ' PNG kann unbemalte Bereiche transparent lassen.'} Die fertigen Bilder werden nach der Konvertierung angezeigt.`
+    : 'The layout preview shows the page appearance. JPG compression can affect fine detail; actual encoded previews are shown after conversion.'
 
   useEffect(() => {
     active.current = true
@@ -89,16 +92,19 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
     let pages: number[] = [], rangeError: ToolError | undefined
     try { pages = doc ? parsePageRanges(expression, doc.numPages).pages : [] }
     catch (error) { rangeError = error as ToolError }
+    const quality = jpeg ? (qualityText.trim() ? Number(qualityText) : NaN) : DEFAULT_PDF_IMAGE_OPTIONS.quality * 100
+    const qualityInvalid = jpeg && (!Number.isFinite(quality) || quality < 0 || quality > 100)
+    if (qualityInvalid) return { pages, rangeError, qualityInvalid, blocked: true }
     try {
-      const normalized = normalizePdfImageOptions({ ...options, quality: options.format === 'jpeg' ? (qualityText.trim() ? Number(qualityText) / 100 : NaN) : DEFAULT_PDF_IMAGE_OPTIONS.quality })
-      return { options: normalized, pages, rangeError, error: rangeError }
-    } catch (error) { return { pages, rangeError, error: rangeError ?? error as ToolError } }
-  }, [options, qualityText, doc, expression])
+      const normalized = normalizePdfImageOptions({ ...options, quality: quality / 100 })
+      return { options: normalized, pages, rangeError, qualityInvalid, blocked: Boolean(rangeError) }
+    } catch (error) { return { pages, rangeError, qualityInvalid, optionsError: error as ToolError, blocked: true } }
+  }, [options, qualityText, doc, expression, jpeg])
   const planKey = `${selected?.id}:${expression}:${JSON.stringify(configuration.options)}`
   const plans = planState?.key === planKey ? planState.plans : undefined
   const planError = planState?.key === planKey ? planState.error : undefined
   useEffect(() => {
-    if (!doc || !configuration.options || configuration.error) return
+    if (!doc || !configuration.options || configuration.blocked) return
     let disposed = false
     void (async () => {
       try {
@@ -126,7 +132,7 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
   const changeOptions = (next: Partial<PdfImageOptions>) => { resetJob(); setOptions(current => ({ ...current, ...next })) }
   const updateExpression = (value: string) => { resetJob(); setExpression(value) }
   const picked = new Set(configuration.pages)
-  const canRun = Boolean(selected && doc && configuration.options && !configuration.error && !planError && plans?.length)
+  const canRun = Boolean(selected && doc && configuration.options && !configuration.blocked && !planError && plans?.length)
   const run = () => {
     if (!canRun || !selected || !configuration.options) return
     resetJob()
@@ -147,7 +153,11 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
     const anchor = document.createElement('a')
     anchor.href = session.objectUrlFor(stored.id); anchor.download = stored.name; anchor.click()
   }
-  const problem = readError ?? configuration.error ?? planError
+  const problem = readError ?? configuration.optionsError ?? planError
+  const rangeMessage = configuration.rangeError ? t(configuration.rangeError.message) : undefined
+  const qualityMessage = configuration.qualityInvalid
+    ? germanJpg ? 'Gib für die JPG-Qualität einen Wert zwischen 0 und 100 % ein.' : 'Enter a JPG quality between 0 and 100%.'
+    : undefined
   const pixels = plans?.reduce((sum, plan) => sum + plan.width * plan.height, 0) ?? 0
   const start = Math.min(viewStart, Math.max(0, Math.floor(((doc?.numPages ?? 1) - 1) / 8) * 8))
 
@@ -155,15 +165,16 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
     <header className="tool-header"><h1 className="tool-heading">{t(tool.title)}</h1><p className="tool-subtitle">{t("Render PDF pages as images, with no uploads. Your original PDF stays untouched.")}</p></header>
     {phase === 'configure' ? <>
       <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} labels={{ limits: germanJpg ? 'PDF bis 50 MB / 300 Seiten · 8192 Pixel pro Seite / 16 Millionen Pixel pro Bild · insgesamt 50 MB Bilddateien · lokale Verarbeitung' : 'PDF up to 50 MB / 300 pages · 8192 px per side / 16 million pixels per image · 50 MB total encoded images · processed locally' }} />
-      {selected ? <section className="panel" aria-label={t("PDF image settings")}>
-        <h2 className="panel-title">{t("Choose pages and image settings")}</h2>
+      {selected ? <section className="panel" aria-label={germanJpg ? `${formatLabel}-Einstellungen` : "PDF image settings"}>
+        <h2 className="panel-title">{germanJpg ? `Seiten und ${formatLabel}-Einstellungen auswählen` : "Choose pages and image settings"}</h2>
         <div className="image-settings-grid">
           <label htmlFor="pdf-image-format">{t("Image format")}<select id="pdf-image-format" value={options.format} onChange={event => { changeOptions({ format: event.target.value as PdfImageOptions['format'], background: 'white' }); setQualityText('80') }}><option value="jpeg">JPG</option><option value="png">PNG</option></select></label>
           <label htmlFor="pdf-image-dpi">{t("Resolution")}<select id="pdf-image-dpi" value={options.dpi} onChange={event => changeOptions({ dpi: Number(event.target.value) })}>{QUOTAS.renderDpis.map(dpi => <option key={dpi} value={dpi}>{dpi} DPI</option>)}</select></label>
-          {options.format === 'jpeg' ? <label htmlFor="pdf-image-quality">{t("JPG quality (%)")}<input id="pdf-image-quality" type="number" inputMode="decimal" min="0" max="100" step="1" value={qualityText} onChange={event => { resetJob(); setQualityText(event.target.value) }} aria-invalid={Boolean(configuration.error?.code === 'E-CONFIG-01')} aria-describedby="pdf-image-help" /></label> : <label htmlFor="pdf-image-background">{t("PNG background")}<select id="pdf-image-background" value={options.background} onChange={event => changeOptions({ background: event.target.value as PdfImageOptions['background'] })}><option value="white">{t("White")}</option><option value="transparent">{t("Transparent")}</option></select></label>}
+          {jpeg ? <div><label htmlFor="pdf-image-quality">{t("JPG quality (%)")}<input id="pdf-image-quality" type="number" inputMode="decimal" min="0" max="100" step="1" value={qualityText} onChange={event => { resetJob(); setQualityText(event.target.value) }} aria-invalid={configuration.qualityInvalid} aria-describedby={qualityMessage ? "pdf-image-quality-error" : undefined} /></label>{qualityMessage ? <p id="pdf-image-quality-error" className="panel-hint" role="alert">{qualityMessage}</p> : null}</div> : <label htmlFor="pdf-image-background">{t("PNG background")}<select id="pdf-image-background" value={options.background} onChange={event => changeOptions({ background: event.target.value as PdfImageOptions['background'] })}><option value="white">{t("White")}</option><option value="transparent">{t("Transparent")}</option></select></label>}
         </div>
-        <div className="page-range-field pdf-image-ranges"><label htmlFor="pdf-image-pages">{t("Pages to convert")}</label><input id="pdf-image-pages" type="text" value={expression} placeholder="3, 1, 5-8" disabled={!doc} onChange={event => updateExpression(event.target.value)} aria-invalid={Boolean(configuration.rangeError)} aria-describedby="pdf-image-help pdf-image-status" /></div>
-        <p id="pdf-image-help" className="panel-hint">{t("Use page numbers and ranges separated by commas, in the order you want. Repeated pages are included once. Higher DPI makes larger images. JPG always has a white background; PNG can keep unpainted areas transparent.")}</p>
+        <div className="page-range-field pdf-image-ranges"><label htmlFor="pdf-image-pages">{t("Pages to convert")}</label><input id="pdf-image-pages" type="text" value={expression} placeholder="3, 1, 5-8" disabled={!doc} onChange={event => updateExpression(event.target.value)} aria-invalid={Boolean(configuration.rangeError)} aria-describedby={rangeMessage ? "pdf-image-help pdf-image-range-error" : "pdf-image-help"} /></div>
+        <p id="pdf-image-help" className="panel-hint">{rangeHelp}</p>
+        {rangeMessage ? <p id="pdf-image-range-error" className="page-selection-status" role="alert">{rangeMessage}</p> : null}
         {doc ? <>
           <div className="panel-actions"><button type="button" className="btn-ghost" onClick={() => updateExpression(doc.numPages === 1 ? '1' : `1-${doc.numPages}`)}>{t("Select all pages")}</button><button type="button" className="btn-ghost" onClick={() => updateExpression('')}>{t("Clear page selection")}</button></div>
           <div className="page-grid" role="group" aria-label={t("PDF page previews")}>
@@ -171,7 +182,7 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
           </div>
           <nav className="page-pagination" aria-label={t("PDF preview pages")}><button type="button" className="btn-ghost" disabled={start === 0} onClick={() => setViewStart(start - 8)}>{t("Previous pages")}</button><span>{germanJpg ? `Seiten ${start + 1}–${Math.min(start + 8, doc.numPages)} von ${doc.numPages}` : `Pages ${start + 1}–${Math.min(start + 8, doc.numPages)} of ${doc.numPages}`}</span><button type="button" className="btn-ghost" disabled={start + 8 >= doc.numPages} onClick={() => setViewStart(start + 8)}>{t("Next pages")}</button></nav>
         </> : null}
-        <p id="pdf-image-status" className="page-selection-status" role={problem ? 'alert' : 'status'}>{problem ? t(problem.message) : !doc ? t('Reading the PDF…') : !plans ? t('Checking image dimensions…') : germanJpg ? `${plans.length} Seiten bereit zur Konvertierung` : `${plans.length} page${plans.length === 1 ? '' : 's'} ready for conversion`}</p>
+        {problem || !configuration.blocked ? <p id="pdf-image-status" className="page-selection-status" role={problem ? 'alert' : 'status'}>{problem ? t(problem.message) : !doc ? t('Reading the PDF…') : !plans ? t('Checking image dimensions…') : germanJpg ? `${plans.length} Seiten bereit zur Konvertierung` : `${plans.length} page${plans.length === 1 ? '' : 's'} ready for conversion`}</p> : null}
       </section> : null}
       {plans?.length && !problem ? <section className="panel" aria-label={t("Output dimensions and size estimate")}>
         <h2 className="panel-title">{t("Output dimensions and size estimate")}</h2>
@@ -179,11 +190,11 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
         <p className="panel-hint">{t("This is a pixel-memory estimate, not the encoded download size. Actual JPG/PNG size depends on content and quality and is shown after conversion. Encoded images are limited to 50 MB in total; the ZIP adds a small amount of overhead.")}</p>
         <details className="pdf-image-dimensions"><summary>{germanJpg ? `Abmessungen für ${plans.length} ausgewählte Seiten anzeigen` : `View dimensions for ${plans.length} selected page${plans.length === 1 ? '' : 's'}`}</summary><ul className="panel-details">{plans.map(plan => <li key={plan.sourcePage}>{germanJpg ? 'Seite' : 'Page'} {plan.sourcePage}: {plan.width} × {plan.height} px</li>)}</ul></details>
       </section> : null}
-      <PreviewPanel title={t("Create your images")} summary={canRun ? germanJpg ? `${plans!.length} JPG-Bilder und eine ZIP-Datei werden erstellt.` : `${plans!.length} ${options.format === 'jpeg' ? 'JPG' : 'PNG'} image${plans!.length === 1 ? '' : 's'} and one ZIP will be created.` : t('Choose a valid PDF, page selection and image settings.')}
-        details={canRun ? [germanJpg ? `Ausgabereihenfolge: ${configuration.pages.join(', ')}` : `Output page order: ${configuration.pages.join(', ')}`, t('The layout preview shows the page appearance. JPG compression can affect fine detail; actual encoded previews are shown after conversion.'), t('This renders pages. It does not extract the original images embedded in the PDF.')] : undefined}
-        actionLabel={t("Create images")} onConfirm={run} onCancel={onExit} disabled={!canRun} disabledReason={problem ? t(problem.message) : t('Wait for a valid page selection and dimension check.')} />
+      <PreviewPanel title={germanJpg ? createLabel : "Create your images"} summary={canRun ? germanJpg ? `${plans!.length} ${formatLabel}-Bild${plans!.length === 1 ? '' : 'er'} und eine ZIP-Datei werden erstellt.` : `${plans!.length} ${formatLabel} image${plans!.length === 1 ? '' : 's'} and one ZIP will be created.` : t('Choose a valid PDF, page selection and image settings.')}
+        details={canRun ? [germanJpg ? `Ausgabereihenfolge: ${configuration.pages.join(', ')}` : `Output page order: ${configuration.pages.join(', ')}`, previewHelp, t('This renders pages. It does not extract the original images embedded in the PDF.')] : undefined}
+        actionLabel={createLabel} onConfirm={run} onCancel={onExit} disabled={!canRun} disabledReason={problem ? t(problem.message) : rangeMessage ?? qualityMessage ?? t('Wait for a valid page selection and dimension check.')} />
     </> : null}
-    {phase === 'processing' ? <ProcessingPanel label={t("Creating your images")} progress={progress} onCancel={() => job.current?.cancel()} /> : null}
+    {phase === 'processing' ? <ProcessingPanel label={processingLabel} progress={progress} onCancel={() => job.current?.cancel()} /> : null}
     {phase === 'result' && result ? <PdfImagesResults outcome={result} onDownload={download} onAdjust={resetJob} onReset={reset} onExit={onExit} /> : null}
     {phase === 'failed' && error ? <FailurePanel error={error} onRetry={resetJob} onReset={reset} /> : null}
     {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={resetJob} /> : null}

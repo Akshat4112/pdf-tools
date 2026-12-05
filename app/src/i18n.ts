@@ -278,6 +278,13 @@ const TRANSLATIONS: Readonly<Record<string, string>> = {
   "Reading…": "Wird gelesen …",
   "Preparing preview…": "Vorschau wird vorbereitet …",
   "Preview unavailable": "Vorschau nicht verfügbar",
+  "Loading preview…": "Vorschau wird geladen …",
+  "Preview unavailable — download still available": "Vorschau nicht verfügbar – der Download ist weiterhin möglich",
+  "Select": "Auswählen",
+  "Selected": "Ausgewählt",
+  "Remove": "Entfernen",
+  "Packing verified images": "Geprüfte Bilder werden gepackt",
+  "Verified the image archive": "Bildarchiv wurde geprüft",
   "Pages": "Seiten",
   "Merge PDFs": "PDFs zusammenfügen",
   "Merge order": "Reihenfolge beim Zusammenfügen",
@@ -430,6 +437,10 @@ export function translate(message: string, language: Locale = activeLocale): str
   if (splitLimit) return `Diese Teilung würde ${splitLimit[1]} Dateien erzeugen; die aktuelle Grenze liegt bei ${splitLimit[2]}.`
   const zipLimit = /^The result would contain (\d+) files; the current limit is (\d+)\.$/.exec(message)
   if (zipLimit) return `Das Ergebnis würde ${zipLimit[1]} Dateien enthalten; die aktuelle Grenze liegt bei ${zipLimit[2]}.`
+  const rasterChecking = /^Checking page (\d+) of (\d+)$/.exec(message)
+  if (rasterChecking) return `Seite ${rasterChecking[1]} von ${rasterChecking[2]} wird geprüft`
+  const rasterRendered = /^Rendered and verified page (\d+) of (\d+)$/.exec(message)
+  if (rasterRendered) return `Seite ${rasterRendered[1]} von ${rasterRendered[2]} wurde gerendert und geprüft`
   const splitProgress = /^verifying part (\d+) of (\d+)…$/.exec(message)
   if (splitProgress) return `Teil ${splitProgress[1]} von ${splitProgress[2]} wird geprüft …`
   const invalidPage = /^Page (\d+) is not valid for a (\d+)-page document\.$/.exec(message)

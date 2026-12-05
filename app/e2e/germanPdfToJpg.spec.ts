@@ -127,3 +127,109 @@ test('PT-IMP-003: standard font request failure preserves a usable JPG conversio
     await page.unrouteAll({ behavior: 'wait' })
   }
 })
+
+test('German PNG mode uses PNG guidance and exports keyboard-selected transparent images', async ({ page }) => {
+  const pdf = await PDFDocument.create()
+  for (const width of [72, 144, 216]) pdf.addPage([width, 36]).drawRectangle({ x: 8, y: 8, width: 20, height: 12 })
+  // Hold verification so the processing heading can be checked. Reject resized
+  // result previews independently to exercise their localized fallback.
+  await page.addInitScript(() => {
+    const decode = window.createImageBitmap.bind(window)
+    const pending: (() => void)[] = []
+    let holding = true
+    Object.assign(window, { releaseGermanRasterDecode: () => { holding = false; pending.splice(0).forEach(resolve => resolve()) } })
+    window.createImageBitmap = ((...args: Parameters<typeof createImageBitmap>) => {
+      const resize = args[1] as ImageBitmapOptions | undefined
+      if (resize?.resizeWidth !== undefined) return Promise.reject(new Error('Synthetic preview decode failure'))
+      return holding ? new Promise<ImageBitmap>((resolve, reject) => pending.push(() => { decode(...args).then(resolve, reject) })) : decode(...args)
+    }) as typeof createImageBitmap
+  })
+  await page.goto('de/pdf-to-jpg/')
+  await page.locator('input[type=file]').setInputFiles({ name: 'german-raster.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) })
+  await page.getByRole('combobox', { name: 'Bildformat' }).selectOption('png')
+  await expect(page.getByRole('heading', { name: 'Seiten und PNG-Einstellungen auswählen' })).toBeVisible()
+  await page.getByRole('combobox', { name: 'PNG-Hintergrund' }).selectOption('transparent')
+  await page.getByRole('combobox', { name: 'Auflösung' }).selectOption('96')
+  const second = page.getByRole('button', { name: 'Seite 2', exact: true })
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+  await expect(second).toContainText('Ausgewählt')
+  await second.focus()
+  await second.press('Space')
+  await expect(second).toHaveAttribute('aria-pressed', 'false')
+  await expect(second).toContainText('Auswählen')
+  await expect(page.getByRole('textbox', { name: 'Umzuwandelnde Seiten' })).toHaveValue('1, 3')
+  await expect(page.getByText('2 PNG-Bilder und eine ZIP-Datei werden erstellt.')).toBeVisible()
+  await expect(page.getByText(/PNG kann unbemalte Bereiche transparent lassen/)).toHaveCount(2)
+  await expect(page.getByText(/JPG-Komprimierung kann Details verändern/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'PNG-Bilder erstellen' }).click()
+  await expect(page.getByRole('progressbar', { name: 'PNG-Bilder werden erstellt' })).toBeVisible()
+  await page.evaluate(() => (window as unknown as { releaseGermanRasterDecode: () => void }).releaseGermanRasterDecode())
+  await expect(page.getByRole('region', { name: 'Ergebnisse' })).toBeVisible()
+  await expect(page.getByText('Vorschau nicht verfügbar – der Download ist weiterhin möglich')).toHaveCount(2)
+
+  const save = async (label: string) => {
+    const downloading = page.waitForEvent('download')
+    await page.getByRole('button', { name: label, exact: true }).click()
+    return new Uint8Array(await readFile((await (await downloading).path())!))
+  }
+  const zip = new ZipReader(new Uint8ArrayReader(await save('Alle als ZIP herunterladen')))
+  try {
+    const entries = await zip.getEntries()
+    expect(entries.map(entry => entry.filename)).toEqual(['german-raster-page-1.png', 'german-raster-page-3.png'])
+    for (const [index, entry] of entries.entries()) {
+      if (!('getData' in entry) || !entry.getData) throw new Error('Expected PNG file entry')
+      const bytes = await entry.getData(new Uint8ArrayWriter(), { checkSignature: true })
+      const image = readImageMetadata(bytes)
+      expect(image).toMatchObject({ kind: 'png', width: index === 0 ? 96 : 288, height: 48 })
+      expect(await save('Bild herunterladen — ' + entry.filename)).toEqual(bytes)
+      const alpha = await page.evaluate(async encoded => {
+        const image = new Image()
+        image.src = 'data:image/png;base64,' + encoded
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = image.width
+        canvas.height = image.height
+        const context = canvas.getContext('2d')!
+        context.drawImage(image, 0, 0)
+        return [context.getImageData(0, 0, 1, 1).data[3], context.getImageData(15, 25, 1, 1).data[3]]
+      }, Buffer.from(bytes).toString('base64'))
+      expect(alpha).toEqual([0, 255])
+    }
+  } finally { await zip.close() }
+})
+
+test('German JPG range and quality errors describe only their own field', async ({ page }) => {
+  const pdf = await PDFDocument.create()
+  for (let n = 0; n < 3; n++) pdf.addPage([72, 36])
+  await page.goto('de/pdf-to-jpg/')
+  await page.locator('input[type=file]').setInputFiles({ name: 'german-fields.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) })
+  const range = page.getByRole('textbox', { name: 'Umzuwandelnde Seiten' })
+  const quality = page.getByRole('spinbutton', { name: 'JPG-Qualität (%)' })
+  const create = page.getByRole('button', { name: 'JPG-Bilder erstellen' })
+  const rangeError = /für ein Dokument mit 3 Seiten ungültig/
+  const qualityError = /Wert zwischen 0 und 100 %/
+  await expect(create).toBeEnabled()
+  await range.fill('4')
+  await expect(range).toHaveAttribute('aria-invalid', 'true')
+  await expect(range).toHaveAccessibleDescription(rangeError)
+  await expect(quality).toHaveAttribute('aria-invalid', 'false')
+  await expect(quality).not.toHaveAccessibleDescription(rangeError)
+  await expect(create).toBeDisabled()
+
+  await quality.fill('101')
+  await expect(quality).toHaveAttribute('aria-invalid', 'true')
+  await expect(quality).toHaveAccessibleDescription(qualityError)
+  await expect(quality).not.toHaveAccessibleDescription(rangeError)
+  await expect(range).toHaveAccessibleDescription(rangeError)
+  await expect(range).not.toHaveAccessibleDescription(qualityError)
+  await range.fill('2')
+  await expect(range).toHaveAttribute('aria-invalid', 'false')
+  await expect(range).not.toHaveAccessibleDescription(qualityError)
+  await expect(quality).toHaveAccessibleDescription(qualityError)
+  await expect(create).toBeDisabled()
+
+  await quality.fill('80')
+  await expect(quality).toHaveAttribute('aria-invalid', 'false')
+  await expect(quality).not.toHaveAccessibleDescription(qualityError)
+  await expect(create).toBeEnabled()
+})
