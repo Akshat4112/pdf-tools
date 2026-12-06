@@ -3,7 +3,7 @@ import { PDFDocument, PDFHexString, PDFName, PDFNumber, degrees } from 'pdf-lib'
 import { execFileSync } from 'node:child_process'
 import { installPrivacyAudit } from './helpers/privacyAudit'
 
-async function formFixture(unsupported = false) {
+async function formFixture(unsupported = false, annotated = false) {
   const pdf = await PDFDocument.create()
   const rotated = pdf.addPage([270, 320]), second = pdf.addPage([420, 400])
   rotated.setCropBox(30, 50, 180, 240)
@@ -33,6 +33,9 @@ async function formFixture(unsupported = false) {
   keep.setText('Do not edit')
   keep.addToPage(second, { x: 40, y: 105, width: 130, height: 22 })
   keep.enableReadOnly()
+  if (annotated) second.node.addAnnot(pdf.context.register(pdf.context.obj({
+    Type: 'Annot', Subtype: 'Text', Rect: [180, 95, 200, 115], Contents: PDFHexString.fromText('Synthetic note'),
+  })))
   if (unsupported) form.acroForm.dict.set(PDFName.of('XFA'), PDFHexString.fromText('mock XFA marker'))
   return Buffer.from(await pdf.save({ updateFieldAppearances: false }))
 }
@@ -104,5 +107,76 @@ test('XFA forms are reported and no download is offered', async ({ page }) => {
   await page.locator('input[type=file]').setInputFiles({ name: 'unsupported.pdf', mimeType: 'application/pdf', buffer: await formFixture(true) })
   await expect(page.getByRole('alert')).toContainText('XFA')
   await expect(page.getByRole('button', { name: 'Save filled PDF' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Download / })).toHaveCount(0)
+})
+
+
+test('explicit flattened export preserves the visible form and leaves the interactive default intact', async ({ page, context }) => {
+  const audit = await installPrivacyAudit(page, context, 'fill-forms')
+  await page.goto('fill-forms/')
+  const baseline = await audit.snapshot()
+  await page.locator('input[type=file]').setInputFiles({ name: 'mock-intake.pdf', mimeType: 'application/pdf', buffer: await formFixture() })
+  const output = page.getByRole('group', { name: 'Output format' })
+  const interactive = output.getByRole('radio', { name: 'Keep form fields interactive' })
+  const flatten = output.getByRole('radio', { name: 'Flatten form fields' })
+  const preview = page.getByRole('region', { name: 'Original form preview' })
+  await expect(preview.getByText('Page preview ready.')).toBeVisible()
+  await expect(interactive).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Save filled PDF' })).toBeDisabled()
+  await flatten.check()
+  await expect(page.getByRole('button', { name: 'Save flattened PDF' })).toBeEnabled()
+  await expect(preview.getByText('Page preview ready.')).toBeVisible()
+  await interactive.check()
+  const name = page.getByRole('textbox', { name: 'person.name', exact: true })
+  await name.fill('Mara Weiß')
+  await page.getByRole('checkbox', { name: 'person.accept' }).check()
+  await page.getByRole('radio', { name: 'paper' }).check()
+  await page.getByRole('combobox', { name: 'person.city' }).selectOption({ label: 'München' })
+  async function save(label: string) {
+    await page.getByRole('button', { name: label, exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Results', exact: true })).toBeVisible()
+    const waiting = page.waitForEvent('download')
+    await page.getByRole('button', { name: /^Download / }).click()
+    return waiting
+  }
+  const editable = await save('Save filled PDF')
+  expect(editable.suggestedFilename()).toBe('mock-intake-filled.pdf')
+  expect(audit.requests.some(url => /flattenAcroForm/.test(url))).toBe(false)
+  await page.getByRole('button', { name: 'Adjust fields', exact: true }).click()
+  await expect(preview.getByText('Page preview ready.')).toBeVisible()
+  await expect(name).toHaveValue('Mara Weiß')
+  await flatten.check()
+  await expect(preview.getByText('Page preview ready.')).toBeVisible()
+  expect(audit.requests.some(url => /flattenAcroForm/.test(url))).toBe(false)
+  const flattened = await save('Save flattened PDF')
+  expect(flattened.suggestedFilename()).toBe('mock-intake-flattened.pdf')
+  expect(audit.requests.some(url => /flattenAcroForm/.test(url))).toBe(true)
+  execFileSync('python3', ['-c', `
+import pymupdf,sys
+before,after=(pymupdf.open(x) for x in sys.argv[1:])
+assert len(before)==len(after)==2
+assert all(list(page.widgets()) for page in before)
+assert not any(list(page.widgets()) for page in after)
+assert after.xref_get_key(after.pdf_catalog(),'AcroForm')[0]=='null'
+assert all('Mara Weiß' in page.get_text() for page in after)
+assert 'München' in after[1].get_text() and 'Do not edit' in after[1].get_text()
+for a,b in zip(before,after):
+ assert a.mediabox==b.mediabox and a.cropbox==b.cropbox and a.rotation==b.rotation
+ assert a.get_pixmap(annots=True).samples==b.get_pixmap(annots=True).samples
+`, (await editable.path())!, (await flattened.path())!], { stdio: 'pipe' })
+  await audit.assertPrivate(baseline)
+  await page.getByRole('button', { name: 'Start over', exact: true }).click()
+  await audit.assertClean()
+  await page.locator('input[type=file]').setInputFiles({ name:'new.pdf', mimeType:'application/pdf', buffer:await formFixture() })
+  await expect(interactive).toBeChecked()
+})
+
+test('flattening a form with another annotation offers no incomplete download', async ({ page }) => {
+  await page.goto('fill-forms/')
+  await page.locator('input[type=file]').setInputFiles({ name: 'with-note.pdf', mimeType: 'application/pdf', buffer: await formFixture(false, true) })
+  await expect(page.getByText('Page preview ready.')).toBeVisible()
+  await page.getByRole('radio', { name: 'Flatten form fields' }).check()
+  await page.getByRole('button', { name: 'Save flattened PDF' }).click()
+  await expect(page.getByRole('alert')).toContainText('This form cannot be flattened without risking a visible change.')
   await expect(page.getByRole('button', { name: /^Download / })).toHaveCount(0)
 })
