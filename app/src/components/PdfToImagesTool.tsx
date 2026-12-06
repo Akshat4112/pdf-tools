@@ -1,5 +1,5 @@
 import { useLocale } from '../i18n'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { PageThumbnail } from './PageThumbnail'
 import { PdfImagesResults } from './PdfImagesResults'
@@ -62,11 +62,15 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
   const [viewStart, setViewStart] = useState(0)
   const [state, setState] = useState<JobState | null>(null)
   const [progress, setProgress] = useState<JobProgress>({ fraction: 0 })
+  const [announcedProgress, setAnnouncedProgress] = useState(0)
   const [result, setResult] = useState<PdfToImagesOutcome | null>(null)
   const [error, setError] = useState<ToolError | null>(null)
   const [session] = useState(() => new FileSession())
   const job = useRef<Job<PdfToImagesInput, PdfToImagesOutcome> | null>(null)
   const active = useRef(true)
+  const pickerRef = useRef<HTMLButtonElement>(null)
+  const formatRef = useRef<HTMLSelectElement>(null)
+  const returnFocus = useRef<'picker' | 'settings' | null>(null)
   const selected = files.find(file => !file.error)
   const doc = selected && documentState?.fileId === selected.id ? documentState.doc : undefined
   const readError = selected && documentState?.fileId === selected.id ? documentState.error : undefined
@@ -82,6 +86,14 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
   const previewHelp = germanJpg
     ? `Die Vorschau zeigt die Seitendarstellung.${jpeg ? ' JPG-Komprimierung kann Details verändern.' : ' PNG kann unbemalte Bereiche transparent lassen.'} Die fertigen Bilder werden nach der Konvertierung angezeigt.`
     : 'The layout preview shows the page appearance. JPG compression can affect fine detail; actual encoded previews are shown after conversion.'
+
+  // Do not steal focus on initial navigation or during ordinary edits.
+  useLayoutEffect(() => {
+    if (phase !== 'configure' || !returnFocus.current) return
+    const target = returnFocus.current === 'settings' ? formatRef.current ?? pickerRef.current : pickerRef.current
+    returnFocus.current = null
+    target?.focus()
+  }, [phase])
 
   useEffect(() => {
     active.current = true
@@ -134,12 +146,16 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
   const resetJob = useCallback(() => {
     const previous = job.current
     job.current = null; previous?.cancel(); session.resetSession()
-    setState(null); setResult(null); setError(null); setProgress({ fraction: 0 })
+    setState(null); setResult(null); setError(null); setProgress({ fraction: 0 }); setAnnouncedProgress(0)
   }, [session])
   const changeFiles = useCallback((next: WorkspaceFile[]) => {
     resetJob(); setDocumentState(null); setPlanState(null); setFiles(next); setExpression(''); setViewStart(0)
   }, [resetJob])
-  const reset = () => { changeFiles([]); setOptions({ ...DEFAULT_PDF_IMAGE_OPTIONS, format: initialFormat }); setQualityText('80') }
+  const adjust = () => { returnFocus.current = 'settings'; resetJob() }
+  const reset = () => {
+    returnFocus.current = 'picker'
+    changeFiles([]); setOptions({ ...DEFAULT_PDF_IMAGE_OPTIONS, format: initialFormat }); setQualityText('80')
+  }
   const changeOptions = (next: Partial<PdfImageOptions>) => { resetJob(); setOptions(current => ({ ...current, ...next })) }
   const updateExpression = (value: string) => { resetJob(); setExpression(value) }
   const picked = new Set(configuration.pages)
@@ -148,7 +164,13 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
     if (!canRun || !selected || !configuration.options) return
     resetJob()
     const next = startPdfToImages({ file: { displayName: selected.displayName, bytes: selected.bytes }, pagesExpr: expression, options: configuration.options }, {
-      onProgress: value => { if (active.current && job.current === next) setProgress(value) },
+      onProgress: value => {
+        if (!active.current || job.current !== next) return
+        setProgress(value)
+        // The visual progress can dip during per-page checks. Never repeat a
+        // spoken milestone or announce 100% in place of the result heading.
+        if (value.fraction < 1) setAnnouncedProgress(previous => Math.max(previous, Math.floor(value.fraction * 4) * 25))
+      },
       onState: value => { if (active.current && job.current === next) setState(value) },
     })
     job.current = next; setState(next.state); session.jobs.track(next)
@@ -173,13 +195,18 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
   const start = Math.min(viewStart, Math.max(0, Math.floor(((doc?.numPages ?? 1) - 1) / 8) * 8))
 
   return <div className="tool-screen pdf-to-images-tool">
+    <div className="visually-hidden" role="status" aria-atomic="true">
+      {phase === 'processing' && announcedProgress > 0
+        ? (locale === 'de' ? `Konvertierung: ${announcedProgress} % abgeschlossen.` : `Conversion: ${announcedProgress}% complete.`)
+        : ''}
+    </div>
     <header className="tool-header"><h1 className="tool-heading">{t(tool.title)}</h1><p className="tool-subtitle">{t("Render PDF pages as images, with no uploads. Your original PDF stays untouched.")}</p></header>
     {phase === 'configure' ? <>
-      <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} labels={{ limits: germanJpg ? 'PDF bis 50 MB / 300 Seiten · 8192 Pixel pro Seite / 16 Millionen Pixel pro Bild · insgesamt 50 MB Bilddateien · lokale Verarbeitung' : 'PDF up to 50 MB / 300 pages · 8192 px per side / 16 million pixels per image · 50 MB total encoded images · processed locally' }} />
+      <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} pickerButtonRef={pickerRef} labels={{ limits: germanJpg ? 'PDF bis 50 MB / 300 Seiten · 8192 Pixel pro Seite / 16 Millionen Pixel pro Bild · insgesamt 50 MB Bilddateien · lokale Verarbeitung' : 'PDF up to 50 MB / 300 pages · 8192 px per side / 16 million pixels per image · 50 MB total encoded images · processed locally' }} />
       {selected ? <section className="panel" aria-label={germanJpg ? `${formatLabel}-Einstellungen` : "PDF image settings"}>
         <h2 className="panel-title">{germanJpg ? `Seiten und ${formatLabel}-Einstellungen auswählen` : "Choose pages and image settings"}</h2>
         <div className="image-settings-grid">
-          <label htmlFor="pdf-image-format">{t("Image format")}<select id="pdf-image-format" value={options.format} onChange={event => { changeOptions({ format: event.target.value as PdfImageOptions['format'], background: 'white' }); setQualityText('80') }}><option value="jpeg">JPG</option><option value="png">PNG</option></select></label>
+          <label htmlFor="pdf-image-format">{t("Image format")}<select ref={formatRef} id="pdf-image-format" value={options.format} onChange={event => { changeOptions({ format: event.target.value as PdfImageOptions['format'], background: 'white' }); setQualityText('80') }}><option value="jpeg">JPG</option><option value="png">PNG</option></select></label>
           <label htmlFor="pdf-image-dpi">{t("Resolution")}<select id="pdf-image-dpi" value={options.dpi} onChange={event => changeOptions({ dpi: Number(event.target.value) })}>{QUOTAS.renderDpis.map(dpi => <option key={dpi} value={dpi}>{dpi} DPI</option>)}</select></label>
           {jpeg ? <div><label htmlFor="pdf-image-quality">{t("JPG quality (%)")}<input id="pdf-image-quality" type="number" inputMode="decimal" min="0" max="100" step="1" value={qualityText} onChange={event => { resetJob(); setQualityText(event.target.value) }} aria-invalid={configuration.qualityInvalid} aria-describedby={qualityMessage ? "pdf-image-quality-error" : undefined} /></label>{qualityMessage ? <p id="pdf-image-quality-error" className="panel-hint" role="alert">{qualityMessage}</p> : null}</div> : <label htmlFor="pdf-image-background">{t("PNG background")}<select id="pdf-image-background" value={options.background} onChange={event => changeOptions({ background: event.target.value as PdfImageOptions['background'] })}><option value="white">{t("White")}</option><option value="transparent">{t("Transparent")}</option></select></label>}
         </div>
@@ -206,8 +233,8 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
         actionLabel={createLabel} onConfirm={run} onCancel={onExit} disabled={!canRun} disabledReason={problem ? t(problem.message) : rangeMessage ?? qualityMessage ?? t('Wait for a valid page selection and dimension check.')} />
     </> : null}
     {phase === 'processing' ? <ProcessingPanel label={processingLabel} progress={germanJpg && progress.detail ? { ...progress, detail: germanRasterProgress(progress.detail) } : progress} onCancel={() => job.current?.cancel()} /> : null}
-    {phase === 'result' && result ? <PdfImagesResults outcome={result} onDownload={download} onAdjust={resetJob} onReset={reset} onExit={onExit} /> : null}
-    {phase === 'failed' && error ? <FailurePanel error={error} onRetry={resetJob} onReset={reset} /> : null}
-    {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={resetJob} /> : null}
+    {phase === 'result' && result ? <PdfImagesResults outcome={result} onDownload={download} onAdjust={adjust} onReset={reset} onExit={onExit} /> : null}
+    {phase === 'failed' && error ? <FailurePanel error={error} onRetry={adjust} onReset={reset} /> : null}
+    {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust} /> : null}
   </div>
 }
