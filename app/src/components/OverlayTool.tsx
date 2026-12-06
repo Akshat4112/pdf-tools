@@ -1,5 +1,5 @@
 import { useLocale } from '../i18n'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { OverlayCanvas } from './OverlayCanvas'
 import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
@@ -13,7 +13,21 @@ import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
 import type { ToolError } from '../registry'
 import type { VerifiedOutput } from '../outputs/verify'
 
+const PageLabelsTool = lazy(() => import('./PageLabelsTool'))
+
 export function OverlayTool({mode,onExit}:{mode:OverlayMode;onExit():void}) {
+  const [labels,setLabels]=useState(false)
+  if(mode==='watermark')return <PrintedOverlayTool mode={mode} onExit={onExit}/>
+  return <>
+    <div className="panel-actions" role="group" aria-label="Page number mode">
+      <button type="button" className="btn-ghost" aria-pressed={!labels} onClick={()=>setLabels(false)}>Visible page numbers</button>
+      <button type="button" className="btn-ghost" aria-pressed={labels} onClick={()=>setLabels(true)}>Edit PDF page labels</button>
+    </div>
+    {labels?<Suspense fallback={<p role="status">Opening page labels…</p>}><PageLabelsTool onExit={onExit}/></Suspense>:<PrintedOverlayTool mode={mode} onExit={onExit}/>}
+  </>
+}
+
+function PrintedOverlayTool({mode,onExit}:{mode:OverlayMode;onExit():void}) {
   const { t } = useLocale()
   const [files,setFiles]=useState<WorkspaceFile[]>([]),[options,setOptions]=useState(()=>overlayDefaults(mode)),[expression,setExpression]=useState(''),[previewPage,setPreviewPage]=useState(1)
   const [source,setSource]=useState<{id:number;count?:number;error?:ToolError}|null>(null),[preview,setPreview]=useState<{key:string;result?:OverlayOutcome;error?:ToolError}|null>(null)
