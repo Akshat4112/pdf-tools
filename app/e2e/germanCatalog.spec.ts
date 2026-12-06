@@ -2,7 +2,9 @@ import { existsSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import { SITE_URL } from '../src/lib/pageMetadata'
 
-test('PT-SEO-010: German catalog and seven reviewed German tool workflows are indexed', async ({ page, request }) => {
+const approvedGermanTools = ['merge', 'split', 'rotate', 'delete-pages', 'extract-pages', 'organize', 'images-to-pdf', 'pdf-to-jpg'] as const
+
+test('PT-SEO-010: German catalog and eight approved tool routes appear in the sitemap', async ({ page, request }) => {
   const response = await request.get('de/')
   expect(response.status()).toBe(200)
   const html = await response.text()
@@ -17,15 +19,9 @@ test('PT-SEO-010: German catalog and seven reviewed German tool workflows are in
   expect(enHtml).toContain(`hreflang="de" href="${SITE_URL}de/"`)
   expect(enHtml).toContain(`<link rel="canonical" href="${SITE_URL}"`)
   const sitemap = await (await request.get('sitemap.xml')).text()
-  expect(sitemap).toContain(`<loc>${SITE_URL}de/</loc>`)
-  expect(sitemap).toContain(`${SITE_URL}de/merge/`)
-  expect(sitemap).toContain(`${SITE_URL}de/split/`)
-  expect(sitemap).toContain(`${SITE_URL}de/rotate/`)
-  expect(sitemap).toContain(`${SITE_URL}de/delete-pages/`)
-  expect(sitemap).toContain(`${SITE_URL}de/extract-pages/`)
-  expect(sitemap).toContain(`${SITE_URL}de/organize/`)
-  expect(sitemap).toContain(`${SITE_URL}de/images-to-pdf/`)
-  expect(sitemap).toContain(`${SITE_URL}de/pdf-to-jpg/`)
+  const germanSitemapUrls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)]
+    .map(match => match[1]).filter(url => url.startsWith(SITE_URL + 'de/'))
+  expect(germanSitemapUrls.sort()).toEqual([SITE_URL + 'de/', ...approvedGermanTools.map(tool => SITE_URL + 'de/' + tool + '/')].sort())
 
   await page.goto('de/')
   await expect(page.getByRole('heading', { name: 'PDF-Tools direkt im Browser verwenden' })).toBeVisible()
@@ -37,22 +33,25 @@ test('PT-SEO-010: German catalog and seven reviewed German tool workflows are in
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 })
 
-test('PT-SEO-010: only the approved Merge, Split and Rotate language pairs are published', async ({ request, page }) => {
-  // The Vite preview can serve its SPA fallback with HTTP 200; the actual
-  // GitHub Pages contract is that no physical German tool page is emitted.
-  expect(existsSync('dist/de/merge/index.html')).toBe(true)
-  expect(existsSync('dist/de/split/index.html')).toBe(true)
-  expect(existsSync('dist/de/rotate/index.html')).toBe(true)
-  expect(existsSync('dist/de/delete-pages/index.html')).toBe(true)
-  expect(existsSync('dist/de/extract-pages/index.html')).toBe(true)
-  expect(existsSync('dist/de/organize/index.html')).toBe(true)
-  expect(existsSync('dist/de/images-to-pdf/index.html')).toBe(true)
-  expect(existsSync('dist/de/pdf-to-jpg/index.html')).toBe(true)
-  const enMerge = await request.get('merge/')
-  expect(enMerge.ok()).toBe(true)
-  const enHtml = await enMerge.text()
-  expect(enHtml).toContain(`<link rel="canonical" href="${SITE_URL}merge/"`)
-  expect(enHtml).toContain(`hreflang="de" href="${SITE_URL}de/merge/"`)
+test('PT-SEO-010: all eight approved tool pairs have exact reciprocal metadata, with no untranslated German routes', async ({ request, page }) => {
+  for (const tool of approvedGermanTools) {
+    expect(existsSync(`dist/de/${tool}/index.html`), tool).toBe(true)
+    const enUrl = SITE_URL + tool + '/'
+    const deUrl = SITE_URL + 'de/' + tool + '/'
+    for (const [locale, url, route] of [['en', enUrl, tool + '/'], ['de', deUrl, 'de/' + tool + '/']] as const) {
+      const response = await request.get(route)
+      expect(response.status(), url).toBe(200)
+      const html = await response.text()
+      expect(html).toContain(`<html lang="${locale}">`)
+      expect(html).toContain(`<link rel="canonical" href="${url}"`)
+      expect(html).toContain(`hreflang="en" href="${enUrl}"`)
+      expect(html).toContain(`hreflang="de" href="${deUrl}"`)
+    }
+  }
+  // Vite may serve a successful SPA fallback, so verify actual build files.
+  for (const route of ['pdf-to-png', 'reader', 'page-numbers', 'watermark', 'pdf-to-text', 'doc-info', 'privacy', 'help', 'limitations', 'trust']) {
+    expect(existsSync(`dist/de/${route}/index.html`), route).toBe(false)
+  }
   await page.goto('./')
   await page.locator('select[aria-label="Language"]').selectOption('de')
   await expect(page).toHaveURL('http://127.0.0.1:4178/pdf-tools/de/')
