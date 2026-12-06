@@ -12,7 +12,7 @@ import { useLocale } from '../i18n'
  * - Clear files wired to the session reset (PT-PD-003 §5)
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type Ref } from 'react'
 import { QUOTAS, toolError, type InputKind } from '../registry'
 import { formatBytes } from './format'
 import { validateSelection, type InputKind as ValidateKind } from '../validation/validate'
@@ -39,6 +39,7 @@ interface FileSelectionProps {
   multiple: boolean
   files: WorkspaceFile[]
   onChange(files: WorkspaceFile[]): void
+  pickerButtonRef?: Ref<HTMLButtonElement>
   /** i18n hook point (PT-UX-005); defaults en */
   labels?: Partial<FileSelectionLabels>
   /** Read-only inspection can report locked PDFs without unlocking. */
@@ -78,6 +79,7 @@ export function FileSelection({
   multiple,
   files,
   onChange,
+  pickerButtonRef,
   labels: labelOverrides,
   allowEncrypted = false,
   maxFiles,
@@ -186,6 +188,7 @@ export function FileSelection({
         </svg>
         <p className="dropzone-hint">{t(labels.dropzone)}</p>
         <button
+          ref={pickerButtonRef}
           type="button"
           className="btn-primary"
           onClick={() => inputRef.current?.click()}

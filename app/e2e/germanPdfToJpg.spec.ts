@@ -137,7 +137,11 @@ test('German PNG mode uses PNG guidance and exports keyboard-selected transparen
     const decode = window.createImageBitmap.bind(window)
     const pending: (() => void)[] = []
     let holding = true
-    Object.assign(window, { releaseGermanRasterDecode: () => { holding = false; pending.splice(0).forEach(resolve => resolve()) } })
+    Object.assign(window, {
+      pendingGermanRasterDecodes: pending,
+      releaseFirstGermanRasterDecode: () => pending.shift()?.(),
+      releaseGermanRasterDecode: () => { holding = false; pending.splice(0).forEach(resolve => resolve()) },
+    })
     window.createImageBitmap = ((...args: Parameters<typeof createImageBitmap>) => {
       const resize = args[1] as ImageBitmapOptions | undefined
       if (resize?.resizeWidth !== undefined) return Promise.reject(new Error('Synthetic preview decode failure'))
@@ -165,6 +169,11 @@ test('German PNG mode uses PNG guidance and exports keyboard-selected transparen
   const progress = page.getByRole('progressbar', { name: 'PNG-Bilder werden erstellt' })
   await expect(progress).toBeVisible()
   await expect(progress).toHaveAttribute('aria-valuetext', /Seite \d+ von 2 wird geprüft/)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { pendingGermanRasterDecodes: unknown[] }).pendingGermanRasterDecodes.length)).toBeGreaterThan(0)
+  await page.evaluate(() => (window as unknown as { releaseFirstGermanRasterDecode: () => void }).releaseFirstGermanRasterDecode())
+  await expect(progress).toHaveAttribute('aria-valuetext', /Seite 1 von 2 wurde gerendert und geprüft/)
+  const live = page.locator('.pdf-to-images-tool > .visually-hidden[role="status"]')
+  await expect(live).toHaveText('Konvertierung: 25 % abgeschlossen.')
   await page.evaluate(() => (window as unknown as { releaseGermanRasterDecode: () => void }).releaseGermanRasterDecode())
   await expect(page.getByRole('region', { name: 'Ergebnisse' })).toBeVisible()
   await expect(page.getByText('Vorschau nicht verfügbar – der Download ist weiterhin möglich')).toHaveCount(2)
@@ -198,6 +207,11 @@ test('German PNG mode uses PNG guidance and exports keyboard-selected transparen
       expect(alpha).toEqual([0, 255])
     }
   } finally { await zip.close() }
+  await expect(live).toHaveText('')
+  await page.getByRole('button', { name: 'Einstellungen anpassen', exact: true }).press('Enter')
+  await expect(page.getByRole('combobox', { name: 'Bildformat', exact: true })).toBeFocused()
+  await expect(page.getByRole('combobox', { name: 'Bildformat', exact: true })).toHaveValue('png')
+  await expect(page.getByRole('textbox', { name: 'Umzuwandelnde Seiten' })).toHaveValue('1, 3')
 })
 
 test('German JPG range and quality errors describe only their own field', async ({ page }) => {
