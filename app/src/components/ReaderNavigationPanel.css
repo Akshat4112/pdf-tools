@@ -1,0 +1,15 @@
+.reader-nav { margin-block: 0.75rem; min-width: 0; }
+.reader-nav-list { padding-inline-start: 1.5rem; }
+.reader-nav-list li { margin-block: 0.4rem; }
+.reader-nav-row, .reader-nav-percentages {
+  display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+}
+.reader-nav-entry { min-width: min(100%, 12rem); flex: 1; overflow-wrap: anywhere; }
+.reader-nav-target { display: block; overflow-wrap: anywhere; }
+.reader-nav-form fieldset { display: grid; align-items: start; gap: 0.5rem; min-width: 0; margin: 0.65rem 0; }
+.reader-nav-form select, .reader-nav-form input { max-width: 100%; }
+.reader-nav-form :is(button, input, select) { min-height: 2.75rem; }
+.reader-nav-area label { min-width: 4.5rem; }
+.reader-nav-percentages input { display: block; width: min(7rem, 100%); }
+.reader-nav-layout { width: 5rem; height: 5rem; }
+@media (max-width: 38rem) { .reader-nav-list { padding-inline-start: 1rem; } .reader-nav-entry { flex-basis: 100%; } }

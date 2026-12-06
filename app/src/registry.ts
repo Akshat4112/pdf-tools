@@ -166,7 +166,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     id: 'reader', featureId: 'PT-FT-010', title: 'PDF reader',
     description: 'Read, search, copy and print — entirely locally.',
     acceptedInputs: ['pdf'], outputKind: 'view', engines: ['pdfjs'],
-    readOnly: true, route: '/reader',
+    readOnly: false, route: '/reader',
     category: 'view',
     implemented: true,
   },
