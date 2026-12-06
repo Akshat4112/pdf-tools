@@ -1,0 +1,230 @@
+import { test, expect, type Page } from '@playwright/test'
+import { PDFDocument } from 'pdf-lib'
+import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js'
+import { readFile } from 'node:fs/promises'
+import { png } from '../src/__tests__/imageFixtures'
+
+const publishedPairs = [
+  { path: '', staticEn: 'Free PDF tools in your browser', staticDe: 'PDF-Tools direkt im Browser verwenden' },
+  { path: 'merge/', staticEn: 'Merge PDF', staticDe: 'PDF-Dateien zusammenfügen', run: ['Merge PDFs', 'PDFs zusammenfügen'] },
+  { path: 'split/', staticEn: 'Split PDF', staticDe: 'PDF in mehrere Dateien aufteilen', run: ['Split PDF', 'PDF teilen'] },
+  { path: 'rotate/', staticEn: 'Rotate PDF', staticDe: 'PDF-Seiten drehen', run: ['Create rotated copy', 'Gedrehte Kopie erstellen'] },
+  { path: 'delete-pages/', staticEn: 'Delete pages', staticDe: 'Seiten aus einem PDF entfernen', run: ['Create copy without selected pages', 'Kopie ohne markierte Seiten erstellen'] },
+  { path: 'extract-pages/', staticEn: 'Extract pages', staticDe: 'Ausgewählte PDF-Seiten extrahieren', run: ['Extract pages', 'Ausgewählte Seiten extrahieren'] },
+  { path: 'organize/', staticEn: 'Organize PDF', staticDe: 'PDF-Seiten organisieren', run: ['Create organized copy', 'Organisierte PDF-Kopie erstellen'] },
+  { path: 'images-to-pdf/', staticEn: 'JPG/PNG to PDF', staticDe: 'JPG und PNG in PDF umwandeln', run: ['Create PDF', 'PDF erstellen'] },
+  { path: 'pdf-to-jpg/', staticEn: 'PDF to JPG', staticDe: 'PDF-Seiten als JPG exportieren', run: ['Create images', 'JPG-Bilder erstellen'] },
+] as const
+
+type ToolPath = Exclude<typeof publishedPairs[number]['path'], ''>
+const choose = (page: Page) => page.locator('input[type=file]')
+const exactButton = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const localePath = (path: string, de: boolean) => de ? `de/${path}` : path || './'
+
+async function pdfOfWidths(widths: readonly number[]) {
+  const document = await PDFDocument.create()
+  for (const width of widths) document.addPage([width, 400])
+  return Buffer.from(await document.save())
+}
+const sourceName = 'synthetic-parity-A.pdf'
+const secondName = 'synthetic-parity-B.pdf'
+const rasterName = 'synthetic-parity.png'
+
+async function loadAndConfigure(page: Page, path: ToolPath, de: boolean) {
+  const pdfA = { name: sourceName, mimeType: 'application/pdf', buffer: await pdfOfWidths([300, 310, 320]) }
+  if (path === 'images-to-pdf/') {
+    await choose(page).setInputFiles({ name: rasterName, mimeType: 'image/png', buffer: Buffer.from(png(80, 40)) })
+    await expect(page.getByRole('region', { name: de ? 'Vorschau des Seitenlayouts' : 'Page layout previews', exact: true })).toBeVisible()
+    return
+  }
+  if (path === 'merge/') {
+    await choose(page).setInputFiles([pdfA, { name: secondName, mimeType: 'application/pdf', buffer: await pdfOfWidths([330]) }])
+    return
+  }
+  await choose(page).setInputFiles(pdfA)
+  if (path === 'split/') {
+    await page.getByRole('radio', { name: de ? /Eine Datei pro Seite/ : /One file per page/ }).check()
+  } else if (path === 'rotate/') {
+    await page.locator('.page-pick').first().press('Space')
+    await exactButton(page, de ? 'Ausgewählte nach rechts drehen' : 'Rotate selected right').press('Enter')
+  } else if (path === 'extract-pages/') {
+    await page.locator('#page-selection').fill('3, 1')
+  } else if (path === 'delete-pages/') {
+    await page.locator('#page-selection').fill('2')
+    await expect(exactButton(page, de ? 'Kopie ohne markierte Seiten erstellen' : 'Create copy without selected pages')).toBeDisabled()
+    await page.locator('.page-delete-confirmation input[type=checkbox]').check()
+  } else if (path === 'organize/') {
+    await exactButton(page, de ? 'Seite an Position 3 früher platzieren' : 'Move earlier at position 3').press('Enter')
+  } else if (path === 'pdf-to-jpg/') {
+    await page.getByRole('textbox', { name: de ? 'Umzuwandelnde Seiten' : 'Pages to convert', exact: true }).fill('3, 1')
+  }
+}
+
+async function verifyDownloadedStructure(path: ToolPath, bytes: Uint8Array) {
+  if (path === 'split/' || path === 'pdf-to-jpg/') {
+    const zip = new ZipReader(new Uint8ArrayReader(bytes))
+    try {
+      const entries = await zip.getEntries()
+      const split = path === 'split/'
+      expect(entries).toHaveLength(split ? 3 : 2)
+      if (!split) expect(entries.map(entry => entry.filename)).toEqual([
+        'synthetic-parity-A-page-3.jpg', 'synthetic-parity-A-page-1.jpg',
+      ])
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i]
+        if (entry.directory) throw new Error('Unexpected directory in export')
+        const output = await entry.getData(new Uint8ArrayWriter(), { checkSignature: true })
+        if (split) {
+          const document = await PDFDocument.load(output)
+          expect(document.getPages().map(page => page.getWidth())).toEqual([300 + 10 * i])
+        } else {
+          expect([...output.subarray(0, 3)]).toEqual([255, 216, 255])
+        }
+      }
+    } finally { await zip.close() }
+    return
+  }
+  const doc = await PDFDocument.load(bytes)
+  if (path === 'images-to-pdf/') {
+    expect(doc.getPageCount()).toBe(1)
+    return
+  }
+  const expectedWidths = {
+    'merge/': [300, 310, 320, 330],
+    'rotate/': [300, 310, 320],
+    'delete-pages/': [300, 320],
+    'extract-pages/': [320, 300],
+    'organize/': [300, 320, 310],
+  }
+  expect(doc.getPages().map(page => page.getWidth())).toEqual(expectedWidths[path])
+  if (path === 'rotate/') expect(doc.getPages().map(page => page.getRotation().angle)).toEqual([90, 0, 0])
+}
+
+test('PT-IMP-002 published English and German no-JS copy remains readable and locale-specific', async ({ browser, baseURL }) => {
+  test.setTimeout(120_000)
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false })
+  try {
+    const page = await context.newPage()
+    for (const pair of publishedPairs) {
+      for (const de of [false, true]) {
+        await test.step(`${de ? 'de' : 'en'}/${pair.path}`, async () => {
+          expect((await page.goto(localePath(pair.path, de)))?.status()).toBe(200)
+          await expect(page.locator('html')).toHaveAttribute('lang', de ? 'de' : 'en')
+          const article = page.locator('noscript')
+          await expect(article.locator('h1')).toHaveText(de ? pair.staticDe : pair.staticEn)
+          await expect(article.locator('h1')).toBeVisible()
+          if (de && !pair.path) {
+            await expect(article.getByRole('heading', { name: 'Verfügbare PDF-Werkzeuge', exact: true })).toBeVisible()
+            await expect(article.getByRole('link', { name: 'English version', exact: true })).toHaveAttribute('href', '/pdf-tools/')
+          } else {
+            await expect(article.getByText(de ? /Aktiviere JavaScript/ : /JavaScript is required/).first()).toBeVisible()
+          }
+          if (de) await expect(article.getByText('JavaScript is required to process files locally.', { exact: true })).toHaveCount(0)
+        })
+      }
+    }
+  } finally { await context.close() }
+})
+
+for (const pair of publishedPairs) {
+  if (!pair.path) continue
+  for (const de of [false, true]) {
+    const language = de ? 'de' : 'en'
+    test(`PT-IMP-002 ${language}/${pair.path} localized input, recovery, download and reset`, async ({ page }) => {
+      test.setTimeout(45_000)
+      expect((await page.goto(localePath(pair.path, de)))?.status()).toBe(200)
+      await expect(page.locator('html')).toHaveAttribute('lang', language)
+      const images = pair.path === 'images-to-pdf/'
+      const picker = images ? (de ? 'Bilder auswählen' : 'Choose images') : (de ? 'Dateien auswählen' : 'Choose files')
+      await expect(exactButton(page, picker)).toBeVisible()
+      await expect(exactButton(page, pair.run[de ? 1 : 0])).toBeDisabled()
+
+      await choose(page).setInputFiles({
+        name: images ? 'invalid-synthetic.png' : 'invalid-synthetic.pdf',
+        mimeType: images ? 'image/png' : 'application/pdf',
+        buffer: Buffer.from([1, 2, 3, 4]),
+      })
+      // Shared file-picker validation only; tool-specific DE image error states are tracked in PT-IMP-001.
+      const error = page.locator('.file-row').getByRole('alert')
+      await expect(error).toHaveText(de ? 'Diese Datei kann nicht als PDF oder Bild gelesen werden.' : 'This file could not be read as a PDF or image.')
+      await expect(exactButton(page, pair.run[de ? 1 : 0])).toBeDisabled()
+      await exactButton(page, de ? 'Dateien entfernen' : 'Clear files').click()
+      await expect(page.locator('.file-row')).toHaveCount(0)
+
+      await loadAndConfigure(page, pair.path, de)
+      const run = exactButton(page, pair.run[de ? 1 : 0])
+      await expect(run).toBeEnabled()
+      await run.click()
+      const results = page.getByRole('region', { name: de ? 'Ergebnisse' : 'Results', exact: true })
+      await expect(results).toBeVisible()
+      const download = page.waitForEvent('download')
+      if (pair.path === 'pdf-to-jpg/') {
+        await exactButton(page, de ? 'Alle als ZIP herunterladen' : 'Download all as ZIP').click()
+      } else {
+        await results.getByRole('button', { name: de ? /^Herunterladen / : /^Download / }).click()
+      }
+      const path = await (await download).path()
+      if (!path) throw new Error('No local readback for the synthetic export')
+      await verifyDownloadedStructure(pair.path, await readFile(path))
+      await exactButton(page, de ? 'Neu beginnen' : 'Start over').click()
+      await expect(exactButton(page, picker)).toBeVisible()
+      await expect(page.locator('.file-row')).toHaveCount(0)
+      await expect(results).toHaveCount(0)
+      await expect(exactButton(page, pair.run[de ? 1 : 0])).toBeDisabled()
+    })
+  }
+}
+
+test('PT-IMP-002 JPG progress and cancellation are localized and retain settings', async ({ page }) => {
+  // Hold result verification deterministically so cancellation is tested before it can finish.
+  await page.addInitScript(() => {
+    const decode = window.createImageBitmap.bind(window)
+    const held: (() => void)[] = []
+    let holding = false
+    Object.assign(window, {
+      parityControl: {
+        pause: () => { holding = true },
+        pending: () => held.length,
+        releaseOne: () => { held.shift()?.() },
+        resume: () => { holding = false; held.splice(0).forEach(release => release()) },
+      },
+    })
+    window.createImageBitmap = ((...args: Parameters<typeof createImageBitmap>) =>
+      holding ? new Promise<ImageBitmap>((resolve, reject) => {
+        held.push(() => { void decode(...args).then(resolve, reject) })
+      }) : decode(...args)) as typeof createImageBitmap
+  })
+  const locale = page.locator('select[aria-label="Sprache"], select[aria-label="Language"]')
+  const control = (action: 'pause' | 'pending' | 'releaseOne' | 'resume') =>
+    page.evaluate(key => (window as unknown as {
+      parityControl: Record<typeof key, () => number | undefined>
+    }).parityControl[key](), action)
+  const status = page.locator('.pdf-to-images-tool > .visually-hidden[role="status"]')
+  await page.goto('de/pdf-to-jpg/')
+  await loadAndConfigure(page, 'pdf-to-jpg/', true)
+  const run = exactButton(page, 'JPG-Bilder erstellen')
+  await expect(run).toBeEnabled()
+  await control('pause')
+  try {
+    await run.click()
+    await expect(page.getByRole('region', { name: 'Verarbeitung', exact: true })).toBeVisible()
+    await expect.poll(() => control('pending')).toBeGreaterThan(0)
+    await control('releaseOne')
+    await expect.poll(() => control('pending')).toBeGreaterThan(0)
+    await expect(status).toHaveText('Konvertierung: 25 % abgeschlossen.')
+    await locale.selectOption('en')
+    await expect(page).toHaveURL(/\/pdf-tools\/pdf-to-jpg\/$/)
+    await expect(page.getByRole('region', { name: 'Processing', exact: true })).toBeVisible()
+    await expect(status).toHaveText('Conversion: 25% complete.')
+    await locale.selectOption('de')
+    await expect(page).toHaveURL(/\/pdf-tools\/de\/pdf-to-jpg\/$/)
+    await exactButton(page, 'Abbrechen').press('Enter')
+    await expect(page.getByRole('status', { name: 'Abgebrochen', exact: true })).toBeVisible()
+    await expect(status).toBeEmpty()
+  } finally { await control('resume') }
+  await exactButton(page, 'Einstellungen anpassen').press('Enter')
+  await expect(page.getByRole('combobox', { name: 'Bildformat', exact: true })).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'Umzuwandelnde Seiten', exact: true })).toHaveValue('3, 1')
+  await expect(page.locator('.file-row .file-name')).toHaveText(sourceName)
+  await expect(page.getByRole('region', { name: 'Ergebnisse', exact: true })).toHaveCount(0)
+})
