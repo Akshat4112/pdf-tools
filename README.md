@@ -166,9 +166,9 @@ See [CI results](https://github.com/Akshat4112/pdf-tools/actions), the [output-v
 
 The live application contains the current released tools. The broader roadmap is subject to implementation and verification; planned features are not availability promises.
 
-[Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [GitHub releases](https://github.com/Akshat4112/pdf-tools/releases) · [Deployment history](https://github.com/Akshat4112/pdf-tools/actions/workflows/deploy-pages.yml)
+[GitHub Issues](https://github.com/Akshat4112/pdf-tools/issues) is the source of truth for the backlog, dependencies and task status. The former spreadsheet is a historical archive.
 
-A versioned GitHub release history has not yet been established; deployment and commit history provide the current release evidence.
+[Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [GitHub releases](https://github.com/Akshat4112/pdf-tools/releases) · [Deployment history](https://github.com/Akshat4112/pdf-tools/actions/workflows/deploy-pages.yml)
 
 ## Contributing and support
 

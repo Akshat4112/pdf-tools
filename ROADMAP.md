@@ -1,6 +1,6 @@
 # Roadmap
 
-This is a direction-of-travel document, not a delivery promise. See the [canonical tracker](https://docs.google.com/spreadsheets/d/1m3iyaksGD-hY51JwFfIzb-JS5S3GSp0uJqS4Ae77-lg/edit) for authoritative scope and dependencies.
+This is a direction-of-travel document, not a delivery promise. Use [GitHub Issues](https://github.com/Akshat4112/pdf-tools/issues) for current scope, dependencies and status. The former spreadsheet is an archive, not a planning queue.
 
 | Area | Direction |
 | --- | --- |
