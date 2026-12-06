@@ -202,7 +202,7 @@ export const TOOL_CONTENT = {
     "steps": [
       "Choose a PDF and select Inspect PDF.",
       "Review the summary, metadata and document indicators.",
-      "Browse the page-dimension table or enter a new title or author if the PDF is eligible."
+      "Browse the page-dimension table or change or remove the title or author on eligible PDFs."
     ],
     "formats": "One PDF in; an on-screen report and optional title/author edit in a new PDF copy. Editing is not full sanitization.",
     "limit": "Up to 50 MiB and 300 pages for normal inspection. Password-protected files show a limited report. Encrypted PDFs and documents with signature indicators or document-level XMP are inspection only. Password entry and certificate validation are not supported.",

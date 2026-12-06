@@ -12,6 +12,8 @@ import { ProcessingPanel } from './ToolScreens'
 export function DocumentMetadataEditor({ file, inspection }: { file: DocumentInfoInput['file']; inspection: DocumentInfo }) {
   const { t } = useLocale(), id = useId()
   const [title, setTitle] = useState(''), [author, setAuthor] = useState('')
+  const [removeTitle, setRemoveTitle] = useState(false), [removeAuthor, setRemoveAuthor] = useState(false)
+  const hasChanges = removeTitle || removeAuthor || Boolean(title.trim() || author.trim())
   const [working, setWorking] = useState(false), [output, setOutput] = useState<VerifiedOutput | null>(null)
   const [error, setError] = useState<ToolError | null>(null)
   const [progress, setProgress] = useState<JobProgress>({ fraction: 0 })
@@ -26,9 +28,9 @@ export function DocumentMetadataEditor({ file, inspection }: { file: DocumentInf
     setWorking(false); setOutput(null); setError(null); setProgress({ fraction: 0 })
   }
   function run() {
-    if (working || !enabled || !(title.trim() || author.trim())) return
+    if (working || !enabled || !hasChanges) return
     clearResult()
-    const next = startDocumentMetadataEdit({ file: { displayName: file.displayName, bytes: file.bytes }, title, author }, {
+    const next = startDocumentMetadataEdit({ file: { displayName: file.displayName, bytes: file.bytes }, title: removeTitle ? undefined : title, author: removeAuthor ? undefined : author, removeTitle, removeAuthor }, {
       onProgress: value => { if (job.current === next) setProgress(value) },
     })
     job.current = next
@@ -46,15 +48,19 @@ export function DocumentMetadataEditor({ file, inspection }: { file: DocumentInf
   }
   return <section className="panel" aria-label={t('Edit title and author')}>
     <h2 className="panel-title">{t('Edit title and author')}</h2>
-    <p className="panel-hint" id={`${id}-help`}>{t('This edits only the title and author in a new copy. It does not remove metadata, attachments or hidden data, and is not full sanitization. The original is unchanged.')}</p>
+    <p className="panel-hint" id={`${id}-help`}>{t('Change or remove only the title and author in File Properties. This does not remove other metadata, attachments or hidden data and is not full sanitization. The original is unchanged.')}</p>
     {enabled ? <>
-      <p className="panel-hint">{t('Leave a field blank to keep its existing value.')}</p>
+      <p className="panel-hint">{t('Leave a field blank to keep it. Select Remove to delete that field from the copy.')}</p>
       <form onSubmit={event => { event.preventDefault(); run() }} aria-describedby={`${id}-help`}>
         <div className="overlay-settings">
-          <label htmlFor={`${id}-title`}>{t('New title')}<input id={`${id}-title`} maxLength={METADATA_EDIT_LIMIT} value={title} disabled={working} autoComplete="off" onChange={event => { clearResult(); setTitle(event.target.value) }}/></label>
-          <label htmlFor={`${id}-author`}>{t('New author')}<input id={`${id}-author`} maxLength={METADATA_EDIT_LIMIT} value={author} disabled={working} autoComplete="off" onChange={event => { clearResult(); setAuthor(event.target.value) }}/></label>
+          <label htmlFor={`${id}-title`}>{t('New title')}<input id={`${id}-title`} maxLength={METADATA_EDIT_LIMIT} value={title} disabled={working || removeTitle} autoComplete="off" onChange={event => { clearResult(); setTitle(event.target.value) }}/></label>
+          <label htmlFor={`${id}-author`}>{t('New author')}<input id={`${id}-author`} maxLength={METADATA_EDIT_LIMIT} value={author} disabled={working || removeAuthor} autoComplete="off" onChange={event => { clearResult(); setAuthor(event.target.value) }}/></label>
         </div>
-        <div className="panel-actions"><button className="btn-primary" type="submit" disabled={working || !(title.trim() || author.trim())}>{t('Prepare PDF copy')}</button></div>
+        <div className="panel-actions">
+          <label><input type="checkbox" checked={removeTitle} disabled={working} onChange={event => { clearResult(); setRemoveTitle(event.target.checked) }} /> {t('Remove title')}</label>
+          <label><input type="checkbox" checked={removeAuthor} disabled={working} onChange={event => { clearResult(); setRemoveAuthor(event.target.checked) }} /> {t('Remove author')}</label>
+        </div>
+        <div className="panel-actions"><button className="btn-primary" type="submit" disabled={working || !hasChanges}>{t('Prepare PDF copy')}</button></div>
       </form>
       {working ? <ProcessingPanel label="Preparing metadata copy" progress={progress} onCancel={clearResult} /> : null}
       {error ? <p role="alert">{t(error.message)}</p> : null}
