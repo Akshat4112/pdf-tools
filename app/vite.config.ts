@@ -21,6 +21,7 @@ import { guideHtml } from './src/lib/guideContent.ts'
 import { guideDirectoryHtml, relatedGuidesHtml } from './src/lib/guideCatalog.ts'
 import { createGuideExamples } from './src/lib/guideExamples.ts'
 import { hubByPath, categoryHubHtml, hubDirectoryHtml, breadcrumbHtml, hubForTool, relatedToolsHtml } from './src/lib/categoryHubs.ts'
+import { PUBLISHED_LOCALIZED_PATHS, publishedLocalizedUrl } from './src/lib/localizedRoutes.ts'
 import { TOOLS } from './src/registry.ts'
 import { toolArticleHtml } from './src/lib/toolContent.ts'
 import { CATALOG_META, NOT_FOUND_META, PUBLIC_PAGES, SITE_URL, withPageMetadata, type PageMeta } from './src/lib/pageMetadata.ts'
@@ -183,15 +184,8 @@ function prerenderRoutes(): Plugin {
       // when a route-specific content modification date is sourced and verified.
       const urls = [
         ...ROUTES.map(r => r.dir === '.' ? ORIGIN : `${ORIGIN}${r.dir}/`),
-        GERMAN_CATALOG_META.canonical,
-        GERMAN_MERGE_META.canonical,
-        GERMAN_SPLIT_META.canonical,
-        GERMAN_ROTATE_META.canonical,
-        GERMAN_DELETE_META.canonical,
-        GERMAN_EXTRACT_META.canonical,
-        GERMAN_ORGANIZE_META.canonical,
-        GERMAN_IMAGES_TO_PDF_META.canonical,
-        GERMAN_PDF_TO_JPG_META.canonical,
+        ...Object.entries(PUBLISHED_LOCALIZED_PATHS).flatMap(([locale, paths]) =>
+          paths.map(path => publishedLocalizedUrl(locale, path))),
       ]
       const sitemap =
         `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +

@@ -29,8 +29,10 @@ npx playwright test languageParity.spec.ts
 
 Tool-specific German suites provide additional cancellation, recovery, navigation, no-egress and output checks. This focused gate does not replace them or claim coverage of every transient or tool-specific state.
 
-## Open localized workflow checks
+## Verified scope and remaining manual checks
 
-The direct German Images-to-PDF workflow still produces English fallback for a deliberately truncated PNG (the image/orientation damage message) and for a blank margin field. Fix and test these states, along with quota behavior, under PT-IMP-001 once its release dependency clears. They are **not** accepted by an English allowlist or represented as German translations by this gate. A valid margin can still recover to an enabled German create action.
+[PT-IMP-001](https://github.com/Akshat4112/pdf-tools/issues/163) localized the truncated-PNG and blank-margin messages in the published German Images-to-PDF workspace in [PR #324](https://github.com/Akshat4112/pdf-tools/pull/324). The focused German tests now assert those messages, invalid input and pixel limits with unchanged English feedback. They verify that correcting the margin retains the selected file and that export recovery retains the input and settings and produces a PDF that can be reopened.
 
-Broader bilingual review, native 200% zoom, audible screen reader behavior, physical devices, and German routes outside the existing nine pairs are not signed off by these simulated browser checks.
+On December 6, 2026, the [Pages canary](https://github.com/Akshat4112/pdf-tools/actions/runs/47689982521/job/146211156301) verified all 37 indexed pages and reopened six synthetic download workflows on commit `f26f3b9d046a6a4830847ebb517f3a4684ca354e`. A separate production readback verified that all 18 paired HTML responses matched that artifact and had reciprocal alternates and self-canonicals. Both focused PT-IMP-001 cases also passed on the live page. The matching local production build passed 44 checks across the parity and German Images-to-PDF suites in desktop Chromium and Pixel 7 emulation.
+
+These automated checks cover the nine published pairs and do not sign off a broader German rollout or every possible workflow state. Physical device and native share checks, native 200% zoom, and audible screen-reader behavior remain separate manual evidence; an emulated browser is not a physical device.

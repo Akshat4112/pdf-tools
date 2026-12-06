@@ -5,11 +5,73 @@
 export type PageLocale = 'en' | 'de'
 export const LOCALE_BASE = '/pdf-tools/'
 const DE_PREFIX = '/pdf-tools/de/'
-const PUBLIC_ORIGIN = 'https://akshat4112.github.io'
+export const PUBLIC_ORIGIN = 'https://akshat4112.github.io'
 
-/** Explicit release gate: other translated UI does not create a public URL. */
+/** Locale -> canonical English route keys for complete, prerendered translations.
+ * Adding a locale here also requires physical pages and matching head metadata.
+ * Merely translating UI strings does not add a page to this publication gate.
+ */
+export const PUBLISHED_LOCALIZED_PATHS = {
+  de: ['/', '/merge', '/split', '/rotate', '/delete-pages', '/extract-pages', '/organize', '/images-to-pdf', '/pdf-to-jpg'],
+} satisfies Record<string, readonly string[]>
+
 export function hasGermanPage(path: string): boolean {
-  return path === '/' || path === '/merge' || path === '/split' || path === '/rotate' || path === '/delete-pages' || path === '/extract-pages' || path === '/organize' || path === '/images-to-pdf' || path === '/pdf-to-jpg'
+  return PUBLISHED_LOCALIZED_PATHS.de.includes(path)
+}
+
+/** Used at build time by both the sitemap and indexing validation. */
+export function publishedLocalizedUrl(locale: string, englishPath: string): string {
+  return PUBLIC_ORIGIN + LOCALE_BASE + locale.toLowerCase() + (englishPath === '/' ? '/' : englishPath + '/')
+}
+
+/** Complete index contract for the build validator and deployed canary.
+ * Every variant of a route gets the same alternate set, including itself.
+ */
+export function publishedLocaleIndex(
+  englishUrls: readonly string[],
+  localizedPaths: Readonly<Record<string, readonly string[]>> = PUBLISHED_LOCALIZED_PATHS,
+) {
+  type IndexedPage = { lang: string; alternatives: ReadonlyMap<string, string> }
+  const base = PUBLIC_ORIGIN + LOCALE_BASE
+  const errors: string[] = []
+  const groups = new Map<string, Map<string, string>>()
+  const pages = new Map<string, IndexedPage>()
+  for (const url of englishUrls) {
+    if (!url.startsWith(base) || !/^(?:[a-z0-9-]+\/)*$/.test(url.slice(base.length))) {
+      errors.push('Invalid configured English URL: ' + url)
+    } else if (pages.has(url)) {
+      errors.push('Duplicate configured URL: ' + url)
+    } else {
+      pages.set(url, { lang: 'en', alternatives: new Map() })
+    }
+  }
+  for (const [locale, paths] of Object.entries(localizedPaths)) {
+    if (!/^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(locale) || locale === 'en') {
+      errors.push('Invalid configured locale: ' + locale)
+      continue
+    }
+    for (const path of paths) {
+      if (!/^(?:\/|\/[a-z0-9-]+(?:\/[a-z0-9-]+)*)$/.test(path)) {
+        errors.push('Invalid configured route: ' + path)
+        continue
+      }
+      const english = base + (path === '/' ? '' : path.slice(1) + '/')
+      const url = publishedLocalizedUrl(locale, path)
+      if (!pages.has(english)) errors.push('Localized route has no published English page: ' + english)
+      if (pages.has(url)) {
+        errors.push('Duplicate configured URL: ' + url)
+        continue
+      }
+      const group = groups.get(english) ?? new Map([['en', english], ['x-default', english]])
+      group.set(locale, url)
+      groups.set(english, group)
+      pages.set(url, { lang: locale, alternatives: group })
+    }
+  }
+  for (const [url, group] of groups) {
+    if (pages.has(url)) pages.set(url, { lang: 'en', alternatives: group })
+  }
+  return { pages, errors }
 }
 
 /** Document-free alternates for the approved language pairs. */
