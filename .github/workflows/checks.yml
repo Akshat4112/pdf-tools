@@ -58,7 +58,7 @@ jobs:
           python3 -B ../scripts/check_search_console_readiness.py --dist dist
 
       - name: Public production smoke regression checks (offline)
-        run: node --test ../scripts/test_verify_production_release.mjs
+        run: node --test ../scripts/test_verify_production_release.mjs ../scripts/test_release_canary_manifest.mjs
 
       - name: R1 privacy surface guard
         run: node ../scripts/check_privacy_surface.mjs
@@ -77,6 +77,13 @@ jobs:
         run: |
           pip install pymupdf==1.28.0
           sudo apt-get update && sudo apt-get install -y qpdf
+
+      - name: Exercise the exact-build canary against the local Pages artifact
+        run: |
+          export PDF_TOOLS_EXPECTED_SHA="$GITHUB_SHA"
+          PDF_TOOLS_EXPECTED_RECEIPT_SHA256=$(node ../scripts/write-release-canary-manifest.mjs dist "$PDF_TOOLS_EXPECTED_SHA")
+          export PDF_TOOLS_EXPECTED_RECEIPT_SHA256
+          npm run test:pages-ui -- productionCanary.spec.ts --project=desktop-chromium --max-failures=1
 
       - name: Public structured data browser checks
         run: npx playwright test structuredData.spec.ts --max-failures=1
