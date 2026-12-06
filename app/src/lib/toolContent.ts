@@ -220,6 +220,14 @@ export const TOOL_CONTENT = {
     example: 'Enter a fictitious name. Reopen the copy to check the result.',
     faq: { question: 'Does flattening lock the PDF?', answer: 'No. It removes form controls but does not prevent PDF editing. The original is unchanged.' },
   },
+  'resize-pages': {
+    intro: 'Change PDF page sizes, add space at the edges or insert a blank page in a new copy.',
+    steps: ['Open a PDF and choose Resize, Add margins or Insert blank page.', 'Enter dimensions in points, choose pages or an insertion position and check the preview.', 'Download the new PDF and reopen it to check the layout.'],
+    formats: 'PDF in, PDF out. Encrypted, tagged and digitally signed files are not supported.',
+    limit: 'Up to 50 MiB, 300 pages and 14,400 pt per output edge. Page resize rejects interactive objects on the pages being changed.',
+    example: 'To keep content size and add space above page 2, choose Add margins and Selected pages. Enter page 2 and a 24 pt top margin.',
+    faq: { question: 'Does resizing distort the contents?', answer: 'No. Scale to fit preserves the aspect ratio; Keep current size centers contents without changing their size and requires a large enough canvas.' },
+  },
   crop: {
     intro: 'Crop PDF changes the visible edges of selected pages. It saves a new copy and leaves the original alone.',
     steps: ['Open a PDF and choose all pages or enter a page range.', 'Enter margins in points from the visible top, right, bottom and left edges, then check the outline and dimensions in the preview.', 'Crop and download the new PDF. Reopen it and check the visible area on your selected pages.'],
