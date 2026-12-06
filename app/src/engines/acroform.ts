@@ -155,19 +155,41 @@ function hasRoom(widget: PDFWidgetAnnotation, font: PDFFont, value: string) {
   return w > 0 && h > 0 && font.widthOfTextAtSize(value, 6) <= w && font.heightAtSize(6) <= h
 }
 
-function appearanceFont(doc: PDFDocument, acro: PDFDict, font: PDFFont, lib: PdfLib) {
+async function embedAppearanceFont(doc: PDFDocument, acro: PDFDict, lib: PdfLib): Promise<PDFFont> {
   const { PDFName, PDFDict } = lib
   const key = PDFName.of
-  const dr = acro.lookupMaybe(key('DR'), PDFDict) ?? doc.context.obj({})
-  const fonts = dr.lookupMaybe(key('Font'), PDFDict) ?? doc.context.obj({})
-  const name = key(font.name)
-  const existing = fonts.lookupMaybe(name, PDFDict)
-  if (existing && (existing.get(key('BaseFont')) !== key('Helvetica')
-      || existing.get(key('Subtype')) !== key('Type1')
-      || existing.get(key('Encoding')) !== key('WinAnsiEncoding'))) throw invalidForm()
-  if (!existing) fonts.set(name, font.ref)
-  dr.set(key('Font'), fonts)
-  acro.set(key('DR'), dr)
+  let dr: PDFDict, fonts: PDFDict
+  try {
+    // Dictionaries can also be referenced elsewhere in the source. Copy before
+    // changing the AcroForm defaults; leave existing fonts and page assets alone.
+    dr = acro.lookupMaybe(key('DR'), PDFDict)?.clone() ?? doc.context.obj({})
+    fonts = dr.lookupMaybe(key('Font'), PDFDict)?.clone() ?? doc.context.obj({})
+  } catch { throw invalidForm() }
+  let resource = 'PDFToolsAcroForm'
+  for (let suffix = 1; fonts.has(key(resource)); suffix++) {
+    if (suffix > MAX_FIELDS) throw invalidEdit('No independent font resource is available in this form.')
+    resource = `PDFToolsAcroForm${suffix}`
+  }
+  try {
+    const [{ default: fontkit }, { OVERLAY_FONT_BASE64 }] = await Promise.all([
+      import('@pdf-lib/fontkit'), import('../assets/overlayFont'),
+    ])
+    doc.registerFontkit(fontkit)
+    // The distributed font is already small; keep its full shipped repertoire so
+    // the resulting editable controls are not limited to today's typed glyphs.
+    const bytes = Uint8Array.from(atob(OVERLAY_FONT_BASE64), char => char.charCodeAt(0))
+    const embedded = await doc.embedFont(bytes, { subset: false })
+    fonts.set(key(resource), embedded.ref)
+    dr.set(key('Font'), fonts)
+    acro.set(key('DR'), dr)
+    // pdf-lib addresses a font in /AP and /DA with PDFFont.name. Override only
+    // that resource key on this view, not the embedded font program's name.
+    return new Proxy(embedded, {
+      get(target, property, receiver) {
+        return property === 'name' ? resource : Reflect.get(target, property, receiver)
+      },
+    })
+  } catch { throw toolError('E-PROC-01', 'The form appearance font could not be prepared.', 'retry-job') }
 }
 
 async function confirmOutput(bytes: Uint8Array, pages: number, expected: Map<string, ExpectedField>) {
@@ -198,8 +220,8 @@ export async function fillAcroForm(file: FileInput, edits: readonly AcroFormEdit
   const byName = new Map(entries.map(({ described, field }) => [described.name, { described, field }]))
   const expected = new Map<string, ExpectedField>()
   const font = edits.some(edit => edit.kind === 'text' || edit.kind === 'dropdown')
-    ? await doc.embedFont(lib.StandardFonts.Helvetica) : undefined
-  if (font) appearanceFont(doc, acro, font, lib)
+    ? await embedAppearanceFont(doc, acro, lib) : undefined
+  const supported = new Set(font?.getCharacterSet())
   for (const edit of edits) {
     const entry = byName.get(edit.name)
     if (!entry || entry.described.kind === 'unsupported' || entry.described.readOnly
@@ -229,16 +251,18 @@ export async function fillAcroForm(file: FileInput, edits: readonly AcroFormEdit
     if (appearance.length > (described.kind === 'text' ? described.maxLength : MAX_TEXT) || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(appearance)) {
       throw invalidEdit('Use a single line of text within the field’s length limit.')
     }
-    try { font.encodeText(appearance) }
-    catch { throw invalidEdit('This field needs text supported by the current Latin font.') }
+    if (Array.from(appearance).some(char => !supported.has(char.codePointAt(0)!))) {
+      throw invalidEdit('Some characters are not supported by the bundled form font.')
+    }
     if (field.acroField.getWidgets().some(widget => !hasRoom(widget, font, appearance))) {
       throw invalidEdit('The value is too large to display in the form field.')
     }
-    // Ask the standard provider to fit the Helvetica appearance to each widget
+    // Ask the standard provider to fit the embedded font to each widget
     // instead of inheriting a fixed size intended for the original font/value.
     // Append a final Tf operator so the provider retains the document's color.
-    for (const widget of field.acroField.getWidgets()) {
-      widget.setDefaultAppearance(`${widget.getDefaultAppearance() ?? field.acroField.getDefaultAppearance() ?? ''}\n/Helvetica 0 Tf`)
+    const widgets = field.acroField.getWidgets()
+    for (const widget of widgets) {
+      widget.setDefaultAppearance(`${widget.getDefaultAppearance() ?? field.acroField.getDefaultAppearance() ?? ''}\n/${font.name} 0 Tf`)
     }
     try {
       if (field instanceof lib.PDFTextField) {
@@ -253,6 +277,11 @@ export async function fillAcroForm(file: FileInput, edits: readonly AcroFormEdit
         field.acroField.dict.set(lib.PDFName.of('V'), lib.PDFHexString.fromText(edit.value))
         expected.set(edit.name, { type: 'combobox', value: edit.value, widgetCount })
       } else throw invalidOutput()
+      // The writer puts each widget's rendered color and size in its own /DA.
+      // Set an editable auto-sized /DA on the field as well (some readers only
+      // consult the field). Its font key points to the same /DR font as /AP.
+      const rendered = widgets[0].getDefaultAppearance() ?? ''
+      field.acroField.setDefaultAppearance(`${rendered.slice(0, rendered.lastIndexOf('\n') + 1)}/${font.name} 0 Tf`)
     } catch { throw invalidOutput() }
   }
   let bytes: Uint8Array

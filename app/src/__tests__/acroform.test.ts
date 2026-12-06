@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFStream, rgb } from 'pdf-lib'
+import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFStream, rgb } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { fillAcroForm, inspectAcroForm, type AcroFormEdit } from '../engines/acroform'
 import { openDocument } from '../engines/pdfjs'
@@ -51,13 +51,35 @@ async function fixture(modify?: (pdf: PDFDocument) => void) {
 }
 const wrap = (bytes: Uint8Array) => ({ bytes, displayName: 'Synthetic-intake.pdf' })
 const edits = [
-  { name: 'person.name', kind: 'text', value: 'Rösa Weiß' },
+  { name: 'person.name', kind: 'text', value: 'Rösa Weiß – €' },
   { name: 'person.accept', kind: 'checkbox', value: true },
   { name: 'person.delivery', kind: 'radio', value: 'printed' },
   { name: 'person.city', kind: 'dropdown', value: 'mu' },
 ] satisfies AcroFormEdit[]
 const nameEdit = (value: string): AcroFormEdit => ({ name:'person.name',kind:'text',value })
-const normalAppearance = (dict: PDFDict) => dict.lookup(n('AP'), PDFDict).lookup(n('N'), PDFStream).getContents()
+const normalStream = (dict: PDFDict) => dict.lookup(n('AP'), PDFDict).lookup(n('N'), PDFStream)
+const normalAppearance = (dict: PDFDict) => normalStream(dict).getContents()
+function defaultFonts(pdf: PDFDocument) {
+  return pdf.getForm().acroForm.dict.lookup(n('DR'), PDFDict).lookup(n('Font'), PDFDict)
+}
+function confirmEmbeddedFont(pdf: PDFDocument, resource: string, names: string[]) {
+  const fonts = defaultFonts(pdf)
+  const font = fonts.lookup(n(resource), PDFDict)
+  expect(font.get(n('Subtype'))).toBe(n('Type0'))
+  const descendant = font.lookup(n('DescendantFonts'), PDFArray).lookup(0, PDFDict)
+  const descriptor = descendant.lookup(n('FontDescriptor'), PDFDict)
+  const program = descriptor.lookupMaybe(n('FontFile2'), PDFStream) ?? descriptor.lookup(n('FontFile3'), PDFStream)
+  expect(program.getContents().length).toBeGreaterThan(1000)
+  for (const name of names) {
+    const field = pdf.getForm().getField(name).acroField
+    expect(field.getDefaultAppearance()).toContain(`/${resource} 0 Tf`)
+    for (const widget of field.getWidgets()) {
+      expect(widget.getDefaultAppearance()).toContain(`/${resource} `)
+      expect(normalStream(widget.dict).dict.lookup(n('Resources'), PDFDict)
+        .lookup(n('Font'), PDFDict).get(n(resource))).toBe(fonts.get(n(resource)))
+    }
+  }
+}
 const read = async (data: Uint8Array) => await PDFDocument.load(data, { updateMetadata: false })
 
 describe('browser-local AcroForm writing', () => {
@@ -84,7 +106,8 @@ describe('browser-local AcroForm writing', () => {
     const result = await read(saved.bytes)
     const form = result.getForm(), original = (await read(input)).getForm()
     expect(result.getTitle()).toBe('Synthetic AcroForm')
-    expect(form.getTextField('person.name').getText()).toBe('Rösa Weiß')
+    confirmEmbeddedFont(result, 'PDFToolsAcroForm', ['person.name', 'person.city'])
+    expect(form.getTextField('person.name').getText()).toBe('Rösa Weiß – €')
     const afterWidgets = form.getTextField('person.name').acroField.getWidgets()
     expect(afterWidgets).toHaveLength(2)
     for (let i=0; i<afterWidgets.length; i++) {
@@ -107,8 +130,8 @@ describe('browser-local AcroForm writing', () => {
       expect(reader.numPages).toBe(2)
       const all = await reader.getFieldObjects()
       expect(all?.get('person.name')?.filter(item => (item as {type:string}).type !== '')).toEqual([
-        expect.objectContaining({type:'text',value:'Rösa Weiß'}),
-        expect.objectContaining({type:'text',value:'Rösa Weiß'}),
+        expect.objectContaining({type:'text',value:'Rösa Weiß – €'}),
+        expect.objectContaining({type:'text',value:'Rösa Weiß – €'}),
       ])
       expect(all?.get('person.accept')?.filter(item => (item as {type:string}).type !== '')).toEqual([expect.objectContaining({type:'checkbox',value:'OnAccepted'})])
       expect(all?.get('person.city')?.filter(item => (item as {type:string}).type !== '')).toEqual([expect.objectContaining({type:'combobox',value:'mu'})])
@@ -125,6 +148,18 @@ describe('browser-local AcroForm writing', () => {
     expect(form.getTextField('person.name').getText() ?? '').toBe('')
     expect(form.getCheckBox('person.accept').isChecked()).toBe(false)
     expect(form.getRadioGroup('person.delivery').getSelected()).toBe('printed')
+  })
+
+  it('retains existing default fonts and uses a separate embedded resource on name collision', async () => {
+    const input = await fixture(pdf => {
+      const acro = pdf.getForm().acroForm.dict
+      const fonts = pdf.context.obj({ PDFToolsAcroForm: pdf.context.obj({ Type:'Font', Subtype:'Type1', BaseFont:'Courier' }) })
+      acro.set(n('DR'), pdf.context.obj({ Font:fonts }))
+    })
+    const saved = await fillAcroForm(wrap(input), [nameEdit('Accented café')])
+    const result = await read(saved.bytes)
+    expect(defaultFonts(result).lookup(n('PDFToolsAcroForm'), PDFDict).get(n('BaseFont'))).toBe(n('Courier'))
+    confirmEmbeddedFont(result, 'PDFToolsAcroForm1', ['person.name'])
   })
 
   it('fails atomically on invalid names, edit types, duplicates, unsupported layouts, values and glyphs', async () => {
