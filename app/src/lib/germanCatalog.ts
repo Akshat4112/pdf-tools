@@ -10,6 +10,7 @@ export { GERMAN_CATALOG_META } from './germanCatalogMeta.ts'
  */
 
 const germanTitles: Record<ToolId, string> = {
+  'print-layout': 'PDF-Seiten pro Blatt',
   'fill-forms': 'PDF-Formulare ausfüllen',
   crop: 'PDF-Seiten zuschneiden',
   merge: 'PDFs zusammenfügen',
@@ -30,6 +31,7 @@ const germanTitles: Record<ToolId, string> = {
 
 /** All strings below are authored public copy; never insert document text. */
 const descriptions: Record<ToolId, string> = {
+  'print-layout': 'Zwei oder vier PDF-Seiten pro Druckblatt anordnen.',
   'fill-forms': 'Felder ausfüllen und eine bearbeitbare Kopie speichern.',
   crop: 'Sichtbare Seitenränder in einer PDF-Kopie zuschneiden. Verborgene Inhalte bleiben erhalten.',
   merge: 'Mehrere PDFs in der gewünschten Reihenfolge zu einer Datei verbinden.',

@@ -220,6 +220,14 @@ export const TOOL_CONTENT = {
     example: 'Enter a fictitious name. Reopen the copy to check the result.',
     faq: { question: 'Does flattening lock the PDF?', answer: 'No. It removes form controls but does not prevent PDF editing. The original is unchanged.' },
   },
+  'print-layout': {
+    intro: 'Arrange two or four PDF pages on one A4 or US Letter sheet for printing.',
+    steps: ['Choose a static PDF.', 'Select pages per sheet, stock, orientation and margin. Preview the page order and placement.', 'Create and download a printable PDF. Check the paper size and use actual size in your print dialog.'],
+    formats: 'A new PDF from static pages. Forms, annotations, layers, page transparency groups and detected digital signatures are unsupported. Bookmarks and metadata are not copied.',
+    limit: 'Up to 50 MiB and 300 pages. Paper margins can be from 0 to 144 points and the slot gap is 12 points.',
+    example: 'A five-page PDF at 4-up makes two sheets. Pages 1 to 4 fill the first sheet left to right, top to bottom. Page 5 occupies just the first slot on the last sheet.',
+    faq: { question: 'Does this make a folded booklet?', answer: 'No. The output follows the source page order; it does not rearrange pages for folding or apply any duplex settings.' },
+  },
   crop: {
     intro: 'Crop PDF changes the visible edges of selected pages. It saves a new copy and leaves the original alone.',
     steps: ['Open a PDF and choose all pages or enter a page range.', 'Enter margins in points from the visible top, right, bottom and left edges, then check the outline and dimensions in the preview.', 'Crop and download the new PDF. Reopen it and check the visible area on your selected pages.'],

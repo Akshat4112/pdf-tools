@@ -43,7 +43,7 @@ const DocumentInfoTool = named(() => import('./DocumentInfoTool'), module => mod
 const OverlayTool = named(() => import('./OverlayTool'), module => module.OverlayTool)
 
 const basicTools = {
-  'fill-forms': FillFormsTool, crop: CropTool, 'doc-info': DocumentInfoTool, 'pdf-to-text': PdfToTextTool,
+  'fill-forms': FillFormsTool, 'print-layout': lazy(() => import('./PrintTool')), crop: CropTool, 'doc-info': DocumentInfoTool, 'pdf-to-text': PdfToTextTool,
   reader: PdfReaderTool, merge: MergeTool, split: SplitTool, 'images-to-pdf': ImagesToPdfTool,
 } as const
 

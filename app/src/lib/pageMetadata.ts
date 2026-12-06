@@ -35,7 +35,7 @@ export const CATALOG_META: PageMeta = {
 }
 
 /** Curated public descriptions describe shipped behavior, never selected documents. */
-const TOOL_DESCRIPTIONS: Record<ToolId, string> = {
+const TOOL_DESCRIPTIONS: Partial<Record<ToolId, string>> = {
   'fill-forms': 'Fill existing PDF form fields in your browser and save an interactive copy.',
   crop: 'Trim visible PDF margins in your browser. Cropping does not remove hidden content.',
   merge: 'Merge PDFs into one file in the order you choose. Free in your browser.',
@@ -57,7 +57,7 @@ const TOOL_DESCRIPTIONS: Record<ToolId, string> = {
 export function toolPageMeta(tool: ToolDefinition): PageMeta {
   return {
     title: `${tool.title} — PDF Tools`,
-    description: TOOL_DESCRIPTIONS[tool.id],
+    description: TOOL_DESCRIPTIONS[tool.id] ?? tool.description,
     canonical: `${SITE_URL}${tool.route.replace(/^\//, '')}/`,
     ogType: 'website',
   }
