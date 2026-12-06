@@ -4,7 +4,7 @@ import { useLocale } from '../i18n'
  *
  * Composes the PT-CORE-004 flow with the shared screens:
  * - S1/S2: single-PDF FileSelection (PT-UX-002)
- * - configure: split mode (ranges / every N / one per page) with live
+ * - configure: split mode (ranges / every N / one per page / odd/even) with live
  *   preview of the resulting parts (PT-PD-002 §4: understand before run)
  * - S4: PreviewPanel states the part count and coverage before confirming
  * - S5/S6/S7: shared processing/result/failure panels; result is the ZIP
@@ -31,10 +31,13 @@ const MODES: Array<{ id: SplitMode; label: string; hint: string }> = [
   { id: 'ranges', label: 'Custom ranges', hint: 'e.g. 1-5, 8, 12-30 — one PDF per range' },
   { id: 'every', label: 'Every N pages', hint: 'fixed-size chunks covering the whole document' },
   { id: 'single', label: 'One file per page', hint: 'every page becomes its own PDF' },
+  { id: 'odd-even', label: 'Odd and even pages', hint: 'by physical position, starting at page 1' },
 ]
 
 export function SplitTool({ onExit }: { onExit?: () => void }) {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
+  const german = locale === 'de'
+  const splitText = (en: string, de: string) => german ? de : en
   const tool = getTool('split')
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const [mode, setMode] = useState<SplitMode>('ranges')
@@ -166,6 +169,21 @@ export function SplitTool({ onExit }: { onExit?: () => void }) {
     Boolean(selected && plan && !plan.error && !plan.warning && (plan.groups?.length ?? 0) > 0)
 
   const modeFieldInvalid = plan?.error !== undefined
+  const paritySummary = plan?.groups && mode === 'odd-even'
+    ? plan.groups.length === 1
+      ? splitText('One odd-pages PDF in a ZIP. There are no even pages.', 'Eine PDF mit ungeraden Seiten in einer ZIP-Datei. Es gibt keine geraden Seiten.')
+      : splitText('Two PDFs in one ZIP: odd pages and even pages.', 'Zwei PDFs in einer ZIP-Datei: ungerade und gerade Seiten.')
+    : undefined
+  const parityDetails = paritySummary && plan?.groups
+    ? [
+        ...plan.groups.map((group, i) => {
+          const label = i === 0 ? splitText('Odd', 'Ungerade') : splitText('Even', 'Gerade')
+          const list = group.length <= 6 ? group.join(', ') : `${group.slice(0, 3).join(', ')}, …, ${group.at(-1)}`
+          return `${label}: ${list} (${group.length} ${group.length === 1 ? splitText('page', 'Seite') : splitText('pages', 'Seiten')})`
+        }),
+        splitText('Uses page positions, not printed numbers or custom page labels.', 'Maßgeblich ist die Seitenposition, nicht die gedruckte Seitenzahl oder die PDF-Seitenbezeichnung.'),
+      ]
+    : undefined
 
   return (
     <div className="tool-screen">
@@ -196,8 +214,8 @@ export function SplitTool({ onExit }: { onExit?: () => void }) {
                       checked={mode === m.id}
                       onChange={() => setMode(m.id)}
                     />
-                    <span>{t(m.label)}</span>
-                    <small>{t(m.hint)}</small>
+                    <span>{m.id === 'odd-even' ? splitText(m.label, 'Ungerade und gerade Seiten') : t(m.label)}</span>
+                    <small>{m.id === 'odd-even' ? splitText(m.hint, 'nach Seitenposition, beginnend bei Seite 1') : t(m.hint)}</small>
                   </label>
                 ))}
               </div>
@@ -243,18 +261,18 @@ export function SplitTool({ onExit }: { onExit?: () => void }) {
                   : plan?.warning
                     ? plan.warning
                     : plan
-                      ? `${plan.groups?.length ?? 0} file${(plan.groups?.length ?? 0) === 1 ? '' : 's'} from a ${plan.pageCount}-page document, zipped into one download.`
+                      ? paritySummary ?? `${plan.groups?.length ?? 0} file${(plan.groups?.length ?? 0) === 1 ? '' : 's'} from a ${plan.pageCount}-page document, zipped into one download.`
                       : 'Reading the document…'
                     }
                     details={
                     plan && !plan.error && !plan.warning && plan.groups
-                    ? [
+                    ? parityDetails ?? [
                         `Parts: ${plan.groups.map((g: number[]) => (g.length === 1 ? `${g[0]}` : `${g[0]}–${g[g.length - 1]}`)).join(', ')}`,
                         'A new ZIP is created; your original stays untouched.',
                       ]
                     : undefined
                     }
-            actionLabel="Split PDF"
+            actionLabel={mode === 'odd-even' ? t('Split PDF') : 'Split PDF'}
             onConfirm={run}
             disabled={!canRun}
             disabledReason={

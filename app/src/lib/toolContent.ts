@@ -18,7 +18,7 @@ export const TOOL_CONTENT = {
     }
   },
   "split": {
-    "intro": "Separate a PDF into smaller documents for sharing specific sections. Split by explicit page ranges, a fixed number of pages per part, or one PDF per page.",
+    "intro": "Separate a PDF into smaller documents for sharing specific sections. Group by ranges, chunk size, odd/even page positions, or one PDF per page.",
     "steps": [
       "Choose one PDF and a split mode.",
       "For Custom ranges, enter at least two ranges separated by commas, such as 1, 2-3. For Every N pages, enter a page count. Review the planned parts.",

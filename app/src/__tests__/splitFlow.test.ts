@@ -86,6 +86,15 @@ describe('resolveSplitGroups (PT-CORE-004 pure layer)', () => {
       resolveSplitGroups({ file: { displayName: 'a.pdf', bytes: new Uint8Array() }, mode: 'every', everyN: 31 }, 30))
   })
 
+  it('odd/even groups use physical positions, preserve order and skip empty even output', () => {
+    const input: SplitInput = { file: { displayName: 'a.pdf', bytes: new Uint8Array() }, mode: 'odd-even' }
+    expect(resolveSplitGroups(input, 5)).toEqual([[1, 3, 5], [2, 4]])
+    expect(resolveSplitGroups(input, 4)).toEqual([[1, 3], [2, 4]])
+    expect(resolveSplitGroups(input, 1)).toEqual([[1]])
+    expectToolError('E-INPUT-03', () => resolveSplitGroups(input, 0))
+    expectToolError('E-INPUT-04', () => resolveSplitGroups(input, 301))
+  })
+
   it('single mode yields exactly one group per page', () => {
     const g = resolveSplitGroups(
       { file: { displayName: 'a.pdf', bytes: new Uint8Array() }, mode: 'single' },
