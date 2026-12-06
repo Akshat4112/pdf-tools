@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { PageThumbnail } from './PageThumbnail'
 import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
-import { phaseFromJobState } from './screenPhase'
+import { phaseFromJobState, usePageSelectionHistory } from './screenPhase'
 import { FileSession } from '../session/fileSession'
 import { openDocument, type PdfjsDocument } from '../engines/pdfjs'
 import { getTool, type ToolError } from '../registry'
@@ -58,7 +58,8 @@ export function PageSelectionTool({ mode, onExit }: { mode: PageSelectionMode; o
   const tool = getTool(mode)
   const deleting = mode === 'delete-pages'
   const [files, setFiles] = useState<WorkspaceFile[]>([])
-  const [expression, setExpression] = useState('')
+  const { selection: expression, undoCount, change: changeSelection, endTyping, undo: undoSelection, reset: resetSelection } = usePageSelectionHistory('')
+  const expressionRef = useRef<HTMLInputElement>(null)
   const [documentState, setDocumentState] = useState<{ fileId: number; doc?: PdfjsDocument; error?: ToolError } | null>(null)
   const [viewStart, setViewStart] = useState(0)
   const [confirmed, setConfirmed] = useState<string | null>(null)
@@ -135,12 +136,17 @@ export function PageSelectionTool({ mode, onExit }: { mode: PageSelectionMode; o
     resetJob()
     setDocumentState(null)
     setFiles(next)
-    setExpression('')
+    resetSelection('')
     setViewStart(0)
-  }, [resetJob])
+  }, [resetJob, resetSelection])
 
-  const updateExpression = (value: string) => {
-    setExpression(value)
+  const updateExpression = (value: string, typing = false) => {
+    changeSelection(() => value, typing)
+    setConfirmed(null)
+  }
+  const revertSelection = () => {
+    if (undoCount === 1) expressionRef.current?.focus()
+    undoSelection()
     setConfirmed(null)
   }
 
@@ -188,16 +194,17 @@ export function PageSelectionTool({ mode, onExit }: { mode: PageSelectionMode; o
               <p className="panel-summary">{t(deleting ? 'Selected pages will be removed from a new copy. Keep at least one page.' : 'Pick thumbnails or enter ranges. Pages are extracted in the order you choose.')}</p>
               <div className="page-range-field">
                 <label htmlFor="page-selection">{t(deleting ? 'Pages to remove' : 'Pages to extract')}</label>
-                <input id="page-selection" type="text" inputMode="text" value={expression} placeholder="3, 1, 5-8"
-                  onChange={(e) => updateExpression(e.target.value)} disabled={!doc}
+                <input id="page-selection" ref={expressionRef} type="text" inputMode="text" value={expression} placeholder="3, 1, 5-8"
+                  onChange={(e) => updateExpression(e.target.value, true)} onBlur={endTyping} disabled={!doc}
                   aria-invalid={Boolean(selection.error && expression.trim())} aria-describedby="page-selection-help page-selection-status" />
                 <p id="page-selection-help" className="panel-hint">{t("Use page numbers and ranges, separated by commas. Repeated pages are included once.")}</p>
               </div>
               {doc ? (
                 <>
                   <div className="panel-actions">
-                    <button type="button" className="btn-ghost" onClick={() => updateExpression(`1-${doc.numPages}`)}>{t("Select all pages")}</button>
+                    <button type="button" className="btn-ghost" onClick={() => updateExpression(`1-${doc.numPages}`)}>{germanDelete || germanExtract ? 'Alle Seiten auswählen' : 'Select all pages'}</button>
                     <button type="button" className="btn-ghost" onClick={() => updateExpression('')}>{t("Clear page selection")}</button>
+                    <button type="button" className="btn-ghost" disabled={!undoCount} onClick={revertSelection}>{germanDelete || germanExtract ? 'Auswahl rückgängig machen' : 'Undo selection'}</button>
                   </div>
                   <div className="page-grid" role="group" aria-label={t(deleting ? 'Pages to remove' : 'Pages to extract')}>
                     {Array.from({ length: Math.min(THUMBNAILS_PER_VIEW, doc.numPages - viewStart) }, (_, i) => viewStart + i + 1).map((page) => (
