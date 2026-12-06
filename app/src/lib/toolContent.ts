@@ -212,6 +212,14 @@ export const TOOL_CONTENT = {
       "answer": "No. Supplied metadata may be inaccurate or incomplete. A signature indicator is not cryptographic validation of identity, certificate trust or document integrity."
     }
   },
+  'fill-forms': {
+    intro: 'Fill existing PDF fields locally. Save an interactive or flattened copy.',
+    steps: ['Open a PDF with supported form fields.', 'Choose an outlined preview widget or use the named field list. Edit the values you want to change.', 'Choose an output, download it and check the answers.'],
+    formats: 'Unsigned AcroForms in; interactive or flattened PDF out.',
+    limit: 'Up to 50 MiB and 300 pages, plus limits on field count, widget count and supported characters. Scans, XFA, scripts and locked or signed PDFs are not supported.',
+    example: 'Enter a fictitious name. Reopen the copy to check the result.',
+    faq: { question: 'Does flattening lock the PDF?', answer: 'No. It removes form controls but does not prevent PDF editing. The original is unchanged.' },
+  },
   crop: {
     intro: 'Crop PDF changes the visible edges of selected pages. It saves a new copy and leaves the original alone.',
     steps: ['Open a PDF and choose all pages or enter a page range.', 'Enter margins in points from the visible top, right, bottom and left edges, then check the outline and dimensions in the preview.', 'Crop and download the new PDF. Reopen it and check the visible area on your selected pages.'],
