@@ -61,6 +61,7 @@ const CATEGORY_BY_TOOL: Record<string, CategoryId> = {
   reader: 'view',
   'doc-info': 'view',
   rotate: 'page-edits',
+  crop: 'page-edits',
   'page-numbers': 'page-edits',
   watermark: 'page-edits',
 }

@@ -17,8 +17,8 @@ import { breadcrumbHtml, hubForTool } from '../lib/categoryHubs'
  */
 
 import type { ToolDefinition } from '../registry'
-import { SITE_BASE } from '../lib/seo'
 import { hasGermanPage } from '../lib/localizedRoutes'
+const CropTool = lazy(() => import('./CropTool'))
 const MergeTool = lazy(() => import('./MergeTool').then(module => ({ default: module.MergeTool })))
 const GermanMergeGuide = lazy(() => import('./GermanMergeGuide'))
 const GermanSplitGuide = lazy(() => import('./GermanSplitGuide'))
@@ -39,35 +39,12 @@ const PdfToTextTool = lazy(() => import('./PdfToTextTool').then(module => ({ def
 const DocumentInfoTool = lazy(() => import('./DocumentInfoTool').then(module => ({ default: module.DocumentInfoTool })))
 const OverlayTool = lazy(() => import('./OverlayTool').then(module => ({ default: module.OverlayTool })))
 
-function ToolWorkInProgress({ tool }: { tool: ToolDefinition }) {
-  const { t } = useLocale()
-  return (
-    <section className="tool-screen" aria-label={`${t(tool.title)} preview`}>
-      <header className="tool-header">
-        <h1 className="tool-heading">{t(tool.title)}</h1>
-        <p className="tool-subtitle">{t(tool.description)}</p>
-      </header>
-      <div className="panel" role="note">
-        <h2 className="panel-title">{t("In progress — not available yet")}</h2>
-        <p className="panel-summary">
-          This tool is listed in the catalog so you can see where the project
-          is going. It opens as soon as its engine and interface pass
-          verification. Nothing to try here yet — check back soon.
-        </p>
-        <div className="panel-actions">
-          <a className="btn-ghost" href={SITE_BASE}>
-            {t("Back to all tools")}
-          </a>
-        </div>
-      </div>
-    </section>
-  )
-}
-
 function ToolContent({ tool, onExit }: { tool: ToolDefinition; onExit: () => void }) {
   if (tool.implemented) {
     // mounted workspaces per tool id — one case per shipped PT-CORE interface
     switch (tool.id) {
+      case 'crop':
+        return <CropTool onExit={onExit} />
       case 'doc-info':
         return <DocumentInfoTool onExit={onExit} />
       case 'page-numbers':
@@ -93,17 +70,23 @@ function ToolContent({ tool, onExit }: { tool: ToolDefinition; onExit: () => voi
       case 'rotate':
         return <OrganizeTool key={tool.id} mode={tool.id} onExit={onExit} />
       default:
-        return <ToolWorkInProgress tool={tool} />
+        break
     }
   }
-  return <ToolWorkInProgress tool={tool} />
+  return <p role="status">This tool is not available yet.</p>
 }
 
+
+const germanGuides = {
+  merge: GermanMergeGuide, split: GermanSplitGuide, rotate: GermanRotateGuide, 'delete-pages': GermanDeleteGuide,
+  'extract-pages': GermanExtractGuide, organize: GermanOrganizeGuide, 'images-to-pdf': GermanImagesToPdfGuide, 'pdf-to-jpg': GermanPdfToJpgGuide,
+} as const
 
 /** The same lightweight chrome wraps every shipped workspace without owning its state. */
 export function ToolEntry({ tool, onExit }: { tool: ToolDefinition; onExit: () => void }) {
   const { t, locale } = useLocale()
   const germanTool = locale === 'de' && hasGermanPage(tool.route)
+  const GermanGuide = germanTool ? germanGuides[tool.id as keyof typeof germanGuides] : undefined
   return <main tabIndex={-1} id="main-content" className="tool-workspace">
     <div className="workspace-context">
       {germanTool ? <nav className="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="/pdf-tools/de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">{t(tool.title)}</span></nav>
@@ -120,7 +103,7 @@ export function ToolEntry({ tool, onExit }: { tool: ToolDefinition; onExit: () =
       </Suspense>
     </ToolLoadBoundary>
     {tool.implemented ? <ToolLoadBoundary key={`${tool.id}:${germanTool ? 'de' : 'en'}`} title={t('Usage guidance')} onExit={onExit} subject="guide" headingLevel={2}>
-      <Suspense fallback={null}>{germanTool ? tool.id === 'merge' ? <GermanMergeGuide /> : tool.id === 'split' ? <GermanSplitGuide /> : tool.id === 'rotate' ? <GermanRotateGuide /> : tool.id === 'delete-pages' ? <GermanDeleteGuide /> : tool.id === 'extract-pages' ? <GermanExtractGuide /> : tool.id === 'organize' ? <GermanOrganizeGuide /> : tool.id === 'images-to-pdf' ? <GermanImagesToPdfGuide /> : <GermanPdfToJpgGuide /> : <EnglishToolGuide tool={tool} />}</Suspense>
+      <Suspense fallback={null}>{GermanGuide ? <GermanGuide /> : <EnglishToolGuide tool={tool} />}</Suspense>
     </ToolLoadBoundary> : null}
   </main>
 }

@@ -1,0 +1,112 @@
+import { test, expect } from '@playwright/test'
+import { PDFDocument, PDFName, degrees, rgb } from 'pdf-lib'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+async function cropFixture() {
+  const pdf = await PDFDocument.create()
+  const rotated = pdf.addPage([280, 330])
+  rotated.setMediaBox(-10, -20, 280, 330)
+  rotated.setCropBox(30, 50, 180, 240)
+  rotated.setRotation(degrees(90))
+  for (let x = 35; x <= 190; x += 35) {
+    for (let y = 55; y <= 275; y += 28) {
+      rotated.drawRectangle({ x, y, width: 18, height: 20, color: rgb(x / 200, y / 280, x / 400) })
+    }
+  }
+  rotated.drawText('Recoverable hidden margin', { x: 70, y: 58, size: 9 })
+  const unselected = pdf.addPage([90, 110])
+  unselected.setCropBox(11, 12, 65, 80)
+  unselected.drawText('Unchanged', { x: 15, y: 40, size: 9 })
+  return Buffer.from(await pdf.save())
+}
+
+test('rotated and offset source crop previews and downloads the same visible area', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('searchbox').fill('Crop PDF')
+  await page.getByRole('link', { name: /Crop PDF/ }).last().click()
+  await expect(page).toHaveURL(/\/crop\/?$/)
+  const source = await cropFixture()
+  await page.locator('input[type=file]').setInputFiles({ name: 'offset.pdf', mimeType: 'application/pdf', buffer: source })
+  await expect(page.getByText('Preview ready', { exact: true })).toBeVisible()
+  await expect(page.getByText('Cropping is not redaction.', { exact: true })).toBeVisible()
+  const apply = page.getByRole('button', { name: 'Crop PDF', exact: true })
+  await expect(apply).toBeDisabled()
+  await page.getByLabel('Left margin (pt)').fill('65')
+  await expect(page.getByText(/less than 1 pt.*page 2/)).toBeVisible()
+  await expect(apply).toBeDisabled()
+  await page.getByLabel('Pages to crop').selectOption('selected')
+  await page.getByLabel('Page ranges').fill('3')
+  await expect(page.getByText(/Range '3' is not valid/)).toBeVisible()
+  await page.getByLabel('Page ranges').fill('1')
+  for (const [label, value] of [['Top', '15'], ['Right', '20'], ['Bottom', '25'], ['Left', '30']]) {
+    await page.getByLabel(`${label} margin (pt)`).fill(value)
+  }
+  await expect(page.getByText(/190 × 140 pt visible/)).toBeVisible()
+  const outline = page.locator('.crop-preview-outline')
+  await expect(outline).toBeVisible()
+  await expect(outline).toHaveCSS('left', /^\d/)
+  const fraction = await outline.evaluate(el => el.getBoundingClientRect().width / el.parentElement!.getBoundingClientRect().width)
+  expect(fraction).toBeCloseTo(190 / 240, 2)
+  await page.getByLabel('Preview page').selectOption('2')
+  await expect(page.getByText(/not selected and stays 65 × 80 pt visible/)).toBeVisible()
+  await expect(outline).toHaveCount(0)
+
+  const dir = await mkdtemp(join(tmpdir(), 'pdf-crop-'))
+  try {
+    await apply.click()
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^Download / }).click()])
+    expect(download.suggestedFilename()).toBe('offset-cropped.pdf')
+    await writeFile(join(dir, 'source.pdf'), source)
+    await download.saveAs(join(dir, 'out.pdf'))
+    execFileSync('python3', ['-c', `
+import pymupdf, sys
+original = pymupdf.open(sys.argv[1])
+output = pymupdf.open(sys.argv[2])
+assert len(output) == len(original) == 2
+assert output[0].rotation == original[0].rotation == 90
+assert output[0].mediabox == original[0].mediabox
+assert (output[0].rect.width, output[0].rect.height) == (190, 140), output[0].rect
+assert output[1].cropbox == original[1].cropbox
+assert output[1].get_pixmap().samples == original[1].get_pixmap().samples
+whole = original[0].get_pixmap()
+cropped = output[0].get_pixmap()
+for x in range(3, cropped.width - 3, 5):
+    for y in range(3, cropped.height - 3, 7):
+        assert cropped.pixel(x, y) == whole.pixel(x + 30, y + 15), (x, y)
+# The removed text is still in the unchanged content stream (not redaction).
+assert output[0].read_contents() == original[0].read_contents()
+`, join(dir, 'source.pdf'), join(dir, 'out.pdf')], { stdio: 'pipe' })
+  } finally { await rm(dir, { recursive: true, force: true }) }
+  await page.getByRole('button', { name: 'Start over', exact: true }).click()
+  await expect(page.locator('.file-row,canvas')).toHaveCount(0)
+  await expect(apply).toBeDisabled()
+})
+
+test('Crop PDF rejects signed-marked inputs without exposing a result', async ({ page }) => {
+  await page.goto('crop/')
+  const signedMarker = await PDFDocument.create()
+  signedMarker.addPage()
+  // Synthetic signature flag only; no real user data, certificate or signature.
+  signedMarker.catalog.set(PDFName.of('AcroForm'), signedMarker.context.obj({ Fields: [], SigFlags: 1 }))
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'synthetic-signature-indicator.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await signedMarker.save()),
+  })
+  await expect(page.getByRole('alert')).toContainText('digital signature indicator')
+  await expect(page.getByRole('button', { name: 'Crop PDF', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Download / })).toHaveCount(0)
+})
+
+test('Crop PDF rejects a PDF above the page limit without loading a preview', async ({ page }) => {
+  await page.goto('crop/')
+  const oversized = await PDFDocument.create()
+  for (let i = 0; i < 301; i++) oversized.addPage([72, 72])
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'over-page-limit.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await oversized.save()),
+  })
+  await expect(page.getByRole('alert')).toContainText('limit is 300')
+  await expect(page.getByRole('button', { name: 'Crop PDF', exact: true })).toBeDisabled()
+  await expect(page.locator('canvas')).toHaveCount(0)
+})

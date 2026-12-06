@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { TOOLS } from '../src/registry'
 
-const actions: Record<string,string> = {merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
+const actions: Record<string,string> = {crop:'Crop PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
 async function source() {
   const doc=await PDFDocument.create(), font=await doc.embedFont(StandardFonts.Courier)
   doc.setTitle('Independent QA source')
@@ -98,6 +98,10 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
       await page.getByRole('textbox',{name:'Pages to convert',exact:true}).fill('3, 2, 1')
       const ext=route==='pdf-to-png'?'png':'jpg'
       output={file:'output.zip',kind:'zip',members:[2,1,0].map(i=>({file:`source-page-${i+1}.${ext}`,kind:ext==='png'?'png':'jpeg',image_reference:{file:'source.pdf',page:i,dpi:96,pixel_tolerance:8}}))}
+    }
+    if(route==='crop') {
+      await page.getByLabel('Top margin (pt)',{exact:true}).fill('10')
+      output={file:'output.pdf',kind:'pdf',pages:3,page_sizes_pt:[[300,390],[400,290],[300,390]],rotations:[0,90,0],page_text_markers:['PAGE-1','PAGE-2','PAGE-3']}
     }
     if(route==='pdf-to-text')output={file:'output.txt',kind:'txt',ordered_text:['PAGE-1','Prüfung','PAGE-2','Prüfung','PAGE-3','Prüfung']}
     await expect(page.getByRole('button',{name:actions[route],exact:true})).toBeEnabled()

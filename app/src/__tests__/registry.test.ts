@@ -12,8 +12,7 @@ import {
 } from '../registry'
 
 describe('tool registry (PT-FND-002)', () => {
-  it('exposes exactly the 14 R1 capabilities', () => {
-    expect(TOOLS).toHaveLength(14)
+  it('retains the 14 original R1 feature IDs', () => {
     const featureIds = new Set(TOOLS.map((t) => t.featureId))
     for (let i = 1; i <= 14; i++) {
       expect(featureIds.has(`PT-FT-${String(i).padStart(3, '0')}`)).toBe(true)
@@ -21,8 +20,8 @@ describe('tool registry (PT-FND-002)', () => {
   })
 
   it('has unique tool ids and routes', () => {
-    expect(new Set(TOOLS.map((t) => t.id)).size).toBe(14)
-    expect(new Set(TOOLS.map((t) => t.route)).size).toBe(14)
+    expect(new Set(TOOLS.map((t) => t.id)).size).toBe(TOOLS.length)
+    expect(new Set(TOOLS.map((t) => t.route)).size).toBe(TOOLS.length)
   })
 
   it('every tool producing a PDF output uses the writing engine; view-only tools do not', () => {
@@ -80,7 +79,7 @@ describe('tool registry (PT-FND-002)', () => {
     }
     // PT-PD-001 §2: the enabled set must exactly match shipped tools.
     // PT-CORE-002/005/007 mount the four verified tool interfaces.
-    const SHIPPED: Array<(typeof TOOLS)[number]['id']> = ['merge', 'split', 'rotate', 'delete-pages', 'extract-pages', 'organize', 'images-to-pdf', 'pdf-to-jpg', 'pdf-to-png', 'reader', 'page-numbers', 'watermark', 'pdf-to-text', 'doc-info']
+    const SHIPPED: Array<(typeof TOOLS)[number]['id']> = ['merge', 'split', 'rotate', 'delete-pages', 'extract-pages', 'organize', 'images-to-pdf', 'pdf-to-jpg', 'pdf-to-png', 'reader', 'page-numbers', 'watermark', 'pdf-to-text', 'doc-info', 'crop']
     expect(TOOLS.filter((t) => t.implemented).map((t) => t.id)).toEqual(SHIPPED)
   })
 

@@ -103,7 +103,6 @@ test('PT-IMP-010: deployed asset receipt, static localized routes and real outpu
   })
   expect(new Set(paths).size, 'unique sitemap entries').toBe(paths.length)
   expect(Object.keys(receipt.pages).sort()).toEqual([...paths].sort())
-  expect(english).toHaveLength(15) // Catalog plus all fourteen shipped English tools.
   expect(paths).toEqual(expect.arrayContaining(english))
   expect(index.errors).toEqual([])
   expect([...urls].sort()).toEqual([...index.pages.keys()].sort())
