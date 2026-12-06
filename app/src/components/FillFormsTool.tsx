@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { OVERLAY_SUPPORTED_CODEPOINTS } from '../assets/overlayCoverage'
 import { fillAcroForm, inspectAcroForm, type AcroFormEdit, type AcroFormField } from '../engines/acroform'
 import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
-import { runJob, type Job, type JobProgress, type JobState } from '../jobs/orchestrator'
+import { CancelledError, runJob, type Job, type JobProgress, type JobState } from '../jobs/orchestrator'
 import type { VerifiedOutput } from '../outputs/verify'
 import { QUOTAS, toolError, type ToolError } from '../registry'
 import { FileSession } from '../session/fileSession'
@@ -14,6 +14,7 @@ import './FillFormsTool.css'
 
 type Supported = Exclude<AcroFormField, { kind: 'unsupported' }>
 type FieldValue = Supported['value']
+type OutputMode = 'interactive' | 'flattened'
 type PreviewPage = PdfjsPage & {
   getViewport(options: { scale: number }): FormViewport
   getAnnotations(options: { intent: 'display' }): Promise<Parameters<typeof previewWidgets>[0]>
@@ -110,6 +111,7 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const selected = files.find(file => !file.error)
   const [source, setSource] = useState<{ id: number; fields?: AcroFormField[]; error?: string }>()
+  const [mode, setMode] = useState<OutputMode>('interactive')
   const [values, setValues] = useState(new Map<string, FieldValue>())
   const [focused, setFocused] = useState('')
   const [page, setPage] = useState(1)
@@ -120,7 +122,7 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   const [result, setResult] = useState<VerifiedOutput>()
   const [failure, setFailure] = useState<ToolError>()
   const [session] = useState(() => new FileSession())
-  const job = useRef<Job<{ file: WorkspaceFile; edits: AcroFormEdit[] }, VerifiedOutput> | null>(null)
+  const job = useRef<Job<{ file: WorkspaceFile; edits: AcroFormEdit[]; mode: OutputMode }, VerifiedOutput> | null>(null)
   const panel = useRef<HTMLElement>(null)
 
   useEffect(() => () => { job.current = null; session.resetSession() }, [session])
@@ -130,7 +132,7 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
     setPreviewPending(true); setJobState(null); setResult(undefined); setFailure(undefined); setProgress({ fraction: 0 })
   }
   function changeFiles(next: WorkspaceFile[]) {
-    adjust(); setFiles(next); setSource(undefined); setValues(new Map()); setPage(1); setPages(0); setPreviewPending(true); setFocused('')
+    adjust(); setFiles(next); setSource(undefined); setValues(new Map()); setPage(1); setPages(0); setPreviewPending(true); setFocused(''); setMode('interactive')
   }
   const reset = () => changeFiles([])
   useEffect(() => {
@@ -147,6 +149,9 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
 
   const inspected = selected && source?.id === selected.id ? source : undefined
   const fields = inspected?.fields?.filter((field): field is Supported => !field.readOnly && field.kind !== 'unsupported') ?? []
+  const flattenEligible = Boolean(inspected?.fields?.length) && inspected?.fields?.every(field => field.kind !== 'unsupported') === true
+  const canShowForm = fields.length > 0 || flattenEligible
+  const flat = mode === 'flattened'
   const fieldMap = new Map(fields.map(field => [field.name, field]))
   const errors = new Map<string, string>()
   const edits: AcroFormEdit[] = []
@@ -172,10 +177,18 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
     control?.focus()
   }
 
+  const canSave = !previewPending && errors.size === 0 && (flat ? flattenEligible : edits.length > 0)
+
   function run() {
-    if (!selected || !edits.length || errors.size || previewPending) return
+    if (!selected || !canSave) return
     adjust()
-    const next = runJob('fill-forms', { file: selected, edits }, async ({ file, edits }, ctx) => {
+    const next = runJob('fill-forms', { file: selected, edits, mode }, async ({ file, edits, mode }, ctx) => {
+      if (mode === 'flattened') {
+        ctx.reportProgress(0.25, 'Flattening and checking visible form contents…')
+        const { flattenAcroForm } = await import('../engines/flattenAcroForm')
+        if (ctx.isCancelled()) throw new CancelledError()
+        return flattenAcroForm(file, edits)
+      }
       ctx.reportProgress(0.25, 'Saving and checking form values…')
       const output = await fillAcroForm(file, edits)
       if (output.bytes.length > QUOTAS.maxInputBytes) throw toolError('E-PROC-02', 'The filled PDF exceeds the 50 MiB output limit.', 'reduce-scope')
@@ -201,19 +214,20 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   return <div className="tool-screen">
     <header className="tool-header">
       <h1 className="tool-heading">Fill PDF Forms</h1>
-      <p className="tool-subtitle">Fill supported form fields and save a new, interactive copy in your browser.</p>
+      <p className="tool-subtitle">Fill supported form fields and save a new copy in your browser.</p>
     </header>
-    <p className="panel-hint" role="note">For existing PDF form fields only. Scans, signed or locked PDFs, XFA and scripted forms are not supported. This tool does not sign or flatten the output.</p>
+    <p className="panel-hint" role="note">For existing PDF form fields only. Scans, signed or locked PDFs, XFA and scripted forms are not supported. This tool does not sign the output.</p>
     {phase === 'configure' ? <>
       <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles}/>
       {selected && !inspected ? <p role="status">Reading form fields…</p> : null}
       {inspected?.error ? <FailurePanel error={toolError('E-CONFIG-01', inspected.error, 'retry-file')} onRetry={reset} onReset={reset}/> : null}
-      {inspected?.fields && !fields.length ? <p role="alert">This PDF has no supported editable form fields. Choose a different file.</p> : null}
-      {selected && fields.length ? <div className="forms-layout">
+      {inspected?.fields && !canShowForm ? <p role="alert">This PDF has no supported editable form fields. Choose a different file.</p> : null}
+      {selected && canShowForm ? <div className="forms-layout">
         <section className="panel forms-fields" aria-label="Form fields" ref={panel}>
           <h2 className="panel-title">Form fields</h2>
           <p className="panel-hint">Only the fields you change will be updated. Check the saved copy before sharing it.</p>
           {inspected?.fields && inspected.fields.length > fields.length ? <p className="panel-hint">Read-only and unsupported controls are not editable here.</p> : null}
+          {!fields.length ? <p className="panel-hint">This form has no editable fields. You can still flatten its existing appearances.</p> : null}
           {fields.map((field, i) => {
             const value = valueOf(field), label = displayLabel(field.name), error = errors.get(field.name)
             const hintId = `form-field-error-${i}`
@@ -245,11 +259,22 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
           <FormPagePreview key={`${selected.id}:${page}`} file={selected} number={page} fields={fieldMap} onSelect={focusField} onPages={setPages} onSettled={setPreviewPending} focused={focused}/>
         </section>
       </div> : null}
-      <PreviewPanel title="Save an interactive copy" summary={edits.length ? `${edits.length} changed field${edits.length === 1 ? '' : 's'}. The original is unchanged.` : 'Fill one or more fields before saving a new copy.'}
-        actionLabel="Save filled PDF" onConfirm={run} onCancel={onExit} disabled={!edits.length || errors.size > 0 || previewPending}
-        disabledReason={errors.size ? 'Correct the highlighted fields before saving.' : edits.length ? 'Waiting for the preview to settle.' : 'At least one changed field is required.'}/>
+      {selected && canShowForm ? <fieldset className="panel forms-output forms-field" aria-describedby="form-output-help">
+        <legend className="panel-title">Output format</legend>
+        <label><input type="radio" name="form-output" checked={!flat} onChange={() => setMode('interactive')}/> Keep form fields interactive</label>
+        <label><input type="radio" name="form-output" checked={flat} disabled={!flattenEligible}
+          onChange={() => setMode('flattened')}/> Flatten form fields</label>
+        <p className="panel-hint" id="form-output-help">{flattenEligible
+          ? 'Flattening turns visible form answers into page content. The copy is not locked. Forms with other annotations or unverifiable appearances cannot be flattened.'
+          : 'This form has a control that cannot be flattened. Supported fields can still be saved in an interactive copy.'}</p>
+      </fieldset> : null}
+      <PreviewPanel title={flat ? 'Save a flattened copy' : 'Save an interactive copy'} summary={edits.length ? `${edits.length} changed field${edits.length === 1 ? '' : 's'}. The original is unchanged.` : flat ? 'Save the existing form appearances as page content. The original is unchanged.' : 'Fill one or more fields before saving a new copy.'}
+        actionLabel={flat ? 'Save flattened PDF' : 'Save filled PDF'} onConfirm={run} onCancel={onExit} disabled={!canSave}
+        disabledReason={errors.size ? 'Correct the highlighted fields before saving.'
+          : canShowForm && previewPending ? 'Waiting for the preview to settle.'
+          : flat ? 'Every form field must have a supported appearance.' : 'At least one changed field is required.'}/>
     </> : null}
-    {phase === 'processing' ? <ProcessingPanel label="Filling PDF form" progress={progress} onCancel={() => job.current?.cancel()}/> : null}
+    {phase === 'processing' ? <ProcessingPanel label={flat ? "Flattening PDF form" : "Filling PDF form"} progress={progress} onCancel={() => job.current?.cancel()}/> : null}
     {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={adjust} retryLabel="Adjust fields" onReset={reset} onContinue={onExit}/> : null}
     {phase === 'failed' && failure ? <FailurePanel error={failure} onRetry={adjust} onReset={reset}/> : null}
     {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust}/> : null}
