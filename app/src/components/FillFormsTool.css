@@ -1,0 +1,22 @@
+.forms-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem; align-items: start; }
+.forms-fields, .forms-preview { min-width: 0; overflow-wrap: anywhere; }
+.forms-field { margin: 0.75rem 0; }
+.forms-field label { display: block; }
+.forms-field :is(input[type=text], select) { display: block; max-width: 100%; width: 100%; }
+.forms-field :is(input[type=text], select), .forms-preview select {
+  box-sizing: border-box; min-height: 44px; padding: 8px; border: 1px solid var(--ink-500);
+  border-radius: 8px; background: var(--paper); color: var(--ink-900); font: inherit;
+}
+.forms-layout :is(input, select):focus-visible { outline: none; box-shadow: var(--focus); }
+.forms-field input[aria-invalid=true] { border-color: var(--warn); }
+.forms-field label:has(input:is([type=checkbox],[type=radio])) { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.forms-field fieldset { margin: 0; min-width: 0; }
+.forms-preview > label { display: block; margin: 0.5rem 0; }
+.forms-preview-frame { position: relative; width: fit-content; max-width: 100%; margin: 0.75rem auto; overflow: hidden; }
+.forms-preview-frame canvas { display: block; max-width: 100%; height: auto; }
+.forms-widget-target { position: absolute; min-height: 0; min-width: 0; padding: 0; border: 2px solid #006c63; background: rgb(125 231 209 / 24%); cursor: pointer; }
+.forms-widget-target[data-selected=true], .forms-widget-target:hover { border-color: #713e00; background: rgb(255 204 91 / 35%); }
+@media (max-width: 760px) { .forms-layout { grid-template-columns: minmax(0, 1fr); } }
+
+.forms-output { min-width: 0; }
+.forms-output input:focus-visible { outline: none; box-shadow: var(--focus); }

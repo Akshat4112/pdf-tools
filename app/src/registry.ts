@@ -17,7 +17,7 @@
 export type ToolId =
   | 'merge' | 'split' | 'rotate' | 'delete-pages' | 'extract-pages'
   | 'organize' | 'images-to-pdf' | 'pdf-to-jpg' | 'pdf-to-png'
-  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'extract-images'
+  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'fill-forms' | 'resize-pages' | 'extract-images'
 
 export type EngineId = 'pdfjs' | 'pdflib' | 'zip' | 'fflate'
 
@@ -207,6 +207,19 @@ export const TOOLS: readonly ToolDefinition[] = [
     acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
     readOnly: false, route: '/doc-info',
     category: 'view',
+    implemented: true,
+  },
+  {
+    id: 'fill-forms', featureId: 'PT-EDIT-006', title: 'Fill PDF Forms',
+    description: 'Fill form fields and save an interactive PDF copy.',
+    acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
+    readOnly: false, route: '/fill-forms', category: 'markup', implemented: true,
+  },
+  {
+    id: 'resize-pages', featureId: 'PT-FT-022', title: 'Resize PDF Pages',
+    description: 'Resize pages, add margins or insert blanks in your browser.',
+    acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
+    readOnly: false, route: '/resize-pages', category: 'organize',
     implemented: true,
   },
   {

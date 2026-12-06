@@ -1,0 +1,14 @@
+.resize-settings {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.resize-preview {
+  display: grid;
+  place-items: center;
+  margin-block: .8rem;
+}
+.resize-preview canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  outline: 1px solid var(--border, #93959c);
+}

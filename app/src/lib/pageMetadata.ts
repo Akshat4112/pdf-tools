@@ -36,19 +36,21 @@ export const CATALOG_META: PageMeta = {
 
 /** Curated public descriptions describe shipped behavior, never selected documents. */
 const TOOL_DESCRIPTIONS: Partial<Record<ToolId, string>> = {
+  'fill-forms': 'Fill existing PDF form fields in your browser and save an interactive copy.',
+  'resize-pages': 'Resize pages, add margins or insert blanks in your browser.',
   crop: 'Trim visible PDF margins in your browser. Cropping does not remove hidden content.',
-  merge: 'Merge PDFs in your chosen order into one file, free in your browser. Process documents on your device without an account.',
-  split: 'Split a PDF by ranges, every N pages or one file per page. Download a ZIP of the parts, processed free in your browser.',
-  rotate: 'Rotate selected PDF pages in 90-degree steps and download a new copy. Free browser tool; your original file stays unchanged.',
-  'delete-pages': 'Remove selected pages from a PDF and save a new copy. Review the pages before deleting, free in your browser on your device.',
-  'extract-pages': 'Extract selected PDF pages into a new file in the order you choose. Free browser tool with page previews and local processing.',
-  organize: 'Reorder, rotate, duplicate and delete PDF pages with undo. Preview your page order and save a new copy, free in your browser.',
-  'images-to-pdf': 'Turn JPG and PNG images into one PDF with one image per page. Choose page size, fit and margins, free in your browser.',
-  'pdf-to-jpg': 'Convert selected PDF pages to JPG images with resolution and quality options. Download individual images or a ZIP, free in your browser.',
-  'pdf-to-png': 'Convert selected PDF pages to PNG images with white or transparent backgrounds. Download images or a ZIP, free in your browser.',
-  reader: 'Read PDFs in your browser: navigate, zoom, search existing text, copy and print. Free and processed on your device; no account required.',
-  'page-numbers': 'Add page numbers to selected PDF pages with a starting number and position. Preview the result and save a new copy, free in your browser.',
-  watermark: 'Add a text watermark to selected PDF pages with position and opacity options. Preview the result and download a new copy in your browser.',
+  merge: 'Merge PDFs in your chosen order in your browser.',
+  split: 'Split PDFs by page ranges or counts and download a ZIP in your browser.',
+  rotate: 'Rotate selected PDF pages 90 degrees at a time in your browser.',
+  'delete-pages': 'Preview and remove PDF pages in your browser. Save a new copy.',
+  'extract-pages': 'Preview and extract PDF pages in your chosen order in your browser.',
+  organize: 'Reorder, rotate, duplicate or delete PDF pages with undo in your browser.',
+  'images-to-pdf': 'Turn JPG or PNG into a PDF in your browser. Choose page size, fit and margins.',
+  'pdf-to-jpg': 'Render PDF pages to JPG in your browser. Set resolution and quality; save images or ZIP.',
+  'pdf-to-png': 'Render PDF pages to PNG in your browser with white or transparent backgrounds.',
+  reader: 'Read, zoom, search, copy and print PDF pages in your browser.',
+  'page-numbers': 'Preview and add page numbers to a PDF copy in your browser.',
+  watermark: 'Preview and add a text watermark to selected PDF pages in your browser.',
   'pdf-to-text': 'Export an existing PDF text layer as UTF-8 TXT, free in your browser. Scanned pages need OCR; this tool does not recognize text in images.',
   'doc-info': 'Inspect PDF metadata, page count, dimensions and document indicators in your browser. Signature indicators do not validate authenticity.',
 }
@@ -113,25 +115,30 @@ export const SHARE_IMAGE = {
 } as const
 
 export function pageMetaTags(meta: PageMeta) {
+  const alt = meta.canonical.startsWith(`${SITE_URL}de/`)
+    ? 'PDF Tools. Kostenlose Open-Source-PDF-Werkzeuge für deinen Browser.' : SHARE_IMAGE.alt
+  const tag = (attribute: 'name' | 'property', key: string, content: string) => ({ attribute, key, content })
+  const property = (key: string, content: string) => tag('property', 'og:' + key, content)
+  const social = (key: string, content: string) => tag('name', 'twitter:' + key, content)
   return [
-    { attribute: 'name', key: 'description', content: meta.description },
-    { attribute: 'property', key: 'og:title', content: meta.title },
-    { attribute: 'property', key: 'og:description', content: meta.description },
-    { attribute: 'property', key: 'og:url', content: meta.canonical },
-    { attribute: 'property', key: 'og:site_name', content: SITE_NAME },
-    { attribute: 'property', key: 'og:type', content: meta.ogType },
-    { attribute: 'property', key: 'og:image', content: SHARE_IMAGE.url },
-    { attribute: 'property', key: 'og:image:secure_url', content: SHARE_IMAGE.url },
-    { attribute: 'property', key: 'og:image:type', content: SHARE_IMAGE.type },
-    { attribute: 'property', key: 'og:image:width', content: String(SHARE_IMAGE.width) },
-    { attribute: 'property', key: 'og:image:height', content: String(SHARE_IMAGE.height) },
-    { attribute: 'property', key: 'og:image:alt', content: meta.canonical.startsWith(`${SITE_URL}de/`) ? 'PDF Tools. Kostenlose Open-Source-PDF-Werkzeuge für deinen Browser.' : SHARE_IMAGE.alt },
-    { attribute: 'name', key: 'twitter:card', content: 'summary_large_image' },
-    { attribute: 'name', key: 'twitter:title', content: meta.title },
-    { attribute: 'name', key: 'twitter:description', content: meta.description },
-    { attribute: 'name', key: 'twitter:image', content: SHARE_IMAGE.url },
-    { attribute: 'name', key: 'twitter:image:alt', content: meta.canonical.startsWith(`${SITE_URL}de/`) ? 'PDF Tools. Kostenlose Open-Source-PDF-Werkzeuge für deinen Browser.' : SHARE_IMAGE.alt },
-  ] as const
+    tag('name', 'description', meta.description),
+    property('title', meta.title),
+    property('description', meta.description),
+    property('url', meta.canonical),
+    property('site_name', SITE_NAME),
+    property('type', meta.ogType),
+    property('image', SHARE_IMAGE.url),
+    property('image:secure_url', SHARE_IMAGE.url),
+    property('image:type', SHARE_IMAGE.type),
+    property('image:width', String(SHARE_IMAGE.width)),
+    property('image:height', String(SHARE_IMAGE.height)),
+    property('image:alt', alt),
+    social('card', 'summary_large_image'),
+    social('title', meta.title),
+    social('description', meta.description),
+    social('image', SHARE_IMAGE.url),
+    social('image:alt', alt),
+  ]
 }
 
 export function escapeHtml(value: string): string {

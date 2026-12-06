@@ -10,6 +10,8 @@ export { GERMAN_CATALOG_META } from './germanCatalogMeta.ts'
  */
 
 const germanTitles: Record<ToolId, string> = {
+  'fill-forms': 'PDF-Formulare ausfüllen',
+  'resize-pages': 'PDF-Seitengröße ändern',
   'extract-images': 'Originalbilder aus PDF extrahieren',
   crop: 'PDF-Seiten zuschneiden',
   merge: 'PDFs zusammenfügen',
@@ -30,6 +32,8 @@ const germanTitles: Record<ToolId, string> = {
 
 /** All strings below are authored public copy; never insert document text. */
 const descriptions: Record<ToolId, string> = {
+  'fill-forms': 'Felder ausfüllen und eine bearbeitbare Kopie speichern.',
+  'resize-pages': 'Seitenformate ändern, Ränder ergänzen oder eine leere Seite einfügen.',
   'extract-images': 'Unterstützte eingebettete JPEG-Dateien speichern.',
   crop: 'Sichtbare Seitenränder in einer PDF-Kopie zuschneiden. Verborgene Inhalte bleiben erhalten.',
   merge: 'Mehrere PDFs in der gewünschten Reihenfolge zu einer Datei verbinden.',
