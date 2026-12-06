@@ -129,10 +129,12 @@ export function ProcessingPanel({
 /** S7 — failure with taxonomy code + recovery. */
 export function FailurePanel({
   error,
+  formatError,
   onRetry,
   onReset,
 }: {
   error: ToolError
+  formatError?: (message: string) => string
   onRetry(): void
   onReset(): void
 }) {
@@ -153,7 +155,7 @@ export function FailurePanel({
   return (
     <section className="panel state-panel is-error" aria-label={t("Something went wrong")} role="alert">
       <h2 ref={heading} tabIndex={-1} className="panel-title">{t("That didn't work")}</h2>
-      <p className="panel-summary">{t(error.message)}</p>
+      <p className="panel-summary">{t(formatError?.(error.message) ?? error.message)}</p>
       <p className="panel-hint">{t(recovery[error.recovery])} {t('No download is available from this attempt.')}</p>
       <details className="error-details"><summary>{t("Error details")}</summary><p>{t("Error")} <code>{error.code}</code></p></details>
       <div className="panel-actions">
