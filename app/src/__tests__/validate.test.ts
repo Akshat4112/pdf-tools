@@ -57,6 +57,15 @@ describe('validateFile (PT-FND-006)', () => {
     expectCode('E-INPUT-04', () => validateFile('big.pdf', f001, 'pdf', { maxBytes: 100 }))
   })
 
+  it('accepts 52,428,800 input bytes and rejects one byte more', () => {
+    const bytes = new Uint8Array(52_428_801)
+    bytes.set([0xff, 0xd8, 0xff])
+    expect(validateFile('boundary.jpg', bytes.subarray(0, -1), 'image').byteLength).toBe(52_428_800)
+    expect(() => validateFile('over.jpg', bytes, 'image')).toThrow(
+      expect.objectContaining({ code: 'E-INPUT-04', message: 'This file exceeds the current limit of 50 MiB.' }),
+    )
+  })
+
   it('rejects encrypted PDF EARLY with E-INPUT-02 (F-010, no engine loaded)', () => {
     expectCode('E-INPUT-02', () => validateFile('locked.pdf', f010, 'pdf'))
   })

@@ -1,6 +1,6 @@
 # PT-CORE-016 — Page numbers and text watermark
 
-`/page-numbers/` and `/watermark/` add selectable text to a separately named, verified PDF copy. Files stay in memory on the device; the existing 50 MB / 300-page input limits and a 50 MB output limit apply. No uploads, persistence, OCR or original-text editing are introduced.
+`/page-numbers/` and `/watermark/` add selectable text to a separately named, verified PDF copy. Files stay in memory on the device; the existing 50 MiB / 300-page input limits and a 50 MiB output limit apply. No uploads, persistence, OCR or original-text editing are introduced.
 
 ## Options and geometry
 

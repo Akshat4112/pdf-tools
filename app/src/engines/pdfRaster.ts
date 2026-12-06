@@ -36,7 +36,7 @@ export async function renderPdfPageImage(doc: PdfjsDocument, plan: PdfImagePageP
     })
     check()
     if (blob.type !== mime || !blob.size) throw toolError('E-OUT-01', 'The image encoder did not produce the requested format.', 'retry-job')
-    if (blob.size > PDF_IMAGE_LIMITS.maxEncodedBytes) throw toolError('E-PROC-02', 'This image exceeds the 50 MB output limit. Reduce DPI or JPEG quality.', 'reduce-scope')
+    if (blob.size > PDF_IMAGE_LIMITS.maxEncodedBytes) throw toolError('E-PROC-02', 'This image exceeds the 50 MiB output limit. Reduce DPI or JPEG quality.', 'reduce-scope')
     const bytes = new Uint8Array(await blob.arrayBuffer())
     check()
     return bytes

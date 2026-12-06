@@ -23,7 +23,7 @@ const CONTENT: Record<Guide['id'], string> = {
     <p>Merge changes the order of whole source files. If one page needs to move within the result, open the downloaded copy in Organize PDF. Review the page thumbnails, move the page, and create another new copy. Check the first page, every join between documents and the final page before sharing.</p>
     <h2>Check more than the page count</h2>
     <p>A three-page result can still be in the wrong order. Read the labels and inspect orientation, cropped content and any interactive elements you rely on. Rewriting can omit forms, annotations, bookmarks or metadata and can invalidate digital signatures. Keep signed originals and do not treat the combined copy as evidence that a signature remains valid.</p>
-    <p>Each input is limited to 50 MB and 300 pages, and the combined output is limited to 300 pages. If the workflow rejects a file or reports verification failure, resolve that message before sharing a result. This workflow creates a separate file; it does not replace the sources on your device.</p>`,
+    <p>Each input is limited to 50 MiB and 300 pages, and the combined output is limited to 300 pages. If the workflow rejects a file or reports verification failure, resolve that message before sharing a result. This workflow creates a separate file; it does not replace the sources on your device.</p>`,
   'share-selected-pages': `
     <p>If someone needs two pages from a larger document, sending the entire file can expose unrelated material. Start by deciding whether the recipient needs one combined excerpt or several separate documents, then review the new files before sending them.</p>
     <h2>Choose the output shape first</h2>
@@ -37,7 +37,7 @@ const CONTENT: Record<Guide['id'], string> = {
     <p>Removing a whole page does not securely remove a name, sentence or image from a page that remains. Covering text with a watermark is not redaction either. This release has no permanent redaction workflow. Do not use these page tools as proof that sensitive content, metadata or hidden information elsewhere in the file has been sanitized.</p>
     <h2>Review the actual copy you will send</h2>
     <p>Open the downloaded file, check its page count and sequence, and inspect every retained page. If the recipient needs separate files, use Split instead and open each PDF from the ZIP. Confirm you are attaching the new excerpt rather than the full original.</p>
-    <p>Inputs are limited to 50 MB and 300 pages. Rewriting can change interactive features and invalidate digital signatures; retain the originals. Files are processed in this browser, but downloading this public sample or loading the site still connects to GitHub Pages.</p>`,
+    <p>Inputs are limited to 50 MiB and 300 pages. Rewriting can change interactive features and invalidate digital signatures; retain the originals. Files are processed in this browser, but downloading this public sample or loading the site still connects to GitHub Pages.</p>`,
   'images-to-readable-pdf': `
     <p>Collecting images into one PDF can make a small set easier to read in sequence. The important choice is how each image fits on the page: a neat stack of pages is not useful if a cropped edge loses a label or small writing becomes unreadable.</p>
     <h2>Prepare supported images</h2>
@@ -50,7 +50,7 @@ const CONTENT: Record<Guide['id'], string> = {
     <p>For a fixed A4 or Letter page, Fit entire image (contain) keeps the image within the available area and can leave blank space. Fill page — crop edges (cover) fills that area by trimming image edges. Use the preview to decide whether losing an edge is acceptable; choose contain when the whole document image matters. Margins reduce the area available for the image.</p>
     <h2>Check the result at reading size</h2>
     <p>For your own images, inspect small text, orientation and the edges of every page in the downloaded PDF. A larger page or a different DPI setting changes placement and physical dimensions; it does not create missing detail in a low-resolution image. If the source is blurred or clipped, replace it before building the final copy.</p>
-    <p>This tool places images on PDF pages. It does not perform OCR or add a searchable text layer. Up to 300 images are allowed, with a 50 MB total file-size limit, 16 million pixels per image and 25.6 million pixels across the selection. If you later need selectable text from a scan, exporting text alone will not recognize it.</p>`,
+    <p>This tool places images on PDF pages. It does not perform OCR or add a searchable text layer. Up to 300 images are allowed, with a 50 MiB total file-size limit, 16 million pixels per image and 25.6 million pixels across the selection. If you later need selectable text from a scan, exporting text alone will not recognize it.</p>`,
   'copy-text-or-scan': `
     <p>A PDF can look like text while containing only a picture of a page. Text export reads an existing text layer; OCR recognizes writing inside an image. Knowing which kind of document you have helps explain an empty export without assuming the tool has lost visible content.</p>
     <h2>Check what can be selected or searched</h2>
@@ -63,7 +63,7 @@ const CONTENT: Record<Guide['id'], string> = {
     <h2>Plain text does not preserve page layout</h2>
     <p>The result is TXT, not an editable Word document or a formatted reconstruction. Tables, columns, spacing and reading order can differ from the visual page. The export separates source pages with form-feed characters; an editor may display those as a control character or page break. Review the text against the source before reusing names, numbers or a multi-column passage.</p>
     <p>A document can mix text pages and scans. Check the report’s pages-without-text list and inspect those pages separately. A searchable scan may already contain an OCR text layer; its export can include errors from that earlier recognition step. Extraction does not prove that the text is complete or accurate.</p>
-    <p>Inputs are limited to 50 MB and 300 pages. Processing happens in this browser, and the downloaded text is a new file. Keep the original PDF so you can compare content and layout.</p>`,
+    <p>Inputs are limited to 50 MiB and 300 pages. Processing happens in this browser, and the downloaded text is a new file. Keep the original PDF so you can compare content and layout.</p>`,
 }
 
 export function guideHtml(path: string): string | undefined {

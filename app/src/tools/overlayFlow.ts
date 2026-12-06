@@ -71,7 +71,7 @@ export function startOverlay(input: OverlayInput, events: JobEvents = {}) {
         await new Promise(resolve=>setTimeout(resolve,0))
       }
       check(); const bytes = await out.save(); check()
-      if(bytes.length>QUOTAS.maxInputBytes)throw toolError('E-PROC-02','The modified PDF exceeds the 50 MB output limit. Split the PDF first.','reduce-scope')
+      if(bytes.length>QUOTAS.maxInputBytes)throw toolError('E-PROC-02','The modified PDF exceeds the 50 MiB output limit. Split the PDF first.','reduce-scope')
       result = await openDocument(bytes,{strict:true,signal:controller.signal})
       if(result.numPages!==sourcePages.length)throw toolError('E-OUT-01','The modified PDF has an unexpected page count.','retry-job')
       for(const [index,wanted] of expected.entries()) {

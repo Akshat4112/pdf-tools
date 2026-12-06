@@ -97,7 +97,7 @@ test('PT-QA-002: selection quota and two-tab isolation', async ({ page, context 
     tooLarge.set(Buffer.from('%PDF-'))
     await writeFile(oversizedPath, tooLarge)
     await page.locator('input[type=file]').setInputFiles(oversizedPath)
-    await expect(page.getByRole('alert').first()).toContainText('exceeds 50 MB')
+    await expect(page.getByRole('alert').first()).toContainText('exceeds 50 MiB')
     // Rejected files remain visible for recovery; explicitly clear the list.
     await page.getByRole('button', { name: 'Clear files' }).click()
     await expect(page.locator('.file-row')).toHaveCount(0)

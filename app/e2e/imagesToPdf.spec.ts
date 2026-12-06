@@ -176,7 +176,7 @@ test('file-size guards skip reads, and clear/exit discard pending file reads',as
     Object.defineProperty(file,'size',{value:50*1024*1024+1});transfer.items.add(file)
     const input=document.querySelector('input[type="file"]') as HTMLInputElement;input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}))
   })
-  await expect(page.getByText('This file exceeds 50 MB. Choose a smaller file.')).toBeVisible()
+  await expect(page.getByText('This file exceeds 50 MiB. Choose a smaller file.')).toBeVisible()
   expect(await page.evaluate(()=>(window as unknown as {imageFileReads:number}).imageFileReads)).toBe(0)
   await page.getByRole('button',{name:'Clear files',exact:true}).click()
   await choose(page,[{name:'retained.png',bytes:png()}]);await previews(page)

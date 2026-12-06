@@ -14,7 +14,7 @@ import type { VerifiedOutput } from '../outputs/verify'
 
 interface ImageFile extends WorkspaceFile { metadata?: ImageMetadata }
 const PER_VIEW = 8
-const IMAGE_LABELS = { browse: 'Choose images', dropzone: 'Drop JPG or PNG images here', emptyHint: 'No images selected yet.', limits: 'Static JPG/PNG only · 300 images · 50 MB total · 16 million pixels per image · 25.6 million pixels total · processed locally' }
+const IMAGE_LABELS = { browse: 'Choose images', dropzone: 'Drop JPG or PNG images here', emptyHint: 'No images selected yet.', limits: 'Static JPG/PNG only · 300 images · 50 MiB total · 16 million pixels per image · 25.6 million pixels total · processed locally' }
 
 /** Images-to-PDF tool copy remains lazy so the catalog bundle stays within budget. */
 const IMAGES_TO_PDF_DE: Readonly<Record<string, string>> = {

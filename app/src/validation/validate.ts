@@ -100,7 +100,7 @@ export function validateFile(
   if (bytes.byteLength > maxBytes) {
     throw toolError(
       'E-INPUT-04',
-      `This file exceeds the current limit of ${Math.round(maxBytes / 1048576)} MB.`,
+      `This file exceeds the current limit of ${Math.round(maxBytes / 1048576)} MiB.`,
       'show-limits',
     )
   }

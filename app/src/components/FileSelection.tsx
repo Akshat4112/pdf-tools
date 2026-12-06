@@ -63,7 +63,7 @@ const DEFAULT_LABELS: FileSelectionLabels = {
   dropzone: 'Drop files here',
   browse: 'Choose files',
   clear: 'Clear files',
-  limits: `Up to ${QUOTAS.maxInputBytes / (1024 * 1024)} MB per file · ${QUOTAS.maxPages} pages · processed locally`,
+  limits: `Up to ${QUOTAS.maxInputBytes / (1024 * 1024)} MiB per file · ${QUOTAS.maxPages} pages · processed locally`,
   moveUp: 'Move earlier',
   moveDown: 'Move later',
   remove: 'Remove this file',
@@ -71,7 +71,7 @@ const DEFAULT_LABELS: FileSelectionLabels = {
 }
 
 function formatLimit(maxBytes: number): string {
-  return `Up to ${Math.round(maxBytes / (1024 * 1024))} MB per file · ${QUOTAS.maxPages} pages · processed locally`
+  return `Up to ${Math.round(maxBytes / (1024 * 1024))} MiB per file · ${QUOTAS.maxPages} pages · processed locally`
 }
 
 export function FileSelection({
@@ -130,14 +130,14 @@ export function FileSelection({
     }
     const readable = list.filter(f => f.size <= QUOTAS.maxInputBytes)
     if (maxTotalBytes && readable.reduce((sum,f) => sum + f.size, files.reduce((sum,f) => sum + f.bytes.length, 0)) > maxTotalBytes) {
-      setSelectionError(toolError('E-INPUT-04', 'The selection exceeds 50 MB in total. Choose fewer or smaller images.', 'show-limits'))
+      setSelectionError(toolError('E-INPUT-04', 'The selection exceeds 50 MiB in total. Choose fewer or smaller images.', 'show-limits'))
       return
     }
     const incoming: Array<{ name: string; bytes: Uint8Array; error?: ToolError; size?: number }> = []
     for (const file of list) {
       if (!mounted.current || token !== generation.current) return
       if (file.size > QUOTAS.maxInputBytes) {
-        incoming.push({ name: file.name, size: file.size, bytes: new Uint8Array(), error: toolError('E-INPUT-04', 'This file exceeds 50 MB. Choose a smaller file.', 'show-limits') })
+        incoming.push({ name: file.name, size: file.size, bytes: new Uint8Array(), error: toolError('E-INPUT-04', 'This file exceeds 50 MiB. Choose a smaller file.', 'show-limits') })
         continue
       }
       try { incoming.push({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }) }

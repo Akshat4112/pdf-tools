@@ -1,6 +1,6 @@
 # PT-CORE-017 — Document information inspector
 
-The inspection action in `/doc-info/` provides a read-only, in-memory report for one local PDF within the existing 50 MB / 300-page limits. It does not extract page text, render pages, alter the source, generate an output file, ask for a password, verify certificates, or write document information to logs or storage.
+The inspection action in `/doc-info/` provides a read-only, in-memory report for one local PDF within the existing 50 MiB / 300-page limits. It does not extract page text, render pages, alter the source, generate an output file, ask for a password, verify certificates, or write document information to logs or storage.
 
 ## Report contract
 
