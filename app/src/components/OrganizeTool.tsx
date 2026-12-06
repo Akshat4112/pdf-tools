@@ -2,8 +2,9 @@ import { useLocale } from '../i18n'
 import { useCallback, useEffect, useReducer, useRef, useState, type PointerEvent } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { PageThumbnail } from './PageThumbnail'
+import { OrganizeRangeSelection } from './OrganizeRangeSelection'
 import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
-import { phaseFromJobState } from './screenPhase'
+import { phaseFromJobState, usePageSelectionHistory } from './screenPhase'
 import { FileSession } from '../session/fileSession'
 import { openDocument, type PdfjsDocument } from '../engines/pdfjs'
 import { getTool, QUOTAS, toolError, type ToolError } from '../registry'
@@ -73,6 +74,7 @@ const ORGANIZE_DE: Readonly<Record<string, string>> = {
 }
 
 const VIEW_SIZE = 8
+const sameSelection = (a: number[], b: number[]) => a.length === b.length && a.every(id => b.includes(id))
 interface DocumentState { fileId: number; doc?: PdfjsDocument; rotations?: number[]; error?: ToolError }
 
 export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' | 'rotate'; onExit?: () => void }) {
@@ -86,7 +88,8 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const [documentState, setDocumentState] = useState<DocumentState | null>(null)
   const [editor, dispatch] = useReducer(organizeReducer, EMPTY_ORGANIZE)
-  const [picked, setPicked] = useState<number[]>([])
+  const { selection: picked, undoCount, change: changeSelection, undo: undoSelection, reset: resetSelection } = usePageSelectionHistory<number[]>([], sameSelection)
+  const selectAllRef = useRef<HTMLButtonElement>(null)
   const [viewStart, setViewStart] = useState(0)
   const [destination, setDestination] = useState('1')
   const [confirmed, setConfirmed] = useState<string | null>(null)
@@ -180,17 +183,17 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
     setDocumentState(null)
     dispatch({ type: 'load', rotations: [] })
     setFiles(next)
-    setPicked([])
+    resetSelection([])
     setViewStart(0)
     setDestination('1')
     setMessage('')
-  }, [resetJob])
+  }, [resetJob, resetSelection])
 
   const edit = (action: OrganizeAction, announcement: string) => {
     dispatch(action)
     setConfirmed(null)
     setMessage(announcement)
-    if (action.type === 'undo' || action.type === 'delete' || action.type === 'restore') setPicked([])
+    if (action.type === 'undo' || action.type === 'delete' || action.type === 'restore') resetSelection([])
   }
   const move = (id: number, to: number) => {
     edit({ type: 'move', id, to }, germanOrganize ? `Seite zur Ausgabeposition ${to + 1} verschoben.` : `Page moved to output position ${to + 1}.`)
@@ -236,16 +239,22 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
           <h2 className="panel-title">{organizing ? t('Arrange the new copy') : t('Choose pages to rotate')}</h2>
           <p className="panel-summary">{organizing ? t('Drag a handle to another page, or use Move earlier/later with touch or keyboard. Thumbnails show the exact output order and orientation.') : t('Select pages, then rotate left or right. Existing rotations are included in the preview.')}</p>
           {doc ? <>
+            {organizing ? <OrganizeRangeSelection key={selected.id} pageCount={pages.length} german={germanOrganize}
+              onSelect={positions => changeSelection(() => positions.map(position => pages[position - 1].id))} /> : null}
             <div className="panel-actions organize-toolbar">
-              <button type="button" className="btn-ghost" onClick={() => setPicked(pages.map(p => p.id))}>{t("Select all pages")}</button>
-              <button type="button" className="btn-ghost" onClick={() => setPicked([])}>{t("Clear selection")}</button>
+              <button type="button" className="btn-ghost" ref={selectAllRef} onClick={() => changeSelection(() => pages.map(p => p.id))}>{t("Select all pages")}</button>
+              <button type="button" className="btn-ghost" onClick={() => changeSelection(() => [])}>{t("Clear selection")}</button>
+              {organizing ? <button type="button" className="btn-ghost" disabled={!undoCount} onClick={() => {
+                if (undoCount === 1) selectAllRef.current?.focus()
+                undoSelection()
+              }}>{germanOrganize ? 'Auswahl rückgängig machen' : 'Undo selection'}</button> : null}
               <button type="button" className="btn-ghost" disabled={!selectedIds.length} onClick={() => edit({ type: 'rotate', ids: selectedIds, delta: -90 }, german ? 'Ausgewählte Seiten nach links gedreht.' : 'Selected pages rotated left.')}>{t("Rotate selected left")}</button>
               <button type="button" className="btn-ghost" disabled={!selectedIds.length} onClick={() => edit({ type: 'rotate', ids: selectedIds, delta: 90 }, german ? 'Ausgewählte Seiten nach rechts gedreht.' : 'Selected pages rotated right.')}>{t("Rotate selected right")}</button>
               {organizing ? <button type="button" className="btn-ghost" disabled={!selectedIds.length || selectedIds.length === pages.length} onClick={() => edit({ type: 'delete', ids: selectedIds }, germanOrganize ? 'Ausgewählte Seiten aus der neuen Kopie entfernt. Rückgängig stellt sie wieder her.' : 'Selected pages removed from the new copy. Undo restores them.')}>{t("Delete selected pages")}</button> : null}
               <button type="button" className="btn-ghost" disabled={!editor.history.length} onClick={() => edit({ type: 'undo' }, german ? 'Letzte Änderung rückgängig gemacht.' : 'Last change undone.')}>{t("Undo")}</button>
               <button type="button" className="btn-ghost" disabled={!dirty} onClick={() => edit({ type: 'restore', rotations }, german ? 'Originalseiten und Drehungen wiederhergestellt.' : 'Original pages and rotations restored.')}>{t("Restore original pages")}</button>
             </div>
-            <p className="panel-hint">{german ? `${pages.length} Ausgabeseiten · ${selectedIds.length} ausgewählt · Rückgängig für die letzten ${UNDO_LIMIT} Änderungen. Mindestens eine Seite behalten; Grenze: ${QUOTAS.maxPages} Seiten.` : `${pages.length} output pages · ${selectedIds.length} selected · undo keeps the last ${UNDO_LIMIT} changes. Keep at least one page; limit ${QUOTAS.maxPages} pages.`}</p>
+            <p className="panel-hint" role={organizing ? 'status' : undefined}>{german ? `${pages.length} Ausgabeseiten · ${selectedIds.length} ausgewählt · Rückgängig für die letzten ${UNDO_LIMIT} Änderungen. Mindestens eine Seite behalten; Grenze: ${QUOTAS.maxPages} Seiten.` : `${pages.length} output pages · ${selectedIds.length} selected · undo keeps the last ${UNDO_LIMIT} changes. Keep at least one page; limit ${QUOTAS.maxPages} pages.`}</p>
             {organizing ? <div className="organize-move-field">
               <label htmlFor="organize-position">{t("Move one selected page to position")}</label>
               <input id="organize-position" type="number" min="1" max={pages.length} value={destination} onChange={e => setDestination(e.target.value)} aria-invalid={!validDestination} />
@@ -258,7 +267,7 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
                 return <div className={`organize-card${dropPosition === index ? ' is-drop-target' : ''}`} key={page.id} data-output-position={index}>
                   <PageThumbnail key={`${page.id}:${page.rotation}`} doc={doc} pageNumber={page.sourcePage} rotation={page.rotation} selected={selectedIds.includes(page.id)} deleting={false}
                     label={german ? `Ausgabeseite ${position}, Originalseite ${page.sourcePage}` : `Output page ${position}, source page ${page.sourcePage}`} caption={german ? `Ausgabe ${position} · Original ${page.sourcePage}` : `Output ${position} · source ${page.sourcePage}`} detail={`${page.rotation}°`}
-                    onToggle={() => setPicked(ids => ids.includes(page.id) ? ids.filter(id => id !== page.id) : [...ids, page.id])} />
+                    onToggle={() => changeSelection(ids => ids.includes(page.id) ? ids.filter(id => id !== page.id) : [...ids, page.id])} />
                   <div className="organize-card-actions">
                     {organizing ? <>
                       <span ref={prepareDragHandle} className="btn-ghost organize-drag" aria-hidden="true" title={germanOrganize ? 'Zum Sortieren ziehen; mit Tastatur „Früher“ oder „Später“ wählen.' : 'Drag to reorder; use Earlier/Later with a keyboard.'}
