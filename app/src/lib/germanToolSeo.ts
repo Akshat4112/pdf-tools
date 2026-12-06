@@ -88,6 +88,13 @@ export const GERMAN_PDF_TO_JPG_COPY: GermanToolSeoCopy = {
 }
 
 export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
+  'fill-forms': {
+    title: 'PDF-Formulare ausfüllen — PDF Tools',
+    heading: 'PDF-Formulare direkt im Browser ausfüllen',
+    description: 'Fülle vorhandene Formularfelder in deiner PDF-Datei aus und speichere eine bearbeitbare Kopie direkt im Browser.',
+    steps: ['Öffne eine PDF mit unterstützten Formularfeldern.', 'Bearbeite die gewünschten Felder in der Liste.', 'Lade eine Kopie herunter und prüfe die Änderungen.'],
+    limitation: 'Gesperrte und signierte Dateien sowie XFA- und Skriptformulare werden nicht unterstützt.',
+  },
   crop: {
     title: 'PDF-Seiten zuschneiden — PDF Tools',
     heading: 'Sichtbare PDF-Seitenränder zuschneiden',

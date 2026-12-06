@@ -17,7 +17,7 @@
 export type ToolId =
   | 'merge' | 'split' | 'rotate' | 'delete-pages' | 'extract-pages'
   | 'organize' | 'images-to-pdf' | 'pdf-to-jpg' | 'pdf-to-png'
-  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop'
+  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'fill-forms'
 
 export type EngineId = 'pdfjs' | 'pdflib' | 'zip' | 'fflate'
 
@@ -201,6 +201,12 @@ export const TOOLS: readonly ToolDefinition[] = [
     readOnly: false, route: '/doc-info',
     category: 'view',
     implemented: true,
+  },
+  {
+    id: 'fill-forms', featureId: 'PT-EDIT-006', title: 'Fill PDF Forms',
+    description: 'Fill form fields and save an interactive PDF copy.',
+    acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
+    readOnly: false, route: '/fill-forms', category: 'markup', implemented: true,
   },
   {
     id: 'crop', featureId: 'PT-EDIT-009', title: 'Crop PDF',
