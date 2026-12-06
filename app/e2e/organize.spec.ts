@@ -76,6 +76,39 @@ test('keyboard reorder, independent duplicate rotation, deletion review and exac
   expect(out.written.getPages().map(p => p.getRotation().angle)).toEqual([0,90,0])
 })
 
+test('German Organize labels reversal and disables it for one page', async ({ page }) => {
+  await page.goto('de/organize/')
+  const pdf = await PDFDocument.create()
+  pdf.addPage()
+  await page.locator('input[type=file]').setInputFiles({ name: 'one.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) })
+  await expect(page.getByRole('button', { name: 'Seitenreihenfolge umkehren', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Wiederholen', exact: true })).toBeDisabled()
+})
+
+test('reverse current page order once, undo and redo, then reopen the exported PDF', async ({ page }) => {
+  await choose(page, 'organize/', 'F-004-rotated-pages.pdf')
+  const originalRotations = [0,90,180,270]
+  const before = await readFile(fixture('F-004-rotated-pages.pdf'))
+  await page.getByRole('button', { name: 'Move earlier at position 4', exact: true }).press('Enter')
+  await page.getByRole('button', { name: 'Duplicate at position 2', exact: true }).click()
+  await page.getByRole('button', { name: 'Rotate right at position 3', exact: true }).click()
+  await order(page, [1,2,2,4,3])
+  const reverse = page.getByRole('button', { name: 'Reverse page order', exact: true })
+  await reverse.press('Enter')
+  await expect(page.getByText('Page order reversed.', { exact: true })).toBeVisible()
+  await order(page, [3,4,2,2,1])
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await order(page, [1,2,2,4,3])
+  await page.getByRole('button', { name: 'Redo', exact: true }).press('Enter')
+  await order(page, [3,4,2,2,1])
+  await submit(page).click()
+  const out = await download(page)
+  expect(out.texts.map(t => t.match(/ROTATE-FIXTURE-PAGE-\d+/)?.[0])).toEqual([3,4,2,2,1].map(n => 'ROTATE-FIXTURE-PAGE-' + n))
+  expect(out.written.getPages().map(p => p.getRotation().angle)).toEqual([180,270,180,90,0])
+  expect(await readFile(fixture('F-004-rotated-pages.pdf'))).toEqual(before)
+  expect((await PDFDocument.load(new Uint8Array(before))).getPages().map(p => p.getRotation().angle)).toEqual(originalRotations)
+})
+
 test('undo restores every edit; pointer drag uses the same order plan', async ({ page, isMobile }) => {
   await choose(page)
   await page.getByRole('button', { name: 'Rotate right at position 1', exact: true }).click()
