@@ -48,6 +48,8 @@ jobs:
     name: build site artifact
     runs-on: ubuntu-latest
     needs: [checks-app]
+    outputs:
+      canary_receipt_sha256: ${{ steps.canary-receipt.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -80,6 +82,12 @@ jobs:
           test -f dist/assets/wasm/openjpeg.wasm
           test -f dist/assets/cmaps/78-EUC-H.bcmap
           test -f dist/assets/iccs/CGATS001Compat-v2-micro.icc
+
+      - name: Seal the artifact for the production canary
+        id: canary-receipt
+        run: |
+          receipt_sha256=$(node scripts/write-release-canary-manifest.mjs app/dist "$GITHUB_SHA")
+          echo "sha256=$receipt_sha256" >> "$GITHUB_OUTPUT"
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
@@ -130,3 +138,33 @@ jobs:
         env:
           PDF_TOOLS_PRODUCTION_SMOKE: '1'
         run: npm run test:pages-ui -- productionPdfToJpg.spec.ts --project=desktop-chromium --max-failures=1
+
+  production-canary:
+    name: PT-IMP-010 exact-build production canary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    needs: [build-site, deploy]
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pymupdf==1.28.0
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Verify the exact deployment and independently reopen generated files
+        env:
+          PDF_TOOLS_PRODUCTION_SMOKE: '1'
+          PDF_TOOLS_EXPECTED_SHA: ${{ github.sha }}
+          PDF_TOOLS_EXPECTED_RECEIPT_SHA256: ${{ needs.build-site.outputs.canary_receipt_sha256 }}
+        run: npm run test:pages-ui -- productionCanary.spec.ts --project=desktop-chromium --max-failures=1
