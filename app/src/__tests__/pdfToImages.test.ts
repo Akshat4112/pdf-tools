@@ -9,6 +9,13 @@ import { readImageMetadata } from '../engines/imageMetadata'
 import { verifyRasterImage } from '../outputs/verifyRaster'
 import { png } from './imageFixtures'
 import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js'
+const testLimits = vi.hoisted(() => ({ maxEncodedBytes: undefined as number | undefined }))
+vi.mock('../tools/pdfImagePlan', async importOriginal => {
+  const actual = await importOriginal<typeof import('../tools/pdfImagePlan')>()
+  return { ...actual, PDF_IMAGE_LIMITS: { ...actual.PDF_IMAGE_LIMITS, get maxEncodedBytes() {
+    return testLimits.maxEncodedBytes ?? actual.PDF_IMAGE_LIMITS.maxEncodedBytes
+  } } }
+})
 vi.mock('../engines/pdfRaster',()=>({renderPdfPageImage:vi.fn()}))
 const close=vi.fn()
 beforeEach(()=>{
@@ -16,7 +23,7 @@ beforeEach(()=>{
   close.mockClear()
   vi.stubGlobal('createImageBitmap',vi.fn(async(blob:Blob)=>{const meta=readImageMetadata(new Uint8Array(await blob.arrayBuffer()));return{width:meta.width,height:meta.height,close}}))
 })
-afterEach(()=>vi.unstubAllGlobals())
+afterEach(()=>{ vi.unstubAllGlobals(); testLimits.maxEncodedBytes = undefined })
 async function source() {
   const pdf=await PDFDocument.create()
   pdf.addPage([72,36]);pdf.addPage([72,36]).setRotation(degrees(90))
@@ -64,6 +71,18 @@ describe('raster flow and verified ZIP',()=>{
   it('preflights the complete selection before rendering any page',async()=>{
     const pdf=await PDFDocument.create();pdf.addPage([72,36]);pdf.addPage([10000,10000])
     const job=startPdfToImages(input(await pdf.save()));await job.completion;expect(job.error?.code).toBe('E-PROC-02');expect(renderPdfPageImage).not.toHaveBeenCalled();expect(job.result).toBeUndefined()
+  })
+  it('packages only verified outputs at the aggregate encoded-byte boundary', async () => {
+    expect(PDF_IMAGE_LIMITS.maxEncodedBytes).toBe(52_428_800)
+    const bytes = await source()
+    testLimits.maxEncodedBytes = png(150,75).byteLength + png(75,150).byteLength
+    const exact = startPdfToImages(input(bytes)); await exact.completion
+    expect(exact.result?.images.reduce((sum, image) => sum + image.actualBytes, 0)).toBe(testLimits.maxEncodedBytes)
+    expect(exact.result?.zip.verified).toBe(true)
+    testLimits.maxEncodedBytes--
+    const over = startPdfToImages(input(bytes)); await over.completion
+    expect(over.error).toMatchObject({code: 'E-PROC-02', message: expect.stringContaining('50 MiB')})
+    expect(over.result).toBeUndefined()
   })
   it('rejects corrupted encodings, wrong dimensions and output budgets without partial results',async()=>{
     const bytes=await source()

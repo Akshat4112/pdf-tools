@@ -56,7 +56,7 @@ export function startPdfToText(input: PdfToTextInput, events: JobEvents = {}) {
           check()
           // Refuse oversized text before joining/encoding another large string.
           const chars = content.items.reduce((sum, item) => sum + (item.str?.length ?? 0) + 1, 0)
-          if (chars > TEXT_OUTPUT_LIMIT) throw toolError('E-PROC-02', 'The extracted text exceeds the 50 MB output limit. Split the PDF into smaller documents first.', 'reduce-scope')
+          if (chars > TEXT_OUTPUT_LIMIT) throw toolError('E-PROC-02', 'The extracted text exceeds the 50 MiB output limit. Split the PDF into smaller documents first.', 'reduce-scope')
           text = joinTextItems(content.items)
         } finally { page.cleanup() }
         if (text.trim()) withText++
@@ -64,7 +64,7 @@ export function startPdfToText(input: PdfToTextInput, events: JobEvents = {}) {
         const part = `${number === 1 ? '' : '\f'}${text}`
         const bytes = encoder.encode(part)
         size += bytes.length
-        if (size > TEXT_OUTPUT_LIMIT) throw toolError('E-PROC-02', 'The extracted text exceeds the 50 MB output limit. Split the PDF into smaller documents first.', 'reduce-scope')
+        if (size > TEXT_OUTPUT_LIMIT) throw toolError('E-PROC-02', 'The extracted text exceeds the 50 MiB output limit. Split the PDF into smaller documents first.', 'reduce-scope')
         chunks.push(bytes)
         const remaining = Math.max(0, TEXT_PREVIEW_LIMIT - preview.length)
         preview += part.slice(0, remaining)

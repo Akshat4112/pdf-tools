@@ -19,7 +19,7 @@ describe('PT-UX-005 interface translations', () => {
     expect(translate('Invoice 2026 — EUR', 'de')).toBe('Invoice 2026 — EUR')
   })
   it('interpolates only bounded UI number patterns', () => {
-    expect(translate('Up to 50 MB per file · 300 pages · processed locally', 'de')).toContain('300 Seiten')
+    expect(translate('Up to 50 MiB per file · 300 pages · processed locally', 'de')).toContain('300 Seiten')
     expect(translate('3 files were generated and verified.', 'de')).toBe('3 Dateien wurden erstellt und geprüft.')
   })
   it('translates merge guidance, processing and recovery without interpreting filenames', () => {
@@ -44,7 +44,7 @@ describe('PT-UX-005 interface translations', () => {
   })
   it('preserves numeric merge counts and explicit failure limits in German', () => {
     expect(translate('2 PDFs will be merged top to bottom, producing one document with their combined pages.', 'de')).toBe('2 PDFs werden von oben nach unten zu einem Dokument mit allen enthaltenen Seiten zusammengefügt.')
-    expect(translate('This file exceeds the current limit of 50 MB.', 'de')).toBe('Diese Datei überschreitet die aktuelle Grenze von 50 MB.')
+    expect(translate('This file exceeds the current limit of 50 MiB.', 'de')).toBe('Diese Datei überschreitet die aktuelle Grenze von 50 MiB.')
     expect(translate('The merged result would have 301 pages; the current limit is 300.', 'de')).toBe('Das zusammengefügte Ergebnis hätte 301 Seiten; die aktuelle Grenze liegt bei 300.')
     expect(translate('This document has 301 pages; the current limit is 300.', 'de')).toBe('Dieses Dokument hat 301 Seiten; die aktuelle Grenze liegt bei 300.')
     expect(translate('The generated PDF has 1 pages but 2 were expected.', 'de')).toBe('Die erzeugte PDF-Datei hat 1 Seite; erwartet wurden 2.')

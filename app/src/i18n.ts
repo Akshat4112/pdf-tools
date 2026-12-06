@@ -104,8 +104,8 @@ const TRANSLATIONS: Readonly<Record<string, string>> = {
   "No files selected yet.": "Noch keine Dateien ausgewählt.",
   "File selection": "Dateiauswahl",
   "Keep your original PDF. Exporting a modified copy can invalidate digital signatures; interactive forms, annotations, bookmarks and document metadata may not be preserved. Image exports contain pixels, not searchable text. Text export does not perform OCR or preserve page layout.": "Bewahre dein Original-PDF auf. Bearbeitete Kopien können digitale Signaturen ungültig machen. Formulare, Anmerkungen, Lesezeichen und Metadaten bleiben möglicherweise nicht erhalten. Bildexporte enthalten keine durchsuchbaren Texte. Textexport führt keine OCR durch und erhält das Seitenlayout nicht.",
-  "The selection exceeds 50 MB in total. Choose fewer or smaller images.": "Die Auswahl überschreitet insgesamt 50 MB. Wähle weniger oder kleinere Bilder.",
-  "This file exceeds 50 MB. Choose a smaller file.": "Die Datei ist größer als 50 MB. Wähle eine kleinere Datei.",
+  "The selection exceeds 50 MiB in total. Choose fewer or smaller images.": "Die Auswahl überschreitet insgesamt 50 MiB. Wähle weniger oder kleinere Bilder.",
+  "This file exceeds 50 MiB. Choose a smaller file.": "Die Datei ist größer als 50 MiB. Wähle eine kleinere Datei.",
   "This file could not be read. Choose it again.": "Die Datei konnte nicht gelesen werden. Wähle sie erneut aus.",
   " — remove files marked with errors": " – entferne fehlerhafte Dateien",
   "Preview": "Vorschau",
@@ -333,7 +333,7 @@ const TRANSLATIONS: Readonly<Record<string, string>> = {
   "This browser could not open the print dialog. Try printing from a desktop browser.": "Der Druckdialog konnte nicht geöffnet werden. Versuche es mit einem Desktop-Browser.",
   "Print copy cleared. Your PDF and reader settings are retained.": "Druckkopie entfernt. PDF und Reader-Einstellungen bleiben erhalten.",
   "Print preparation failed. Try fewer pages.": "Druckvorbereitung fehlgeschlagen. Versuche es mit weniger Seiten.",
-  "Up to 50 MB per file · 300 pages · processed locally": "Bis zu 50 MB pro Datei · 300 Seiten · lokal verarbeitet",
+  "Up to 50 MiB per file · 300 pages · processed locally": "Bis zu 50 MiB pro Datei · 300 Seiten · lokal verarbeitet",
   "The file is empty.": "Die Datei ist leer.",
   "This file could not be read as a PDF or image.": "Diese Datei kann nicht als PDF oder Bild gelesen werden.",
   "This tool accepts PDF files.": "Dieses Tool akzeptiert PDF-Dateien.",
@@ -400,14 +400,14 @@ export function setLocale(next: Locale) {
 /** Exact UI messages only: no fuzzy matching or document-derived HTML. */
 export function translate(message: string, language: Locale = activeLocale): string {
   if (language !== 'de') return message
-  const fileLimit = /^Up to (\d+) MB per file · (\d+) pages · processed locally$/.exec(message)
-  if (fileLimit) return `Bis zu ${fileLimit[1]} MB pro Datei · ${fileLimit[2]} Seiten · lokal verarbeitet`
+  const fileLimit = /^Up to (\d+) MiB per file · (\d+) pages · processed locally$/.exec(message)
+  if (fileLimit) return `Bis zu ${fileLimit[1]} MiB pro Datei · ${fileLimit[2]} Seiten · lokal verarbeitet`
   const count = /^(\d+) files were generated and verified\.$/.exec(message)
   if (count) return `${count[1]} Dateien wurden erstellt und geprüft.`
   const mergeCount = /^(\d+) PDFs will be merged top to bottom, producing one document with their combined pages\.$/.exec(message)
   if (mergeCount) return `${mergeCount[1]} PDFs werden von oben nach unten zu einem Dokument mit allen enthaltenen Seiten zusammengefügt.`
-  const fileSizeLimit = /^This file exceeds the current limit of (\d+) MB\.$/.exec(message)
-  if (fileSizeLimit) return `Diese Datei überschreitet die aktuelle Grenze von ${fileSizeLimit[1]} MB.`
+  const fileSizeLimit = /^This file exceeds the current limit of (\d+) MiB\.$/.exec(message)
+  if (fileSizeLimit) return `Diese Datei überschreitet die aktuelle Grenze von ${fileSizeLimit[1]} MiB.`
   const mergePageLimit = /^The merged result would have (\d+) pages; the current limit is (\d+)\.$/.exec(message)
   if (mergePageLimit) return `Das zusammengefügte Ergebnis hätte ${mergePageLimit[1]} Seiten; die aktuelle Grenze liegt bei ${mergePageLimit[2]}.`
   const documentPageLimit = /^This document has (\d+) pages; the current limit is (\d+)\.$/.exec(message)

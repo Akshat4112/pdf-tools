@@ -63,7 +63,7 @@ export function startPdfToImages(input: PdfToImagesInput, events: JobEvents = {}
         const plan = plans[i], bytes = await renderPdfPageImage(doc, plan, options, ctx)
         check()
         encodedBytes += bytes.length
-        if (encodedBytes > PDF_IMAGE_LIMITS.maxEncodedBytes) throw toolError('E-PROC-02', 'The images exceed 50 MB in total. Reduce DPI, JPEG quality or the selected pages.', 'reduce-scope')
+        if (encodedBytes > PDF_IMAGE_LIMITS.maxEncodedBytes) throw toolError('E-PROC-02', 'The images exceed 50 MiB in total. Reduce DPI, JPEG quality or the selected pages.', 'reduce-scope')
         const verified = await verifyRasterImage({ name: zipEntryName(`${stem}-page.pdf`, plan.sourcePage, doc.numPages, ext), mimeType: options.format === 'jpeg' ? 'image/jpeg' : 'image/png', bytes }, plan)
         check()
         images.push({ ...verified, sourcePage: plan.sourcePage, width: plan.width, height: plan.height, dpi: options.dpi, background: options.background, ...(options.format === 'jpeg' ? { quality: options.quality } : {}) })

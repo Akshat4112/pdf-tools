@@ -1,6 +1,6 @@
 # PT-CORE-014 — Local PDF reader with search and print
 
-`/reader/` mounts the shipped read-only workspace. One validated PDF stays in memory (50 MB / 300 pages); replacement, clear, reset and route exit destroy its PDF.js loading task. Nothing is uploaded, persisted, or sent to analytics.
+`/reader/` mounts the shipped read-only workspace. One validated PDF stays in memory (50 MiB / 300 pages); replacement, clear, reset and route exit destroy its PDF.js loading task. Nothing is uploaded, persisted, or sent to analytics.
 
 ## Reading and search
 

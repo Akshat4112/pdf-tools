@@ -21,7 +21,7 @@ export async function loadWritable(data: Uint8Array | ArrayBuffer, options: { up
   if (bytes.byteLength > QUOTAS.maxInputBytes) {
     throw toolError(
       'E-INPUT-04',
-      `This file exceeds the current limit of ${Math.round(QUOTAS.maxInputBytes / 1048576)} MB.`,
+      `This file exceeds the current limit of ${Math.round(QUOTAS.maxInputBytes / 1048576)} MiB.`,
       'show-limits',
     )
   }
@@ -247,7 +247,7 @@ export async function imagesToPdf(images: ImagePageSpec[]): Promise<Uint8Array> 
   const out = await PDFDocument.create()
   for (const spec of images) {
     if (spec.bytes.byteLength > QUOTAS.maxInputBytes) {
-      throw toolError('E-INPUT-04', `An image exceeds the current limit of ${Math.round(QUOTAS.maxInputBytes / 1048576)} MB.`, 'show-limits')
+      throw toolError('E-INPUT-04', `An image exceeds the current limit of ${Math.round(QUOTAS.maxInputBytes / 1048576)} MiB.`, 'show-limits')
     }
     const embedded =
       spec.kind === 'jpeg' ? await out.embedJpg(spec.bytes) : await out.embedPng(spec.bytes)

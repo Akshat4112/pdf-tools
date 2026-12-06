@@ -66,7 +66,7 @@ export class FileSession {
     if (bytes.byteLength > QUOTAS.maxInputBytes) {
       throw toolError(
         'E-INPUT-04',
-        `This file exceeds the current limit of ${Math.round(QUOTAS.maxInputBytes / 1048576)} MB.`,
+        `This file exceeds the current limit of ${Math.round(QUOTAS.maxInputBytes / 1048576)} MiB.`,
         'show-limits',
       )
     }
