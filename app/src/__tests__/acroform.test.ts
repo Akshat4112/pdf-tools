@@ -102,7 +102,7 @@ describe('browser-local AcroForm writing', () => {
     expect(normalAppearance(form.getTextField('person.keep').acroField.getWidgets()[0].dict))
       .toEqual(normalAppearance(original.getTextField('person.keep').acroField.getWidgets()[0].dict))
 
-    const reader = await openDocument(saved.bytes, {strict:true,quiet:true}) as unknown as PDFDocumentProxy
+    const reader = await openDocument(saved.bytes, {strict:true,quiet:true}) as Awaited<ReturnType<typeof openDocument>> & Pick<PDFDocumentProxy, 'getFieldObjects'>
     try {
       expect(reader.numPages).toBe(2)
       const all = await reader.getFieldObjects()
