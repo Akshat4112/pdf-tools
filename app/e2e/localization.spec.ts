@@ -32,7 +32,8 @@ test('PT-SEO-010: the German catalog English-version link resets the UI locale',
   await expect(page).toHaveURL(/\/pdf-tools\/$/)
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page.getByRole('combobox', { name: 'Language', exact: true })).toHaveValue('en')
-  await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(3)
+  await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(4)
+  await expect(page.locator('link[rel="alternate"][hreflang="es"]')).toHaveAttribute('href', 'https://akshat4112.github.io/pdf-tools/es/')
 })
 
 test('PT-UX-005: language control is reachable by keyboard at narrow and zoomed layouts', async ({ page }) => {
