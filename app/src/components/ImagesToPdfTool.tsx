@@ -1,4 +1,5 @@
 import { useLocale } from '../i18n'
+import { localizeImagePdfFeedback } from './imagePdfFeedback'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { ImageLayoutPreviews, type ImagePreviewItem } from './ImageLayoutPreviews'
@@ -56,7 +57,7 @@ const IMAGE_LABELS_DE = {
 export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
   const { t: baseT, locale } = useLocale()
   const german = locale === 'de'
-  const t = (message: string) => german ? (IMAGES_TO_PDF_DE[message] ?? baseT(message)) : baseT(message)
+  const t = (message: string) => german ? (IMAGES_TO_PDF_DE[message] ?? baseT(localizeImagePdfFeedback(message))) : baseT(message)
   const tool = getTool('images-to-pdf')
   const [files, setFiles] = useState<ImageFile[]>([])
   const [options, setOptions] = useState<ImagePdfOptions>({ ...DEFAULT_IMAGE_OPTIONS })
@@ -131,7 +132,7 @@ export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
   return <div className="tool-screen images-to-pdf-tool">
     <header className="tool-header"><h1 className="tool-heading">{t(tool.title)}</h1><p className="tool-subtitle">{t(tool.description)}</p></header>
     {phase === 'configure' ? <>
-      <FileSelection expected="jpeg" multiple files={files} onChange={changeFiles} labels={german ? IMAGE_LABELS_DE : IMAGE_LABELS} maxFiles={QUOTAS.maxPages} maxTotalBytes={IMAGE_LIMITS.totalBytes} />
+      <FileSelection expected="jpeg" multiple files={files} onChange={changeFiles} labels={german ? IMAGE_LABELS_DE : IMAGE_LABELS} formatError={german ? localizeImagePdfFeedback : undefined} maxFiles={QUOTAS.maxPages} maxTotalBytes={IMAGE_LIMITS.totalBytes} />
       {layout.count ? <section className="panel" aria-label={german ? 'Einstellungen für PDF-Seiten' : 'Image page settings'}>
         <h2 className="panel-title">{t("Set up your pages")}</h2>
         <p className="panel-summary">{t("One image per page, in the order above. Use the arrows to move images earlier or later.")}</p>
@@ -168,9 +169,9 @@ export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
         details={canRun ? [german ? `Ausgabereihenfolge: ${layout.items.map(item => item.displayName).join(' → ')}` : `Output order: ${layout.items.map(item => item.displayName).join(' → ')}`, ...(files.some(file => file.error) ? [german ? 'Bilder mit Fehlern werden ausgelassen. Entferne oder ersetze sie.' : 'Files marked with errors are left out. Remove them or choose a replacement.'] : []), german ? 'Deine Originalbilder bleiben unverändert. Die Verarbeitung erfolgt auf deinem Gerät.' : 'Your original images stay untouched. Processing stays on your device.'] : undefined}
         actionLabel={t('Create PDF')} onConfirm={run} onCancel={onExit} disabled={!canRun} disabledReason={layout.error ? t(layout.error.message) : german ? 'Noch keine gültigen Bilder ausgewählt.' : 'No valid images selected yet.'} />
     </> : null}
-    {phase === 'processing' ? <ProcessingPanel label={t('Creating your PDF')} progress={progress} onCancel={() => job.current?.cancel()} /> : null}
+    {phase === 'processing' ? <ProcessingPanel label={t('Creating your PDF')} progress={german && progress.detail ? { ...progress, detail: localizeImagePdfFeedback(progress.detail) } : progress} onCancel={() => job.current?.cancel()} /> : null}
     {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={resetJob} retryLabel={t('Adjust settings')} onReset={reset} onContinue={onExit} /> : null}
-    {phase === 'failed' && error ? <FailurePanel error={error} onRetry={resetJob} onReset={reset} /> : null}
+    {phase === 'failed' && error ? <FailurePanel error={error} formatError={german ? localizeImagePdfFeedback : undefined} onRetry={resetJob} onReset={reset} /> : null}
     {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={resetJob} /> : null}
   </div>
 }

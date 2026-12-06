@@ -42,6 +42,8 @@ interface FileSelectionProps {
   pickerButtonRef?: Ref<HTMLButtonElement>
   /** i18n hook point (PT-UX-005); defaults en */
   labels?: Partial<FileSelectionLabels>
+  /** Optional tool-local rendering of safe error messages. */
+  formatError?: (message: string) => string
   /** Read-only inspection can report locked PDFs without unlocking. */
   allowEncrypted?: boolean
   maxFiles?: number
@@ -81,6 +83,7 @@ export function FileSelection({
   onChange,
   pickerButtonRef,
   labels: labelOverrides,
+  formatError,
   allowEncrypted = false,
   maxFiles,
   maxTotalBytes,
@@ -211,7 +214,7 @@ export function FileSelection({
 
       <p className="limits-line">{t(labelOverrides?.limits ?? limitsLine)}</p>
       {expected === 'pdf' ? <p className="panel-hint">{t("Keep your original PDF. Exporting a modified copy can invalidate digital signatures; interactive forms, annotations, bookmarks and document metadata may not be preserved. Image exports contain pixels, not searchable text. Text export does not perform OCR or preserve page layout.")}</p> : null}
-      {selectionError ? <p className="file-error" role="alert">{t(selectionError.message)}</p> : null}
+      {selectionError ? <p className="file-error" role="alert">{t(formatError?.(selectionError.message) ?? selectionError.message)}</p> : null}
 
       {files.length === 0 ? (
         <p className="workspace-empty" role="status">{t(labels.emptyHint)}</p>
@@ -229,7 +232,7 @@ export function FileSelection({
                 <span className="file-size">{f.sizeLabel}</span>
                 {f.error ? (
                   <span className="file-error" role="alert">
-                    {t(f.error.message)}
+                    {t(formatError?.(f.error.message) ?? f.error.message)}
                   </span>
                 ) : null}
                 <span className="file-actions">
