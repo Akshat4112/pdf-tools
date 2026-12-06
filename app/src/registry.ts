@@ -204,7 +204,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
   {
     id: 'crop', featureId: 'PT-EDIT-009', title: 'Crop PDF',
-    description: 'Trim the visible edges of selected PDF pages without deleting content.',
+    description: 'Trim visible margins on selected PDF pages.',
     acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
     readOnly: false, route: '/crop', category: 'organize', implemented: true,
   },

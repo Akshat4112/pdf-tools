@@ -36,7 +36,7 @@ export const CATALOG_META: PageMeta = {
 
 /** Curated public descriptions describe shipped behavior, never selected documents. */
 const TOOL_DESCRIPTIONS: Record<ToolId, string> = {
-  crop: 'Crop PDF pages in your browser by trimming visible margins and download a new copy. Hidden content remains recoverable.',
+  crop: 'Trim visible PDF margins in your browser. Cropping does not remove hidden content.',
   merge: 'Merge PDFs in your chosen order into one file, free in your browser. Process documents on your device without an account.',
   split: 'Split a PDF by ranges, every N pages or one file per page. Download a ZIP of the parts, processed free in your browser.',
   rotate: 'Rotate selected PDF pages in 90-degree steps and download a new copy. Free browser tool; your original file stays unchanged.',
