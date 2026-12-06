@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { TOOLS } from '../src/registry'
 
-const actions: Record<string,string> = {crop:'Crop PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
+const actions: Record<string,string> = {crop:'Crop PDF','resize-pages':'Create PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
 async function source() {
   const doc=await PDFDocument.create(), font=await doc.embedFont(StandardFonts.Courier)
   doc.setTitle('Independent QA source')
@@ -98,6 +98,12 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
       await page.getByRole('textbox',{name:'Pages to convert',exact:true}).fill('3, 2, 1')
       const ext=route==='pdf-to-png'?'png':'jpg'
       output={file:'output.zip',kind:'zip',members:[2,1,0].map(i=>({file:`source-page-${i+1}.${ext}`,kind:ext==='png'?'png':'jpeg',image_reference:{file:'source.pdf',page:i,dpi:96,pixel_tolerance:8}}))}
+    }
+    if(route==='resize-pages') {
+      await page.getByLabel('Operation',{exact:true}).selectOption('blank')
+      await page.getByLabel('Width (pt)',{exact:true}).fill('300')
+      await page.getByLabel('Height (pt)',{exact:true}).fill('400')
+      output={file:'output.pdf',kind:'pdf',pages:4,page_sizes_pt:[[300,400],[400,300],[300,400],[300,400]],rotations:[0,90,0,0]}
     }
     if(route==='crop') {
       await page.getByLabel('Top margin (pt)',{exact:true}).fill('10')

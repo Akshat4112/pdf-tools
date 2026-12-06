@@ -48,6 +48,7 @@ The tools listed here are implemented in the [tool registry](app/src/registry.ts
 | [Rotate PDF](https://akshat4112.github.io/pdf-tools/rotate/) | Rotate selected or all pages in 90° steps. |
 | [Delete pages](https://akshat4112.github.io/pdf-tools/delete-pages/) | Remove selected pages into a new PDF. |
 | [Extract pages](https://akshat4112.github.io/pdf-tools/extract-pages/) | Create a PDF from selected pages in your chosen order. |
+| [Resize PDF Pages](https://akshat4112.github.io/pdf-tools/resize-pages/) | Resize pages, add margins or insert a blank page. |
 | [Crop PDF](https://akshat4112.github.io/pdf-tools/crop/) | Hide visible page margins in a new copy. Hidden content remains recoverable. |
 | [Organize PDF](https://akshat4112.github.io/pdf-tools/organize/) | Reorder, duplicate, rotate and delete pages, with undo. |
 

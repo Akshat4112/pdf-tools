@@ -35,20 +35,20 @@ export const CATALOG_META: PageMeta = {
 }
 
 /** Curated public descriptions describe shipped behavior, never selected documents. */
-const TOOL_DESCRIPTIONS: Record<ToolId, string> = {
+const TOOL_DESCRIPTIONS: Partial<Record<ToolId, string>> = {
   crop: 'Trim visible PDF margins in your browser. Cropping does not remove hidden content.',
-  merge: 'Merge PDFs in your chosen order into one file, free in your browser. Process documents on your device without an account.',
-  split: 'Split a PDF by ranges, every N pages or one file per page. Download a ZIP of the parts, processed free in your browser.',
-  rotate: 'Rotate selected PDF pages in 90-degree steps and download a new copy. Free browser tool; your original file stays unchanged.',
-  'delete-pages': 'Remove selected pages from a PDF and save a new copy. Review the pages before deleting, free in your browser on your device.',
-  'extract-pages': 'Extract selected PDF pages into a new file in the order you choose. Free browser tool with page previews and local processing.',
-  organize: 'Reorder, rotate, duplicate and delete PDF pages with undo. Preview your page order and save a new copy, free in your browser.',
-  'images-to-pdf': 'Turn JPG and PNG images into one PDF with one image per page. Choose page size, fit and margins, free in your browser.',
-  'pdf-to-jpg': 'Convert selected PDF pages to JPG images with resolution and quality options. Download individual images or a ZIP, free in your browser.',
-  'pdf-to-png': 'Convert selected PDF pages to PNG images with white or transparent backgrounds. Download images or a ZIP, free in your browser.',
-  reader: 'Read PDFs in your browser: navigate, zoom, search existing text, copy and print. Free and processed on your device; no account required.',
-  'page-numbers': 'Add page numbers to selected PDF pages with a starting number and position. Preview the result and save a new copy, free in your browser.',
-  watermark: 'Add a text watermark to selected PDF pages with position and opacity options. Preview the result and download a new copy in your browser.',
+  merge: 'Merge PDFs in your chosen order into one file in your browser.',
+  split: 'Split a PDF by range or page count and download a ZIP in your browser.',
+  rotate: 'Rotate selected PDF pages 90 degrees at a time in your browser.',
+  'delete-pages': 'Review and remove selected PDF pages in your browser; save a new copy.',
+  'extract-pages': 'Preview and extract PDF pages in your chosen order, in your browser.',
+  organize: 'Reorder, rotate, duplicate and delete PDF pages with undo in your browser.',
+  'images-to-pdf': 'Turn JPG and PNG images into a PDF in your browser. Choose page size, fit and margins.',
+  'pdf-to-jpg': 'Convert PDF pages to JPG in your browser. Set resolution and quality; save images or a ZIP.',
+  'pdf-to-png': 'Convert PDF pages to PNG in your browser. Pick white or transparent backgrounds.',
+  reader: 'Read, zoom, search, copy and print PDF pages in your browser.',
+  'page-numbers': 'Preview and add numbered pages to a PDF copy in your browser.',
+  watermark: 'Preview and add a text watermark to selected PDF pages in your browser.',
   'pdf-to-text': 'Export an existing PDF text layer as UTF-8 TXT, free in your browser. Scanned pages need OCR; this tool does not recognize text in images.',
   'doc-info': 'Inspect PDF metadata, page count, dimensions and document indicators in your browser. Signature indicators do not validate authenticity.',
 }
@@ -56,7 +56,7 @@ const TOOL_DESCRIPTIONS: Record<ToolId, string> = {
 export function toolPageMeta(tool: ToolDefinition): PageMeta {
   return {
     title: `${tool.title} — PDF Tools`,
-    description: TOOL_DESCRIPTIONS[tool.id],
+    description: TOOL_DESCRIPTIONS[tool.id] ?? tool.description,
     canonical: `${SITE_URL}${tool.route.replace(/^\//, '')}/`,
     ogType: 'website',
   }

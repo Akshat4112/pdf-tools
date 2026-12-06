@@ -88,6 +88,13 @@ export const GERMAN_PDF_TO_JPG_COPY: GermanToolSeoCopy = {
 }
 
 export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
+  'resize-pages': {
+    title: 'PDF-Seitengröße ändern — PDF Tools',
+    heading: 'PDF-Format und Seitenränder anpassen',
+    description: 'Ändere das PDF-Seitenformat, füge Ränder hinzu oder setze eine leere Seite ein und speichere eine neue Kopie.',
+    steps: ['PDF öffnen und die gewünschte Funktion auswählen.', 'Abmessungen, Seiten oder Position angeben und Vorschau prüfen.', 'Neue PDF-Kopie herunterladen.'],
+    limitation: 'Die Größenänderung unterstützt keine bearbeiteten Seiten mit Formularfeldern oder Anmerkungen.',
+  },
   crop: {
     title: 'PDF-Seiten zuschneiden — PDF Tools',
     heading: 'Sichtbare PDF-Seitenränder zuschneiden',
