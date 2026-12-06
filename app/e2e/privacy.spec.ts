@@ -6,16 +6,17 @@ import { png } from '../src/__tests__/imageFixtures'
 import { installPrivacyAudit } from './helpers/privacyAudit'
 
 const NAME = 'PRIVATE_FILE_72841', TEXT = 'PRIVATE_TEXT_72841', META = 'PRIVATE_META_72841'
-async function documentBytes(unusualFont = false) {
+async function documentBytes(unusualFont = false, form = false) {
   const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica)
   pdf.setTitle(META); pdf.setAuthor(META)
   for (let i = 0; i < 2; i++) pdf.addPage([240, 320]).drawText(`${TEXT} page ${i + 1}`, { x: 10, y: 260, size: 10, font })
+  if (form) pdf.getForm().createTextField('Name').addToPage(pdf.getPage(0), { x: 10, y: 30, width: 180, height: 28 })
   if (unusualFont) { await pdf.flush(); pdf.context.lookup(font.ref, PDFDict).set(PDFName.of('BaseFont'), PDFName.of(META)) }
   return Buffer.from(await pdf.save())
 }
 async function select(page: Page, route: string) {
   const image = route === 'images-to-pdf'
-  const payload = { name: `${NAME}.${image ? 'png' : 'pdf'}`, mimeType: image ? 'image/png' : 'application/pdf', buffer: image ? Buffer.from(png()) : await documentBytes() }
+  const payload = { name: `${NAME}.${image ? 'png' : 'pdf'}`, mimeType: image ? 'image/png' : 'application/pdf', buffer: image ? Buffer.from(png()) : await documentBytes(false, route === 'fill-forms') }
   await page.locator('input[type=file]').setInputFiles(route === 'merge' ? [payload, { ...payload, name: `${NAME}_2.pdf` }] : payload)
   await expect(page.locator('.file-row')).toHaveCount(route === 'merge' ? 2 : 1)
 }
@@ -42,6 +43,7 @@ async function run(page: Page, route: string) {
     await page.getByRole('textbox', { name: route === 'extract-pages' ? 'Pages to extract' : 'Pages to remove', exact: true }).fill('1')
     if (route === 'delete-pages') await page.locator('.page-delete-confirmation input').check()
   }
+  if (route === 'fill-forms') await page.getByRole('textbox', { name: 'Name', exact: true }).fill(TEXT)
   if (route === 'crop') await page.getByLabel('Top margin (pt)', { exact: true }).fill('10')
   if (route === 'split') await page.getByLabel('Ranges (comma separated)', { exact: true }).fill('1, 2')
   if (route === 'watermark') {
@@ -51,7 +53,7 @@ async function run(page: Page, route: string) {
   if (route === 'watermark' || route === 'page-numbers') await expect(page.getByText('Preview ready', { exact: true })).toBeVisible()
   const actions: Record<string, string> = { merge: 'Merge PDFs', split: 'Split PDF', rotate: 'Create rotated copy', organize: 'Create organized copy',
     'extract-pages': 'Extract pages', 'delete-pages': 'Create copy without selected pages', 'images-to-pdf': 'Create PDF',
-    crop: 'Crop PDF', 'resize-pages': 'Create PDF', 'pdf-to-jpg': 'Create images', 'pdf-to-png': 'Create images', 'pdf-to-text': 'Export text', 'page-numbers': 'Apply page numbers', watermark: 'Apply watermark' }
+    'fill-forms': 'Save filled PDF', crop: 'Crop PDF', 'resize-pages': 'Create PDF', 'pdf-to-jpg': 'Create images', 'pdf-to-png': 'Create images', 'pdf-to-text': 'Export text', 'page-numbers': 'Apply page numbers', watermark: 'Apply watermark' }
   await expect(page.getByRole('button', { name: actions[route], exact: true })).toBeEnabled()
   await page.getByRole('button', { name: actions[route], exact: true }).click()
   await expect(page.getByRole('region', { name: 'Results', exact: true })).toBeVisible()

@@ -212,6 +212,14 @@ export const TOOL_CONTENT = {
       "answer": "No. Supplied metadata may be inaccurate or incomplete. A signature indicator is not cryptographic validation of identity, certificate trust or document integrity."
     }
   },
+  'fill-forms': {
+    intro: 'Fill existing standard PDF fields on your device. Save a separate copy that stays interactive.',
+    steps: ['Open a PDF with supported form fields.', 'Choose an outlined preview widget or use the named field list. Edit the values you want to change.', 'Save, download and reopen the interactive PDF to check the answers.'],
+    formats: 'Unsigned PDF AcroForms in, interactive PDF out; single-line text, checkboxes, radio buttons and dropdowns.',
+    limit: 'Up to 50 MiB and 300 pages, plus limits on field count, widget count and supported characters. Scans, XFA, scripts and locked or signed PDFs are not supported.',
+    example: 'Enter a fictitious name in a blank contact form and select a city. Download the copy and confirm the fields are still interactive.',
+    faq: { question: 'Does the saved form become read-only?', answer: 'No. The saved copy retains interactive fields. The original file is not changed, signed or flattened.' },
+  },
   'resize-pages': {
     intro: 'Change PDF page sizes, add space at the edges or insert a blank page in a new copy.',
     steps: ['Open a PDF and choose Resize, Add margins or Insert blank page.', 'Enter dimensions in points, choose pages or an insertion position and check the preview.', 'Download the new PDF and reopen it to check the layout.'],

@@ -1,0 +1,257 @@
+import { useEffect, useRef, useState } from 'react'
+import { OVERLAY_SUPPORTED_CODEPOINTS } from '../assets/overlayCoverage'
+import { fillAcroForm, inspectAcroForm, type AcroFormEdit, type AcroFormField } from '../engines/acroform'
+import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
+import { runJob, type Job, type JobProgress, type JobState } from '../jobs/orchestrator'
+import type { VerifiedOutput } from '../outputs/verify'
+import { QUOTAS, toolError, type ToolError } from '../registry'
+import { FileSession } from '../session/fileSession'
+import { previewWidgets, type FormViewport, type FormWidget } from '../tools/formPreviewGeometry'
+import { FileSelection, type WorkspaceFile } from './FileSelection'
+import { phaseFromJobState } from './screenPhase'
+import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
+import './FillFormsTool.css'
+
+type Supported = Exclude<AcroFormField, { kind: 'unsupported' }>
+type FieldValue = Supported['value']
+type PreviewPage = PdfjsPage & {
+  getViewport(options: { scale: number }): FormViewport
+  getAnnotations(options: { intent: 'display' }): Promise<Parameters<typeof previewWidgets>[0]>
+}
+const supported = new Set<number>(OVERLAY_SUPPORTED_CODEPOINTS)
+
+function displayLabel(raw: string) {
+  return raw.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 180) || 'Unnamed field'
+}
+
+function FormPagePreview({ file, number, fields, onSelect, onPages, onSettled, focused }: {
+  file: WorkspaceFile
+  number: number
+  fields: ReadonlyMap<string, Supported>
+  onSelect(name: string): void
+  onPages(count: number): void
+  onSettled(pending: boolean): void
+  focused: string
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [widgets, setWidgets] = useState<FormWidget[]>([])
+  const [status, setStatus] = useState('Rendering page…')
+  useEffect(() => {
+    const abort = new AbortController(), target = canvas.current
+    let doc: PdfjsDocument | undefined, page: PreviewPage | undefined
+    let render: ReturnType<PdfjsPage['render']> | undefined
+    let disposed = false
+    const fallback = 'Could not preview this page. You can still use the field list.'
+    const timeout = setTimeout(() => {
+      render?.cancel?.()
+      abort.abort()
+      if (!disposed) { setStatus(fallback); onSettled(false) }
+    }, 12_000)
+    void (async () => {
+      try {
+        doc = await openDocument(file.bytes, { strict: true, signal: abort.signal, quiet: true, maxCanvasBytes: 8_000_000 })
+        if (abort.signal.aborted || !target) return
+        onPages(doc.numPages)
+        page = await doc.getPage(number) as PreviewPage
+        if (abort.signal.aborted) return
+        const base = page.getViewport({ scale: 1 })
+        if (!(base.width > 0) || !(base.height > 0) || !Number.isFinite(base.width + base.height)) throw Error('Invalid viewport')
+        const view = page.getViewport({ scale: Math.min(640 / base.width, 760 / base.height) }) as FormViewport
+        const dpr = Math.min(window.devicePixelRatio || 1, 2)
+        target.width = Math.max(1, Math.round(view.width * dpr))
+        target.height = Math.max(1, Math.round(view.height * dpr))
+        target.style.width = `${view.width}px`
+        const context = target.getContext('2d')
+        if (!context) throw Error('Canvas unavailable')
+        // Render original appearances onto a canvas, not into DOM annotation layers.
+        // Widget targets below expose no document-supplied action or links.
+        render = page.render({ canvas: target, canvasContext: context, viewport: view,
+          transform: [target.width / view.width, 0, 0, target.height / view.height, 0, 0], background: '#ffffff' })
+        const [annotations] = await Promise.all([page.getAnnotations({ intent: 'display' }), render.promise])
+        if (abort.signal.aborted) return
+        setWidgets(previewWidgets(annotations, view))
+        setStatus('Page preview ready.')
+      } catch {
+        if (!abort.signal.aborted) setStatus(fallback)
+      } finally {
+        page?.cleanup()
+        try { await doc?.destroy() } catch { /* The preview is optional. */ }
+        clearTimeout(timeout)
+        if (!disposed) onSettled(false)
+      }
+    })()
+    return () => { disposed = true; clearTimeout(timeout); render?.cancel?.(); abort.abort(); if (target) { target.width = 0; target.height = 0 } }
+  }, [file, number, onPages, onSettled])
+  return <>
+    <div className="forms-preview-frame">
+      <canvas ref={canvas} role="img" aria-label={`Original PDF page ${number}`}/>
+      {widgets.filter(widget => fields.has(widget.name)).map(widget => {
+        const name = displayLabel(widget.name)
+        return <button key={widget.id} type="button" className="forms-widget-target" tabIndex={-1}
+          data-selected={focused === widget.name} aria-label={`Edit ${name} from preview`}
+          title={widget.tooltip ? displayLabel(widget.tooltip) : name}
+          style={{ left: `${widget.left * 100}%`, top: `${widget.top * 100}%`,
+            width: `${widget.width * 100}%`, height: `${widget.height * 100}%` }}
+          onClick={() => onSelect(widget.name)} />
+      })}
+    </div>
+    <p role="status" className="panel-hint">{status}</p>
+  </>
+}
+
+function validationMessage(field: Supported, value: FieldValue) {
+  if (field.kind !== 'text' || typeof value !== 'string' || value === field.value) return ''
+  if (value.length > field.maxLength) return `Use at most ${field.maxLength} characters for this field.`
+  if ([...value].some(char => !supported.has(char.codePointAt(0)!))) return 'Remove characters not supported by the form font.'
+  return ''
+}
+
+export default function FillFormsTool({ onExit }: { onExit(): void }) {
+  const [files, setFiles] = useState<WorkspaceFile[]>([])
+  const selected = files.find(file => !file.error)
+  const [source, setSource] = useState<{ id: number; fields?: AcroFormField[]; error?: string }>()
+  const [values, setValues] = useState(new Map<string, FieldValue>())
+  const [focused, setFocused] = useState('')
+  const [page, setPage] = useState(1)
+  const [pages, setPages] = useState(0)
+  const [previewPending, setPreviewPending] = useState(true)
+  const [jobState, setJobState] = useState<JobState | null>(null)
+  const [progress, setProgress] = useState<JobProgress>({ fraction: 0 })
+  const [result, setResult] = useState<VerifiedOutput>()
+  const [failure, setFailure] = useState<ToolError>()
+  const [session] = useState(() => new FileSession())
+  const job = useRef<Job<{ file: WorkspaceFile; edits: AcroFormEdit[] }, VerifiedOutput> | null>(null)
+  const panel = useRef<HTMLElement>(null)
+
+  useEffect(() => () => { job.current = null; session.resetSession() }, [session])
+  function adjust() {
+    job.current = null
+    session.resetSession()
+    setPreviewPending(true); setJobState(null); setResult(undefined); setFailure(undefined); setProgress({ fraction: 0 })
+  }
+  function changeFiles(next: WorkspaceFile[]) {
+    adjust(); setFiles(next); setSource(undefined); setValues(new Map()); setPage(1); setPages(0); setPreviewPending(true); setFocused('')
+  }
+  const reset = () => changeFiles([])
+  useEffect(() => {
+    if (!selected) return
+    let current = true
+    void inspectAcroForm(selected).then(fields => {
+      if (current) setSource({ id: selected.id, fields })
+    }).catch((error: ToolError) => {
+      if (current) setSource({ id: selected.id, error: error?.code?.startsWith('E-')
+        ? error.message : 'This PDF could not be inspected. Choose a different copy.' })
+    })
+    return () => { current = false }
+  }, [selected])
+
+  const inspected = selected && source?.id === selected.id ? source : undefined
+  const fields = inspected?.fields?.filter((field): field is Supported => !field.readOnly && field.kind !== 'unsupported') ?? []
+  const fieldMap = new Map(fields.map(field => [field.name, field]))
+  const errors = new Map<string, string>()
+  const edits: AcroFormEdit[] = []
+  function valueOf(field: Supported): FieldValue {
+    return values.get(field.name) ?? field.value
+  }
+  for (const field of fields) {
+    const value = valueOf(field), error = validationMessage(field, value)
+    if (error) errors.set(field.name, error)
+    if (value === field.value) continue
+    if (field.kind === 'checkbox' && typeof value === 'boolean') edits.push({ name: field.name, kind: field.kind, value })
+    if (field.kind !== 'checkbox' && typeof value === 'string') edits.push({ name: field.name, kind: field.kind, value })
+  }
+  function update(name: string, value: FieldValue) {
+    setValues(previous => new Map(previous).set(name, value))
+    setFocused(name)
+  }
+  function focusField(name: string) {
+    setFocused(name)
+    const i = fields.findIndex(field => field.name === name)
+    const wrapper = panel.current?.querySelector(`[data-form-index="${i}"]`)
+    const control = wrapper?.querySelector<HTMLElement>('input:checked') ?? wrapper?.querySelector<HTMLElement>('input, select')
+    control?.focus()
+  }
+
+  function run() {
+    if (!selected || !edits.length || errors.size || previewPending) return
+    adjust()
+    const next = runJob('fill-forms', { file: selected, edits }, async ({ file, edits }, ctx) => {
+      ctx.reportProgress(0.25, 'Saving and checking form values…')
+      const output = await fillAcroForm(file, edits)
+      if (output.bytes.length > QUOTAS.maxInputBytes) throw toolError('E-PROC-02', 'The filled PDF exceeds the 50 MiB output limit.', 'reduce-scope')
+      return output
+    }, {
+      onProgress: value => { if (job.current === next) setProgress(value) },
+      onState: value => { if (job.current === next) setJobState(value) },
+    })
+    job.current = next; session.jobs.track(next); setJobState(next.state)
+    void next.completion.then(() => {
+      if (job.current !== next) return
+      setResult(next.result); setFailure(next.error)
+    })
+  }
+  function download(output: VerifiedOutput) {
+    if (!output.verified) return
+    const file = session.listOutputs().find(item => item.name === output.name) ?? session.addOutput(output.name, output.mimeType, output.bytes)
+    const link = document.createElement('a')
+    link.href = session.objectUrlFor(file.id); link.download = file.name; link.click()
+  }
+
+  const phase = phaseFromJobState(jobState)
+  return <div className="tool-screen">
+    <header className="tool-header">
+      <h1 className="tool-heading">Fill PDF Forms</h1>
+      <p className="tool-subtitle">Fill supported form fields and save a new, interactive copy in your browser.</p>
+    </header>
+    <p className="panel-hint" role="note">For existing PDF form fields only. Scans, signed or locked PDFs, XFA and scripted forms are not supported. This tool does not sign or flatten the output.</p>
+    {phase === 'configure' ? <>
+      <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles}/>
+      {selected && !inspected ? <p role="status">Reading form fields…</p> : null}
+      {inspected?.error ? <FailurePanel error={toolError('E-CONFIG-01', inspected.error, 'retry-file')} onRetry={reset} onReset={reset}/> : null}
+      {inspected?.fields && !fields.length ? <p role="alert">This PDF has no supported editable form fields. Choose a different file.</p> : null}
+      {selected && fields.length ? <div className="forms-layout">
+        <section className="panel forms-fields" aria-label="Form fields" ref={panel}>
+          <h2 className="panel-title">Form fields</h2>
+          <p className="panel-hint">Only the fields you change will be updated. Check the saved copy before sharing it.</p>
+          {inspected?.fields && inspected.fields.length > fields.length ? <p className="panel-hint">Read-only and unsupported controls are not editable here.</p> : null}
+          {fields.map((field, i) => {
+            const value = valueOf(field), label = displayLabel(field.name), error = errors.get(field.name)
+            const hintId = `form-field-error-${i}`
+            return <div key={field.name} className="forms-field" data-form-index={i} onFocus={() => setFocused(field.name)}>
+              {field.kind === 'text' ? <label>{label} <input type="text" value={String(value ?? '')}
+                maxLength={field.maxLength} aria-invalid={Boolean(error)} aria-describedby={error ? hintId : undefined}
+                onChange={event => update(field.name, event.target.value)}/></label>
+              : field.kind === 'checkbox' ? <label><input type="checkbox" checked={Boolean(value)}
+                onChange={event => update(field.name, event.target.checked)}/> {label}</label>
+              : field.kind === 'radio' ? <fieldset><legend>{label}</legend>
+                  {field.options.map(choice => <label key={choice.value}><input type="radio" name={`acroform-radio-${i}`}
+                    checked={value === choice.value} onChange={() => update(field.name, choice.value)}/> {displayLabel(choice.label)}</label>)}
+                </fieldset>
+              : <label>{label} <select value={String(field.options.findIndex(choice => choice.value === value))}
+                  onChange={event => { const choice = field.options[Number(event.target.value)]; if (choice) update(field.name, choice.value) }}>
+                  <option value="-1" disabled>Choose an option</option>
+                  {field.options.map((choice, index) => <option key={choice.value} value={index}>{displayLabel(choice.label)}</option>)}
+                </select></label>}
+              {error ? <p className="panel-hint" id={hintId}>{error}</p> : null}
+            </div>
+          })}
+        </section>
+        <section className="panel forms-preview" aria-label="Original form preview">
+          <h2 className="panel-title">Original form preview</h2>
+          <p className="panel-hint">Select an outlined field to jump to its control. Your edits appear in the field list and saved copy.</p>
+          {pages > 1 ? <label>Preview page <select value={page} onChange={event => { setPreviewPending(true); setPage(Number(event.target.value)) }}>
+            {Array.from({ length: pages }, (_, i) => <option key={i} value={i + 1}>Page {i + 1}</option>)}
+          </select></label> : null}
+          <FormPagePreview key={`${selected.id}:${page}`} file={selected} number={page} fields={fieldMap} onSelect={focusField} onPages={setPages} onSettled={setPreviewPending} focused={focused}/>
+        </section>
+      </div> : null}
+      <PreviewPanel title="Save an interactive copy" summary={edits.length ? `${edits.length} changed field${edits.length === 1 ? '' : 's'}. The original is unchanged.` : 'Fill one or more fields before saving a new copy.'}
+        actionLabel="Save filled PDF" onConfirm={run} onCancel={onExit} disabled={!edits.length || errors.size > 0 || previewPending}
+        disabledReason={errors.size ? 'Correct the highlighted fields before saving.' : edits.length ? 'Waiting for the preview to settle.' : 'At least one changed field is required.'}/>
+    </> : null}
+    {phase === 'processing' ? <ProcessingPanel label="Filling PDF form" progress={progress} onCancel={() => job.current?.cancel()}/> : null}
+    {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={adjust} retryLabel="Adjust fields" onReset={reset} onContinue={onExit}/> : null}
+    {phase === 'failed' && failure ? <FailurePanel error={failure} onRetry={adjust} onReset={reset}/> : null}
+    {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust}/> : null}
+  </div>
+}

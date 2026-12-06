@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { TOOLS } from '../src/registry'
 
-const actions: Record<string,string> = {crop:'Crop PDF','resize-pages':'Create PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
-async function source() {
+const actions: Record<string,string> = {'fill-forms':'Save filled PDF',crop:'Crop PDF','resize-pages':'Create PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
+async function source(form = false) {
   const doc=await PDFDocument.create(), font=await doc.embedFont(StandardFonts.Courier)
   doc.setTitle('Independent QA source')
   for(let i=0;i<3;i++) {
@@ -16,6 +16,7 @@ async function source() {
     p.drawRectangle({x:30,y:100,width:100,height:100,color:rgb(i===0?1:0,i===1?1:0,i===2?1:0)})
     if(i===1)p.setRotation(degrees(90))
   }
+  if (form) doc.getForm().createTextField('Name').addToPage(doc.getPage(0),{x:30,y:20,width:180,height:30})
   return Buffer.from(await doc.save())
 }
 async function click(page:Page,name:string) {await page.getByRole('button',{name,exact:true}).click()}
@@ -31,7 +32,7 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
   test.setTimeout(90_000)
   const route=tool.route.slice(1),dir=await mkdtemp(join(tmpdir(),'pdf-tools-output-'))
   try {
-    const bytes=await source();await writeFile(join(dir,'source.pdf'),bytes)
+    const bytes=await source(route==='fill-forms');await writeFile(join(dir,'source.pdf'),bytes)
     await page.goto(`${route}/`)
     if(route==='images-to-pdf') {
       // Independently render the synthetic source to an opaque image; no production engine generates the oracle.
@@ -99,6 +100,10 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
       const ext=route==='pdf-to-png'?'png':'jpg'
       output={file:'output.zip',kind:'zip',members:[2,1,0].map(i=>({file:`source-page-${i+1}.${ext}`,kind:ext==='png'?'png':'jpeg',image_reference:{file:'source.pdf',page:i,dpi:96,pixel_tolerance:8}}))}
     }
+    if(route==='fill-forms') {
+      await page.getByRole('textbox',{name:'Name',exact:true}).fill('Mara Muster')
+      output={file:'output.pdf',kind:'pdf',pages:3,rotations:[0,90,0],page_text_markers:['PAGE-1','PAGE-2','PAGE-3']}
+    }
     if(route==='resize-pages') {
       await page.getByLabel('Operation',{exact:true}).selectOption('blank')
       await page.getByLabel('Width (pt)',{exact:true}).fill('300')
@@ -114,6 +119,9 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
     await click(page,actions[route]);await expect(page.getByRole('region',{name:'Results',exact:true})).toBeVisible()
     await save(page,dir,output.file as string,route==='pdf-to-png'||route==='pdf-to-jpg'?'Download all as ZIP':undefined)
     await writeFile(join(dir,'manifest.json'),JSON.stringify({outputs:[output]}));validate(dir)
+    if(route==='fill-forms') {
+      execFileSync('python3',['-c', "import pymupdf,sys; d=pymupdf.open(sys.argv[1]); w=d[0].first_widget; assert w.field_name=='Name' and w.field_value=='Mara Muster'", join(dir,'output.pdf')])
+    }
     if(route==='images-to-pdf') {
       // Independent raster comparison at 96 DPI reverses original-size layout.
       execFileSync('python3',['-c',`import pymupdf,sys; sys.path.insert(0,'../scripts'); from validate_outputs import pixel_error; d=pymupdf.open(${JSON.stringify(join(dir,'output.pdf'))}); a=d[0].get_pixmap(matrix=pymupdf.Matrix(96/72,96/72)); b=pymupdf.Pixmap(${JSON.stringify(join(dir,'source.png'))}); assert pixel_error(a,b)<2`])

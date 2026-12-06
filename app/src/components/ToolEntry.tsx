@@ -1,5 +1,5 @@
 import { useLocale } from '../i18n'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ComponentType } from 'react'
 import { ToolLoadBoundary, ToolLoading } from './ToolLoadBoundary'
 import { breadcrumbHtml, hubForTool } from '../lib/categoryHubs'
 /**
@@ -18,9 +18,12 @@ import { breadcrumbHtml, hubForTool } from '../lib/categoryHubs'
 
 import type { ToolDefinition } from '../registry'
 import { hasGermanPage } from '../lib/localizedRoutes'
+const named = <M, P extends object>(load: () => Promise<M>, pick: (module: M) => ComponentType<P>) =>
+  lazy(async () => ({ default: pick(await load()) }))
+const FillFormsTool = lazy(() => import('./FillFormsTool'))
 const ResizePagesTool = lazy(() => import('./ResizePagesTool'))
 const CropTool = lazy(() => import('./CropTool'))
-const MergeTool = lazy(() => import('./MergeTool').then(module => ({ default: module.MergeTool })))
+const MergeTool = named(() => import('./MergeTool'), module => module.MergeTool)
 const GermanMergeGuide = lazy(() => import('./GermanMergeGuide'))
 const GermanSplitGuide = lazy(() => import('./GermanSplitGuide'))
 const GermanRotateGuide = lazy(() => import('./GermanRotateGuide'))
@@ -30,55 +33,33 @@ const GermanOrganizeGuide = lazy(() => import('./GermanOrganizeGuide'))
 const GermanImagesToPdfGuide = lazy(() => import('./GermanImagesToPdfGuide'))
 const GermanPdfToJpgGuide = lazy(() => import('./GermanPdfToJpgGuide'))
 const EnglishToolGuide = lazy(() => import('./EnglishToolGuide'))
-const SplitTool = lazy(() => import('./SplitTool').then(module => ({ default: module.SplitTool })))
-const PageSelectionTool = lazy(() => import('./PageSelectionTool').then(module => ({ default: module.PageSelectionTool })))
-const OrganizeTool = lazy(() => import('./OrganizeTool').then(module => ({ default: module.OrganizeTool })))
-const ImagesToPdfTool = lazy(() => import('./ImagesToPdfTool').then(module => ({ default: module.ImagesToPdfTool })))
-const PdfToImagesTool = lazy(() => import('./PdfToImagesTool').then(module => ({ default: module.PdfToImagesTool })))
-const PdfReaderTool = lazy(() => import('./PdfReaderTool').then(module => ({ default: module.PdfReaderTool })))
-const PdfToTextTool = lazy(() => import('./PdfToTextTool').then(module => ({ default: module.PdfToTextTool })))
-const DocumentInfoTool = lazy(() => import('./DocumentInfoTool').then(module => ({ default: module.DocumentInfoTool })))
-const OverlayTool = lazy(() => import('./OverlayTool').then(module => ({ default: module.OverlayTool })))
+const SplitTool = named(() => import('./SplitTool'), module => module.SplitTool)
+const PageSelectionTool = named(() => import('./PageSelectionTool'), module => module.PageSelectionTool)
+const OrganizeTool = named(() => import('./OrganizeTool'), module => module.OrganizeTool)
+const ImagesToPdfTool = named(() => import('./ImagesToPdfTool'), module => module.ImagesToPdfTool)
+const PdfToImagesTool = named(() => import('./PdfToImagesTool'), module => module.PdfToImagesTool)
+const PdfReaderTool = named(() => import('./PdfReaderTool'), module => module.PdfReaderTool)
+const PdfToTextTool = named(() => import('./PdfToTextTool'), module => module.PdfToTextTool)
+const DocumentInfoTool = named(() => import('./DocumentInfoTool'), module => module.DocumentInfoTool)
+const OverlayTool = named(() => import('./OverlayTool'), module => module.OverlayTool)
+
+const basicTools = {
+  'fill-forms': FillFormsTool, crop: CropTool, 'resize-pages': ResizePagesTool, 'doc-info': DocumentInfoTool, 'pdf-to-text': PdfToTextTool,
+  reader: PdfReaderTool, merge: MergeTool, split: SplitTool, 'images-to-pdf': ImagesToPdfTool,
+} as const
 
 function ToolContent({ tool, onExit }: { tool: ToolDefinition; onExit: () => void }) {
+  const { id } = tool
   if (tool.implemented) {
-    // mounted workspaces per tool id — one case per shipped PT-CORE interface
-    switch (tool.id) {
-      case 'resize-pages':
-        return <ResizePagesTool onExit={onExit} />
-      case 'crop':
-        return <CropTool onExit={onExit} />
-      case 'doc-info':
-        return <DocumentInfoTool onExit={onExit} />
-      case 'page-numbers':
-      case 'watermark':
-        return <OverlayTool key={tool.id} mode={tool.id} onExit={onExit} />
-      case 'pdf-to-text':
-        return <PdfToTextTool onExit={onExit} />
-      case 'reader':
-        return <PdfReaderTool onExit={onExit} />
-      case 'merge':
-        return <MergeTool onExit={onExit} />
-      case 'split':
-        return <SplitTool onExit={onExit} />
-      case 'extract-pages':
-      case 'delete-pages':
-        return <PageSelectionTool key={tool.id} mode={tool.id} onExit={onExit} />
-      case 'pdf-to-jpg':
-      case 'pdf-to-png':
-        return <PdfToImagesTool key={tool.id} mode={tool.id} onExit={onExit} />
-      case 'images-to-pdf':
-        return <ImagesToPdfTool onExit={onExit} />
-      case 'organize':
-      case 'rotate':
-        return <OrganizeTool key={tool.id} mode={tool.id} onExit={onExit} />
-      default:
-        break
-    }
+    const Workspace = basicTools[id as keyof typeof basicTools]
+    if (Workspace) return <Workspace onExit={onExit} />
+    if (id === 'page-numbers' || id === 'watermark') return <OverlayTool key={id} mode={id} onExit={onExit} />
+    if (id === 'extract-pages' || id === 'delete-pages') return <PageSelectionTool key={id} mode={id} onExit={onExit} />
+    if (id === 'pdf-to-jpg' || id === 'pdf-to-png') return <PdfToImagesTool key={id} mode={id} onExit={onExit} />
+    if (id === 'organize' || id === 'rotate') return <OrganizeTool key={id} mode={id} onExit={onExit} />
   }
   return <p role="status">This tool is not available yet.</p>
 }
-
 
 const germanGuides = {
   merge: GermanMergeGuide, split: GermanSplitGuide, rotate: GermanRotateGuide, 'delete-pages': GermanDeleteGuide,
