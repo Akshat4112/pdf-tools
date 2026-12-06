@@ -105,7 +105,7 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
       output={file:'output.pdf',kind:'pdf',pages:3,rotations:[0,90,0],page_text_markers:['PAGE-1','PAGE-2','PAGE-3']}
     }
     if(route==='resize-pages') {
-      await page.getByLabel('Operation',{exact:true}).selectOption('blank')
+      await page.getByRole('combobox',{name:'Operation',exact:true}).selectOption('blank')
       await page.getByLabel('Width (pt)',{exact:true}).fill('300')
       await page.getByLabel('Height (pt)',{exact:true}).fill('400')
       output={file:'output.pdf',kind:'pdf',pages:4,page_sizes_pt:[[300,400],[400,300],[300,400],[300,400]],rotations:[0,90,0,0]}
