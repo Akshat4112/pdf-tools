@@ -1,20 +1,20 @@
-# PT-OPS-001 — Contributor pull-request and tracker workflow
+# PT-OPS-001 — Contributor issue and pull-request workflow
 
-This is the project workflow for `Akshat4112/pdf-tools`. Every implementation is scoped to a single tracker ID and a reviewable pull request. The live tracker is [PDF Tools — Project Plan and Task Backlog](https://docs.google.com/spreadsheets/d/1m3iyaksGD-hY51JwFfIzb-JS5S3GSp0uJqS4Ae77-lg/edit).
+[GitHub Issues](https://github.com/Akshat4112/pdf-tools/issues) is the source of truth for work in `Akshat4112/pdf-tools`. Use the GitHub issue number for links and keep any existing `PT-…` task ID in the issue and pull request. The earlier spreadsheet is an archive; do not edit it for new work.
 
 ## Task lifecycle
 
-1. **Planned:** confirm dependencies and acceptance criteria in the Tasks tab. If a dependency is not Done, pick a different unblocked task. Confirm there is no existing open PR before starting.
-2. **Implementation:** branch from the current `main` as `feat/<task-id>-short-topic`, `fix/...`, `test/...` or `docs/...`. Never commit directly to main.
-3. **Review:** open a PR whose title/body includes the task ID, scope, evidence, current risks, and tests run. Put the PR URL in the tracker and set status **Review**. Do not call tests passing until the exact head SHA has a completed successful run.
-4. **Done:** after GitHub confirms the PR is merged, set **Done** and record merge commit/date. If changes are only partially implemented, keep the task under review or split new tracker work rather than reporting full completion.
-5. **Blocked:** record the blocker and required next action in Verification. The tracker uses existing status values; do not silently mark an unshipped task Done.
+1. **Planned:** confirm scope, dependencies and acceptance criteria in the issue. If a dependency is unresolved, select an unblocked task. Check for an existing pull request before starting.
+2. **Implementation:** branch from the current `main` as `feat/<task-id-or-issue-number>-short-topic`, `fix/...`, `test/...` or `docs/...`. Never commit directly to main.
+3. **Review:** open a PR identifying the issue and any original task ID. Include scope, evidence, current risks and tests actually run. Link the PR in the issue and record review status there. Confirm required CI results on the exact head SHA.
+4. **Done:** close the issue only after the PR merges and its acceptance criteria are verified, including deployment checks where applicable. Record the merge commit and evidence in the issue. Use a closing keyword such as `Closes #123` only if merging satisfies the whole issue without later verification. Otherwise use a plain issue link and close after verification. Keep partial work open.
+5. **Blocked or deferred:** document the blocker or decision and next action in the issue. Do not close unfinished work as completed.
 
 ## PR body template
 
 ```markdown
 ## Task
-PT-XXX-000 — name; linked tracker row.
+GitHub issue #123 — name; original task ID PT-XXX-000, if present.
 
 ## Scope
 What changed, user-visible behavior, and explicitly excluded follow-ups.
@@ -39,17 +39,15 @@ Known limitations, migrations, accessibility checks, screenshots with synthetic 
 - No leaked document content, filenames, passwords, screenshots with sensitive inputs, credentials or unauthorized upload/analytics/storage behavior.
 - Verify that a task which changes copy, SEO or available tools still matches the released registry and documented privacy evidence.
 - Ensure branch is based on current main where necessary; GitHub mergeability and CI must be rechecked after competing PRs merge.
-- Only merge with a green reviewed head. An open PR is **Review**, not **Done**.
+- Only merge with a green reviewed head. An open PR is not evidence that the issue is done.
 
 ## Workflow while several tasks are underway
 
 Independent tasks may have separate PRs simultaneously. Prefer finishing the oldest review and fixing failing CI, but continue an independent unblocked task when a run is pending. Do not merge one PR based on another branch's checks. Record dependency or shared-file conflicts explicitly, and rebase/merge main and rerun checks as necessary.
 
-## Review and tracking example
+## Example
 
-- PT-SEC-002 → [PR #50](https://github.com/Akshat4112/pdf-tools/pull/50), merged and Done.
-- PT-TRUST-001 → [PR #51](https://github.com/Akshat4112/pdf-tools/pull/51), merged and Done.
-- Use the Tasks tab's **Issue / PR** and **Verification** columns for links and evidence. Do not add unapproved status values.
+[Issue #148](https://github.com/Akshat4112/pdf-tools/issues/148) records the Spanish pilot and retains its original task ID `PT-LOC-002`. Keep follow-up PR links and verification evidence on that issue.
 
 ## Scope and privacy hygiene
 
