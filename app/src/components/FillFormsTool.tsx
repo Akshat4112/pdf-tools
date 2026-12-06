@@ -24,12 +24,13 @@ function displayLabel(raw: string) {
   return raw.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 180) || 'Unnamed field'
 }
 
-function FormPagePreview({ file, number, fields, onSelect, onPages, focused }: {
+function FormPagePreview({ file, number, fields, onSelect, onPages, onSettled, focused }: {
   file: WorkspaceFile
   number: number
   fields: ReadonlyMap<string, Supported>
   onSelect(name: string): void
   onPages(count: number): void
+  onSettled(pending: boolean): void
   focused: string
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -39,6 +40,13 @@ function FormPagePreview({ file, number, fields, onSelect, onPages, focused }: {
     const abort = new AbortController(), target = canvas.current
     let doc: PdfjsDocument | undefined, page: PreviewPage | undefined
     let render: ReturnType<PdfjsPage['render']> | undefined
+    let disposed = false
+    const fallback = 'Could not preview this page. You can still use the field list.'
+    const timeout = setTimeout(() => {
+      render?.cancel?.()
+      abort.abort()
+      if (!disposed) { setStatus(fallback); onSettled(false) }
+    }, 12_000)
     void (async () => {
       try {
         doc = await openDocument(file.bytes, { strict: true, signal: abort.signal, quiet: true, maxCanvasBytes: 8_000_000 })
@@ -64,14 +72,16 @@ function FormPagePreview({ file, number, fields, onSelect, onPages, focused }: {
         setWidgets(previewWidgets(annotations, view))
         setStatus('Page preview ready.')
       } catch {
-        if (!abort.signal.aborted) setStatus('Could not preview this page. You can still use the field list.')
+        if (!abort.signal.aborted) setStatus(fallback)
       } finally {
         page?.cleanup()
-        await doc?.destroy().catch(() => {})
+        try { await doc?.destroy() } catch { /* The preview is optional. */ }
+        clearTimeout(timeout)
+        if (!disposed) onSettled(false)
       }
     })()
-    return () => { render?.cancel?.(); abort.abort(); if (target) { target.width = 0; target.height = 0 } }
-  }, [file, number, onPages])
+    return () => { disposed = true; clearTimeout(timeout); render?.cancel?.(); abort.abort(); if (target) { target.width = 0; target.height = 0 } }
+  }, [file, number, onPages, onSettled])
   return <>
     <div className="forms-preview-frame">
       <canvas ref={canvas} role="img" aria-label={`Original PDF page ${number}`}/>
@@ -104,6 +114,7 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   const [focused, setFocused] = useState('')
   const [page, setPage] = useState(1)
   const [pages, setPages] = useState(0)
+  const [previewPending, setPreviewPending] = useState(true)
   const [jobState, setJobState] = useState<JobState | null>(null)
   const [progress, setProgress] = useState<JobProgress>({ fraction: 0 })
   const [result, setResult] = useState<VerifiedOutput>()
@@ -116,10 +127,10 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   function adjust() {
     job.current = null
     session.resetSession()
-    setJobState(null); setResult(undefined); setFailure(undefined); setProgress({ fraction: 0 })
+    setPreviewPending(true); setJobState(null); setResult(undefined); setFailure(undefined); setProgress({ fraction: 0 })
   }
   function changeFiles(next: WorkspaceFile[]) {
-    adjust(); setFiles(next); setSource(undefined); setValues(new Map()); setPage(1); setPages(0); setFocused('')
+    adjust(); setFiles(next); setSource(undefined); setValues(new Map()); setPage(1); setPages(0); setPreviewPending(true); setFocused('')
   }
   const reset = () => changeFiles([])
   useEffect(() => {
@@ -162,7 +173,7 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   }
 
   function run() {
-    if (!selected || !edits.length || errors.size) return
+    if (!selected || !edits.length || errors.size || previewPending) return
     adjust()
     const next = runJob('fill-forms', { file: selected, edits }, async ({ file, edits }, ctx) => {
       ctx.reportProgress(0.25, 'Saving and checking form values…')
@@ -228,15 +239,15 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
         <section className="panel forms-preview" aria-label="Original form preview">
           <h2 className="panel-title">Original form preview</h2>
           <p className="panel-hint">Select an outlined field to jump to its control. Your edits appear in the field list and saved copy.</p>
-          {pages > 1 ? <label>Preview page <select value={page} onChange={event => setPage(Number(event.target.value))}>
+          {pages > 1 ? <label>Preview page <select value={page} onChange={event => { setPreviewPending(true); setPage(Number(event.target.value)) }}>
             {Array.from({ length: pages }, (_, i) => <option key={i} value={i + 1}>Page {i + 1}</option>)}
           </select></label> : null}
-          <FormPagePreview key={`${selected.id}:${page}`} file={selected} number={page} fields={fieldMap} onSelect={focusField} onPages={setPages} focused={focused}/>
+          <FormPagePreview key={`${selected.id}:${page}`} file={selected} number={page} fields={fieldMap} onSelect={focusField} onPages={setPages} onSettled={setPreviewPending} focused={focused}/>
         </section>
       </div> : null}
       <PreviewPanel title="Save an interactive copy" summary={edits.length ? `${edits.length} changed field${edits.length === 1 ? '' : 's'}. The original is unchanged.` : 'Fill one or more fields before saving a new copy.'}
-        actionLabel="Save filled PDF" onConfirm={run} onCancel={onExit} disabled={!edits.length || errors.size > 0}
-        disabledReason={errors.size ? 'Correct the highlighted fields before saving.' : 'At least one changed field is required.'}/>
+        actionLabel="Save filled PDF" onConfirm={run} onCancel={onExit} disabled={!edits.length || errors.size > 0 || previewPending}
+        disabledReason={errors.size ? 'Correct the highlighted fields before saving.' : edits.length ? 'Waiting for the preview to settle.' : 'At least one changed field is required.'}/>
     </> : null}
     {phase === 'processing' ? <ProcessingPanel label="Filling PDF form" progress={progress} onCancel={() => job.current?.cancel()}/> : null}
     {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={adjust} retryLabel="Adjust fields" onReset={reset} onContinue={onExit}/> : null}
