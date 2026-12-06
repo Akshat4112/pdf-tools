@@ -2,8 +2,8 @@ import { QUOTAS, toolError } from '../registry'
 import type { OrganizePlanEntry } from '../engines/pdflib'
 
 export interface EditorPage extends OrganizePlanEntry { id: number; rotation: number }
-export interface OrganizeState { pages: EditorPage[]; history: EditorPage[][]; nextId: number }
-export const EMPTY_ORGANIZE: OrganizeState = { pages: [], history: [], nextId: 1 }
+export interface OrganizeState { pages: EditorPage[]; history: EditorPage[][]; future: EditorPage[][]; nextId: number }
+export const EMPTY_ORGANIZE: OrganizeState = { pages: [], history: [], future: [], nextId: 1 }
 export const UNDO_LIMIT = 50
 export type OrganizeAction =
   | { type: 'load'; rotations: number[] }
@@ -13,6 +13,8 @@ export type OrganizeAction =
   | { type: 'delete'; ids: number[] }
   | { type: 'restore'; rotations: number[] }
   | { type: 'undo' }
+  | { type: 'redo' }
+  | { type: 'reverse' }
 
 export function initialPages(rotations: readonly number[]): EditorPage[] {
   return rotations.map((rotation, i) => ({ id: i + 1, sourcePage: i + 1, rotation }))
@@ -20,10 +22,14 @@ export function initialPages(rotations: readonly number[]): EditorPage[] {
 
 /** Immutable page identities keep duplicates independent. History holds plans, never PDF bytes. */
 export function organizeReducer(state: OrganizeState, action: OrganizeAction): OrganizeState {
-  if (action.type === 'load') return { pages: initialPages(action.rotations), history: [], nextId: action.rotations.length + 1 }
+  if (action.type === 'load') return { pages: initialPages(action.rotations), history: [], future: [], nextId: action.rotations.length + 1 }
   if (action.type === 'undo') {
     const pages = state.history.at(-1)
-    return pages ? { ...state, pages, history: state.history.slice(0, -1) } : state
+    return pages ? { ...state, pages, history: state.history.slice(0, -1), future: [...state.future, state.pages] } : state
+  }
+  if (action.type === 'redo') {
+    const pages = state.future.at(-1)
+    return pages ? { ...state, pages, history: [...state.history, state.pages].slice(-UNDO_LIMIT), future: state.future.slice(0, -1) } : state
   }
   let pages = state.pages
   let nextId = state.nextId
@@ -34,6 +40,11 @@ export function organizeReducer(state: OrganizeState, action: OrganizeAction): O
       pages = [...pages]
       const [page] = pages.splice(from, 1)
       pages.splice(action.to, 0, page)
+      break
+    }
+    case 'reverse': {
+      if (pages.length < 2) return state
+      pages = [...pages].reverse()
       break
     }
     case 'rotate': {
@@ -57,8 +68,9 @@ export function organizeReducer(state: OrganizeState, action: OrganizeAction): O
     }
     case 'restore': pages = initialPages(action.rotations); break
   }
-  if (planKey(pages) === planKey(state.pages)) return state
-  return { pages, nextId, history: [...state.history, state.pages].slice(-UNDO_LIMIT) }
+  // A reversal can move distinct duplicate instances even when their export values match.
+  if (action.type !== 'reverse' && planKey(pages) === planKey(state.pages)) return state
+  return { pages, nextId, history: [...state.history, state.pages].slice(-UNDO_LIMIT), future: [] }
 }
 
 export function planKey(plan: readonly OrganizePlanEntry[]): string {
