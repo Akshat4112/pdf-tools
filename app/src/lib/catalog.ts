@@ -64,6 +64,7 @@ const CATEGORY_BY_TOOL: Record<string, CategoryId> = {
   crop: 'page-edits',
   'print-layout': 'page-edits',
   'fill-forms': 'page-edits',
+  'resize-pages': 'page-edits',
   'page-numbers': 'page-edits',
   watermark: 'page-edits',
 }

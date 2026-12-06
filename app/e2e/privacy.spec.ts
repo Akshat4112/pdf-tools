@@ -53,7 +53,7 @@ async function run(page: Page, route: string) {
   if (route === 'watermark' || route === 'page-numbers') await expect(page.getByText('Preview ready', { exact: true })).toBeVisible()
   const actions: Record<string, string> = { merge: 'Merge PDFs', split: 'Split PDF', rotate: 'Create rotated copy', organize: 'Create organized copy',
     'extract-pages': 'Extract pages', 'delete-pages': 'Create copy without selected pages', 'images-to-pdf': 'Create PDF',
-    'fill-forms': 'Save filled PDF', crop: 'Crop PDF', 'print-layout': 'Create printable PDF', 'pdf-to-jpg': 'Create images', 'pdf-to-png': 'Create images', 'pdf-to-text': 'Export text', 'page-numbers': 'Apply page numbers', watermark: 'Apply watermark' }
+    'fill-forms': 'Save filled PDF', crop: 'Crop PDF', 'resize-pages': 'Create PDF', 'print-layout': 'Create printable PDF', 'pdf-to-jpg': 'Create images', 'pdf-to-png': 'Create images', 'pdf-to-text': 'Export text', 'page-numbers': 'Apply page numbers', watermark: 'Apply watermark' }
   await expect(page.getByRole('button', { name: actions[route], exact: true })).toBeEnabled()
   await page.getByRole('button', { name: actions[route], exact: true }).click()
   await expect(page.getByRole('region', { name: 'Results', exact: true })).toBeVisible()
