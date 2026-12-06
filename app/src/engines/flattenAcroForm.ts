@@ -192,7 +192,7 @@ async function pixels(page: PDFPageProxy, scale: number): Promise<Uint8ClampedAr
   const canvas = typeof document === 'undefined' ? new OffscreenCanvas(w, h) : document.createElement('canvas')
   canvas.width = w; canvas.height = h
   const context = canvas.getContext('2d')
-  if (!context) throw invalidOutput()
+  if (!context || !('getImageData' in context)) throw invalidOutput()
   try {
     await page.render({ canvas, canvasContext: context, viewport, background: '#ffffff' } as unknown as Parameters<PDFPageProxy['render']>[0]).promise
     return context.getImageData(0, 0, w, h).data
