@@ -1,6 +1,7 @@
 /* PT-UI-003: one document-independent footer for every static and interactive route.
    Language follows document.documentElement.lang (existing in-memory locale switch). */
-html:not(:lang(de)) .fl-footer-de, html:lang(de) .fl-footer-en { display: none; }
+html:not(:lang(de)) .fl-footer-de, html:lang(de) .fl-footer-en,
+html:not(:lang(es)) .fl-footer-es, html:lang(es) .fl-footer-en { display: none; }
 .fl-site-footer { background:var(--fl-surface); color:var(--fl-text); border-top:1px solid var(--fl-line); margin-top:32px; }
 .fl-footer-inner { width:100%; max-width:1128px; margin-inline:auto; padding:36px 24px 22px; }
 .fl-footer-primary { display:grid; grid-template-columns:minmax(190px,1fr) minmax(0,2fr); gap:24px 48px; }

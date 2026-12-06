@@ -5,6 +5,7 @@ import { CATALOG_META, INFO_PAGE_META, NOT_FOUND_META, PUBLIC_PAGES, SHARE_IMAGE
 import { TOOLS } from '../registry'
 import { GERMAN_MERGE_META } from '../lib/germanMergeMeta'
 import { GERMAN_SPLIT_META } from '../lib/germanSplitMeta'
+import { spanishMeta } from '../lib/spanishPilot'
 import { GERMAN_TOOL_SEO } from '../lib/germanToolSeo'
 
 describe('PT-SEO-005 public metadata', () => {
@@ -12,15 +13,16 @@ describe('PT-SEO-005 public metadata', () => {
     const base = '<head><title>Old</title></head><body>Public content</body>'
     expect(GERMAN_MERGE_META.title).toBe(GERMAN_TOOL_SEO.merge.title)
     expect(GERMAN_MERGE_META.description).toBe(GERMAN_TOOL_SEO.merge.description)
-    for (const meta of [toolPageMeta(TOOLS.find(tool => tool.id === 'merge')!), GERMAN_MERGE_META]) {
+    for (const meta of [toolPageMeta(TOOLS.find(tool => tool.id === 'merge')!), GERMAN_MERGE_META, spanishMeta('/merge')!]) {
       const html = withPageMetadata(base, meta)
       expect(html).toContain('hreflang="en" href="https://akshat4112.github.io/pdf-tools/merge/"')
       expect(html).toContain('hreflang="de" href="https://akshat4112.github.io/pdf-tools/de/merge/"')
+      expect(html).toContain('hreflang="es" href="https://akshat4112.github.io/pdf-tools/es/merge/"')
       expect(html).toContain('hreflang="x-default" href="https://akshat4112.github.io/pdf-tools/merge/"')
       expect(html).toContain(`rel="canonical" href="${meta.canonical}"`)
       const repeated = withPageMetadata(html, meta)
       expect(repeated.match(/rel="canonical"/g)).toHaveLength(1)
-      expect(repeated.match(/rel="alternate"/g)).toHaveLength(3)
+      expect(repeated.match(/rel="alternate"/g)).toHaveLength(4)
       expect(repeated).toContain(`rel="canonical" href="${meta.canonical}"`)
     }
     const rotate = toolPageMeta(TOOLS.find(tool => tool.id === 'rotate')!)
@@ -32,13 +34,14 @@ describe('PT-SEO-005 public metadata', () => {
     const base = '<head><title>Old</title></head>'
     expect(GERMAN_SPLIT_META.title).toBe(GERMAN_TOOL_SEO.split.title)
     expect(GERMAN_SPLIT_META.description).toBe(GERMAN_TOOL_SEO.split.description)
-    for (const meta of [toolPageMeta(TOOLS.find(tool => tool.id === 'split')!), GERMAN_SPLIT_META]) {
+    for (const meta of [toolPageMeta(TOOLS.find(tool => tool.id === 'split')!), GERMAN_SPLIT_META, spanishMeta('/split')!]) {
       const html = withPageMetadata(withPageMetadata(base, GERMAN_MERGE_META), meta)
       expect(html).toContain(`rel="canonical" href="${meta.canonical}"`)
       expect(html).toContain('hreflang="en" href="https://akshat4112.github.io/pdf-tools/split/"')
       expect(html).toContain('hreflang="de" href="https://akshat4112.github.io/pdf-tools/de/split/"')
+      expect(html).toContain('hreflang="es" href="https://akshat4112.github.io/pdf-tools/es/split/"')
       expect(html).toContain('hreflang="x-default" href="https://akshat4112.github.io/pdf-tools/split/"')
-      expect(html.match(/rel="alternate"/g)).toHaveLength(3)
+      expect(html.match(/rel="alternate"/g)).toHaveLength(4)
       expect(html).not.toContain('/merge/')
     }
   })

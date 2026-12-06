@@ -221,7 +221,7 @@ export function FileSelection({
       ) : (
         <>
           <p className="workspace-count" role="status">
-            {validCount} {locale === 'de' ? 'von' : 'of'} {files.length} {locale === 'de' ? (files.length === 1 ? 'Datei bereit' : 'Dateien bereit') : `file${files.length === 1 ? '' : 's'} ready`}
+            {validCount} {locale === 'de' ? 'von' : t('of')} {files.length} {locale === 'de' ? (files.length === 1 ? 'Datei bereit' : 'Dateien bereit') : t(files.length === 1 ? 'file ready' : 'files ready')}
             {hasErrors ? t(' — remove files marked with errors') : ''}
           </p>
           <ul className="file-list">

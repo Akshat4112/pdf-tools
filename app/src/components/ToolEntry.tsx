@@ -17,7 +17,7 @@ import { breadcrumbHtml, hubForTool } from '../lib/categoryHubs'
  */
 
 import type { ToolDefinition } from '../registry'
-import { hasGermanPage } from '../lib/localizedRoutes'
+import { hasGermanPage, hasPublishedLocale, localizedPath } from '../lib/localizedRoutes'
 const named = <M, P extends object>(load: () => Promise<M>, pick: (module: M) => ComponentType<P>) =>
   lazy(async () => ({ default: pick(await load()) }))
 const FillFormsTool = lazy(() => import('./FillFormsTool'))
@@ -31,6 +31,7 @@ const GermanExtractGuide = lazy(() => import('./GermanExtractGuide'))
 const GermanOrganizeGuide = lazy(() => import('./GermanOrganizeGuide'))
 const GermanImagesToPdfGuide = lazy(() => import('./GermanImagesToPdfGuide'))
 const GermanPdfToJpgGuide = lazy(() => import('./GermanPdfToJpgGuide'))
+const SpanishToolGuide = lazy(() => import('./SpanishToolGuide'))
 const EnglishToolGuide = lazy(() => import('./EnglishToolGuide'))
 const SplitTool = named(() => import('./SplitTool'), module => module.SplitTool)
 const PageSelectionTool = named(() => import('./PageSelectionTool'), module => module.PageSelectionTool)
@@ -69,10 +70,11 @@ const germanGuides = {
 export function ToolEntry({ tool, onExit }: { tool: ToolDefinition; onExit: () => void }) {
   const { t, locale } = useLocale()
   const germanTool = locale === 'de' && hasGermanPage(tool.route)
+  const spanishTool = locale === 'es' && hasPublishedLocale(tool.route, 'es')
   const GermanGuide = germanTool ? germanGuides[tool.id as keyof typeof germanGuides] : undefined
   return <main tabIndex={-1} id="main-content" className="tool-workspace">
     <div className="workspace-context">
-      {germanTool ? <nav className="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="/pdf-tools/de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">{t(tool.title)}</span></nav>
+      {germanTool || spanishTool ? <nav className="workspace-breadcrumb" aria-label={germanTool ? 'Brotkrumennavigation' : t('Breadcrumbs')}><a href={localizedPath('/', locale)}>{germanTool ? 'Alle PDF-Werkzeuge' : t('All tools')}</a><span aria-hidden="true">/</span><span aria-current="page">{t(tool.title)}</span></nav>
         : <div dangerouslySetInnerHTML={{ __html: breadcrumbHtml(hubForTool(tool), tool) }} />}
       {tool.implemented ? <details className="workspace-help">
         <summary>{t("How to use this tool")}</summary>
@@ -85,8 +87,8 @@ export function ToolEntry({ tool, onExit }: { tool: ToolDefinition; onExit: () =
         <ToolContent tool={tool} onExit={onExit} />
       </Suspense>
     </ToolLoadBoundary>
-    {tool.implemented ? <ToolLoadBoundary key={`${tool.id}:${germanTool ? 'de' : 'en'}`} title={t('Usage guidance')} onExit={onExit} subject="guide" headingLevel={2}>
-      <Suspense fallback={null}>{GermanGuide ? <GermanGuide /> : <EnglishToolGuide tool={tool} />}</Suspense>
+    {tool.implemented ? <ToolLoadBoundary key={`${tool.id}:${locale}`} title={t('Usage guidance')} onExit={onExit} subject="guide" headingLevel={2}>
+      <Suspense fallback={null}>{GermanGuide ? <GermanGuide /> : spanishTool ? <SpanishToolGuide path={tool.route} /> : <EnglishToolGuide tool={tool} />}</Suspense>
     </ToolLoadBoundary> : null}
   </main>
 }

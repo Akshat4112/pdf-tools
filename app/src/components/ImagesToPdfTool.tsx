@@ -57,6 +57,7 @@ const IMAGE_LABELS_DE = {
 export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
   const { t: baseT, locale } = useLocale()
   const german = locale === 'de'
+  const spanish = locale === 'es'
   const t = (message: string) => german ? (IMAGES_TO_PDF_DE[message] ?? baseT(localizeImagePdfFeedback(message))) : baseT(message)
   const tool = getTool('images-to-pdf')
   const [files, setFiles] = useState<ImageFile[]>([])
@@ -132,8 +133,8 @@ export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
   return <div className="tool-screen images-to-pdf-tool">
     <header className="tool-header"><h1 className="tool-heading">{t(tool.title)}</h1><p className="tool-subtitle">{t(tool.description)}</p></header>
     {phase === 'configure' ? <>
-      <FileSelection expected="jpeg" multiple files={files} onChange={changeFiles} labels={german ? IMAGE_LABELS_DE : IMAGE_LABELS} formatError={german ? localizeImagePdfFeedback : undefined} maxFiles={QUOTAS.maxPages} maxTotalBytes={IMAGE_LIMITS.totalBytes} />
-      {layout.count ? <section className="panel" aria-label={german ? 'Einstellungen für PDF-Seiten' : 'Image page settings'}>
+      <FileSelection expected="jpeg" multiple files={files} onChange={changeFiles} labels={german ? IMAGE_LABELS_DE : spanish ? { ...IMAGE_LABELS, remove: 'Remove this image' } : IMAGE_LABELS} formatError={german ? localizeImagePdfFeedback : undefined} maxFiles={QUOTAS.maxPages} maxTotalBytes={IMAGE_LIMITS.totalBytes} />
+      {layout.count ? <section className="panel" aria-label={german ? 'Einstellungen für PDF-Seiten' : t('Image page settings')}>
         <h2 className="panel-title">{t("Set up your pages")}</h2>
         <p className="panel-summary">{t("One image per page, in the order above. Use the arrows to move images earlier or later.")}</p>
         <div className="image-settings-grid">
@@ -148,26 +149,26 @@ export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
           </select></label>
           <label htmlFor="image-margin">{t("Margins (points)")}<input id="image-margin" type="number" inputMode="decimal" min="0" step="any" value={marginText} aria-invalid={Boolean(layout.error?.code === 'E-CONFIG-01')} aria-describedby="image-layout-help image-layout-status" onChange={e => { setMarginText(e.target.value); updateOptions({ marginPt: e.target.value.trim() ? Number(e.target.value) : NaN }) }} /></label>
           {options.pageSize === 'original' ? <label htmlFor="image-dpi">{t("Original size DPI")}<select id="image-dpi" value={options.dpi} onChange={e => updateOptions({ dpi: Number(e.target.value) as ImagePdfOptions['dpi'] })}>
-            {QUOTAS.renderDpis.map(dpi => <option key={dpi} value={dpi}>{dpi} DPI</option>)}
+            {QUOTAS.renderDpis.map(dpi => <option key={dpi} value={dpi}>{dpi} {spanish ? 'PPP' : 'DPI'}</option>)}
           </select></label> : null}
         </div>
-        <p id="image-layout-help" className="panel-hint">{german ? '72 Punkte = 1 Zoll. Die automatische Ausrichtung berücksichtigt die Kameradrehung. Die Originalgröße verwendet die DPI-Einstellung und Seitenränder. Einpassen zeigt das ganze Bild, Füllen schneidet Ränder ab.' : '72 points = 1 inch. Auto orientation honors camera rotation. Original size uses the selected DPI plus margins. Fit keeps the whole image; Fill crops the center to the area inside the margins.'}</p>
+        <p id="image-layout-help" className="panel-hint">{german ? '72 Punkte = 1 Zoll. Die automatische Ausrichtung berücksichtigt die Kameradrehung. Die Originalgröße verwendet die DPI-Einstellung und Seitenränder. Einpassen zeigt das ganze Bild, Füllen schneidet Ränder ab.' : t('72 points = 1 inch. Auto orientation honors camera rotation. Original size uses the selected DPI plus margins. Fit keeps the whole image; Fill crops the center to the area inside the margins.')}</p>
         <p className="panel-hint">{t("Transparent areas and page margins are white. Color profiles may look different in the PDF.")}</p>
-        <p id="image-layout-status" className="page-selection-status" role={layout.error ? 'alert' : 'status'}>{layout.error ? t(layout.error.message) : german ? `${layout.count} Bilder → ${layout.count} Seiten` : `${layout.count} image${layout.count === 1 ? '' : 's'} → ${layout.count} page${layout.count === 1 ? '' : 's'}`}</p>
+        <p id="image-layout-status" className="page-selection-status" role={layout.error ? 'alert' : 'status'}>{layout.error ? t(layout.error.message) : german ? `${layout.count} Bilder → ${layout.count} Seiten` : spanish ? `${layout.count} ${layout.count === 1 ? 'imagen → 1 página' : `imágenes → ${layout.count} páginas`}` : `${layout.count} image${layout.count === 1 ? '' : 's'} → ${layout.count} page${layout.count === 1 ? '' : 's'}`}</p>
       </section> : null}
-      {visible.length ? <section className="panel" aria-label={german ? 'Vorschau des Seitenlayouts' : 'Page layout previews'}>
+      {visible.length ? <section className="panel" aria-label={german ? 'Vorschau des Seitenlayouts' : t('Page layout previews')}>
         <h2 className="panel-title">{t("Page layout preview")}</h2>
         <p className="panel-summary">{t("The preview uses your page size, margins, fit and image orientation. Review every page before creating your PDF.")}</p>
         <ImageLayoutPreviews key={previewKey} items={visible} onError={previewError} locale={locale} />
-        <nav className="page-pagination" aria-label={german ? 'Bildvorschau-Seiten' : 'Image preview pages'}>
+        <nav className="page-pagination" aria-label={german ? 'Bildvorschau-Seiten' : t('Image preview pages')}>
           <button type="button" className="btn-ghost" disabled={start === 0} onClick={() => setViewStart(start - PER_VIEW)}>{t("Previous images")}</button>
-          <span>{german ? 'Seiten' : 'Pages'} {start + 1}–{Math.min(start + PER_VIEW, layout.items.length)} {german ? 'von' : 'of'} {layout.items.length}</span>
+          <span>{german ? 'Seiten' : t('Pages')} {start + 1}–{Math.min(start + PER_VIEW, layout.items.length)} {german ? 'von' : t('of')} {layout.items.length}</span>
           <button type="button" className="btn-ghost" disabled={start + PER_VIEW >= layout.items.length} onClick={() => setViewStart(start + PER_VIEW)}>{t("Next images")}</button>
         </nav>
       </section> : null}
-      <PreviewPanel title={t('Create your PDF')} summary={canRun ? (german ? `Aus ${layout.count} Bildern wird eine PDF mit ${layout.count} Seiten erstellt.` : `${layout.count} image${layout.count === 1 ? '' : 's'} will become one ${layout.count}-page PDF.`) : (german ? 'Wähle JPG- oder PNG-Bilder sowie gültige Seiteneinstellungen aus.' : 'Choose JPG or PNG images and valid page settings to continue.')}
-        details={canRun ? [german ? `Ausgabereihenfolge: ${layout.items.map(item => item.displayName).join(' → ')}` : `Output order: ${layout.items.map(item => item.displayName).join(' → ')}`, ...(files.some(file => file.error) ? [german ? 'Bilder mit Fehlern werden ausgelassen. Entferne oder ersetze sie.' : 'Files marked with errors are left out. Remove them or choose a replacement.'] : []), german ? 'Deine Originalbilder bleiben unverändert. Die Verarbeitung erfolgt auf deinem Gerät.' : 'Your original images stay untouched. Processing stays on your device.'] : undefined}
-        actionLabel={t('Create PDF')} onConfirm={run} onCancel={onExit} disabled={!canRun} disabledReason={layout.error ? t(layout.error.message) : german ? 'Noch keine gültigen Bilder ausgewählt.' : 'No valid images selected yet.'} />
+      <PreviewPanel title={t('Create your PDF')} summary={canRun ? (german ? `Aus ${layout.count} Bildern wird eine PDF mit ${layout.count} Seiten erstellt.` : spanish ? (layout.count === 1 ? 'Se creará un PDF de una página a partir de una imagen.' : `Se creará un PDF de ${layout.count} páginas a partir de ${layout.count} imágenes.`) : `${layout.count} image${layout.count === 1 ? '' : 's'} will become one ${layout.count}-page PDF.`) : (german ? 'Wähle JPG- oder PNG-Bilder sowie gültige Seiteneinstellungen aus.' : t('Choose JPG or PNG images and valid page settings to continue.'))}
+        details={canRun ? [german ? `Ausgabereihenfolge: ${layout.items.map(item => item.displayName).join(' → ')}` : `${spanish ? 'Orden del PDF' : 'Output order'}: ${layout.items.map(item => item.displayName).join(' → ')}`, ...(files.some(file => file.error) ? [german ? 'Bilder mit Fehlern werden ausgelassen. Entferne oder ersetze sie.' : t('Files marked with errors are left out. Remove them or choose a replacement.')] : []), german ? 'Deine Originalbilder bleiben unverändert. Die Verarbeitung erfolgt auf deinem Gerät.' : t('Your original images stay untouched. Processing stays on your device.')] : undefined}
+        actionLabel={t('Create PDF')} onConfirm={run} onCancel={onExit} disabled={!canRun} disabledReason={layout.error ? t(layout.error.message) : german ? 'Noch keine gültigen Bilder ausgewählt.' : t('No valid images selected yet.')} />
     </> : null}
     {phase === 'processing' ? <ProcessingPanel label={t('Creating your PDF')} progress={german && progress.detail ? { ...progress, detail: localizeImagePdfFeedback(progress.detail) } : progress} onCancel={() => job.current?.cancel()} /> : null}
     {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={resetJob} retryLabel={t('Adjust settings')} onReset={reset} onContinue={onExit} /> : null}
