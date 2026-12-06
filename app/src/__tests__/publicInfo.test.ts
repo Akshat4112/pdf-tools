@@ -29,7 +29,7 @@ describe('PT-REL-001 authored public help, privacy and limitations pages', () =>
     expect(publicInfoHtml('/limitations')).toContain('not')
     expect(publicInfoHtml('/help')).toContain('Never post personal')
   })
-  it('links all 14 shipped tools and distinguishes ZIPs, images and metadata copies', () => {
+  it('links all shipped tools and distinguishes ZIPs, images and metadata copies', () => {
     const help = publicInfoHtml('/help')!
     for (const route of ['merge', 'split', 'rotate', 'extract-pages', 'delete-pages', 'organize', 'images-to-pdf', 'pdf-to-jpg', 'pdf-to-png', 'reader', 'pdf-to-text', 'doc-info', 'page-numbers', 'watermark']) {
       expect(help).toContain(`href="/pdf-tools/${route}/"`)

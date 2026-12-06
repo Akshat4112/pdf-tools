@@ -19,6 +19,7 @@ import { breadcrumbHtml, hubForTool } from '../lib/categoryHubs'
 import type { ToolDefinition } from '../registry'
 import { SITE_BASE } from '../lib/seo'
 import { hasGermanPage } from '../lib/localizedRoutes'
+const CropTool = lazy(() => import('./CropTool'))
 const MergeTool = lazy(() => import('./MergeTool').then(module => ({ default: module.MergeTool })))
 const GermanMergeGuide = lazy(() => import('./GermanMergeGuide'))
 const GermanSplitGuide = lazy(() => import('./GermanSplitGuide'))
@@ -68,6 +69,8 @@ function ToolContent({ tool, onExit }: { tool: ToolDefinition; onExit: () => voi
   if (tool.implemented) {
     // mounted workspaces per tool id — one case per shipped PT-CORE interface
     switch (tool.id) {
+      case 'crop':
+        return <CropTool onExit={onExit} />
       case 'doc-info':
         return <DocumentInfoTool onExit={onExit} />
       case 'page-numbers':

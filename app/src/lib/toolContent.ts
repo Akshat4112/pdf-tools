@@ -211,7 +211,15 @@ export const TOOL_CONTENT = {
       "question": "Do metadata and signature indicators prove authenticity?",
       "answer": "No. Supplied metadata may be inaccurate or incomplete. A signature indicator is not cryptographic validation of identity, certificate trust or document integrity."
     }
-  }
+  },
+  crop: {
+    intro: 'Crop PDF changes the visible edges of selected pages. It saves a new copy and leaves the original alone.',
+    steps: ['Open a PDF and choose all pages or enter a page range.', 'Enter margins in points from the visible top, right, bottom and left edges, then check the outline and dimensions in the preview.', 'Crop and download the new PDF. Reopen it and check the visible area on your selected pages.'],
+    formats: 'PDF in, PDF out. Files with detected signature indicators are not eligible.',
+    limit: 'Up to 50 MiB and 300 PDF pages. At least 1 pt must remain along each dimension on every selected page.',
+    example: 'To hide a 24 pt top margin only on pages 2 and 4, choose Selected pages, enter 2, 4 and set Top to 24 while leaving the other margins at zero.',
+    faq: { question: 'Does cropping permanently remove information?', answer: 'No. Cropping changes the visible area. Hidden text, images and other content may still be recovered. Do not rely on it for redaction.' },
+  },
 } as const satisfies Record<ToolId, { intro: string; steps: readonly string[]; formats: string; limit: string; example: string; faq: { question: string; answer: string } }>
 
 export const LOCAL_PROCESSING = 'Document processing happens in this browser; files are not uploaded for conversion. The site and its assets are downloaded from the host, which can receive ordinary connection information such as your IP address. This is not a promise of anonymity. Use Start over or leave the tool to clear its working state; downloads you save remain on your device.'

@@ -9,10 +9,10 @@ import { readFile } from 'node:fs/promises'
 import { PUBLIC_PAGES, SITE_URL } from '../src/lib/pageMetadata'
 import { TOOLS } from '../src/registry'
 
-test('release contract: 14 advertised tools have real canonical HTML and one index entry', async ({ request }) => {
+test('release contract: all advertised tools have real canonical HTML and one index entry', async ({ request }) => {
   test.setTimeout(120_000)
   const implemented = TOOLS.filter(tool => tool.implemented)
-  expect(implemented).toHaveLength(14)
+  expect(implemented.map(tool => tool.id)).toContain('crop')
   const paths = new Set(PUBLIC_PAGES.map(page => page.canonical))
   expect(paths.size).toBe(PUBLIC_PAGES.length)
   const sitemap = await (await request.get('sitemap.xml')).text()

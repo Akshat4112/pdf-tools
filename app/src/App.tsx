@@ -7,7 +7,7 @@ import { ToolLoadBoundary, ToolLoading } from './components/ToolLoadBoundary'
 const GuidePage = lazy(() => import('./components/GuidePage').then(module => ({ default: module.GuidePage })))
 const GermanCatalogPage = lazy(() => import('./components/GermanCatalogPage'))
 import { ToolCatalog } from './components/ToolCatalog'
-import { ToolEntry } from './components/ToolEntry'
+const ToolEntry = lazy(() => import('./components/ToolEntry').then(module => ({ default: module.ToolEntry })))
 import { NotFound } from './components/NotFound'
 import { usePathRoute, href } from './router'
 import { TOOLS, toolByRoute } from './registry'
@@ -50,7 +50,11 @@ function App() {
     return (
       <div className="shell">
         <SiteHeader key={route.path} />
-        <ToolEntry tool={activeTool} onExit={() => navigate(route.locale === 'de' ? '/de/' : '/')} />
+        <ToolLoadBoundary key={route.path} title={t(activeTool.title)} onExit={() => navigate(route.locale === 'de' ? '/de/' : '/')}>
+          <Suspense fallback={<main id="main-content"><ToolLoading title={t(activeTool.title)} onExit={() => navigate(route.locale === 'de' ? '/de/' : '/')} /></main>}>
+            <ToolEntry tool={activeTool} onExit={() => navigate(route.locale === 'de' ? '/de/' : '/')} />
+          </Suspense>
+        </ToolLoadBoundary>
       </div>
     )
   }

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
+import { TOOLS } from '../src/registry'
 import { SITE_URL } from '../src/lib/pageMetadata'
 
 const approvedGermanTools = ['merge', 'split', 'rotate', 'delete-pages', 'extract-pages', 'organize', 'images-to-pdf', 'pdf-to-jpg'] as const
@@ -27,7 +28,7 @@ test('PT-SEO-010: German catalog and eight approved tool routes appear in the si
   await expect(page.getByRole('heading', { name: 'PDF-Tools direkt im Browser verwenden' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'de')
   await expect(page.locator('select[aria-label="Sprache"]')).toHaveValue('de')
-  await expect(page.locator('.hub-tool-list a')).toHaveCount(14)
+  await expect(page.locator('.hub-tool-list a')).toHaveCount(TOOLS.filter(tool => tool.implemented).length)
   await page.locator('select[aria-label="Sprache"]').selectOption('en')
   await expect(page).toHaveURL('http://127.0.0.1:4178/pdf-tools/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')

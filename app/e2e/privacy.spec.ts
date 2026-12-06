@@ -42,6 +42,7 @@ async function run(page: Page, route: string) {
     await page.getByRole('textbox', { name: route === 'extract-pages' ? 'Pages to extract' : 'Pages to remove', exact: true }).fill('1')
     if (route === 'delete-pages') await page.locator('.page-delete-confirmation input').check()
   }
+  if (route === 'crop') await page.getByLabel('Top margin (pt)', { exact: true }).fill('10')
   if (route === 'split') await page.getByLabel('Ranges (comma separated)', { exact: true }).fill('1, 2')
   if (route === 'watermark') {
     await page.getByLabel('Watermark text', { exact: true }).fill(TEXT)
@@ -50,7 +51,7 @@ async function run(page: Page, route: string) {
   if (route === 'watermark' || route === 'page-numbers') await expect(page.getByText('Preview ready', { exact: true })).toBeVisible()
   const actions: Record<string, string> = { merge: 'Merge PDFs', split: 'Split PDF', rotate: 'Create rotated copy', organize: 'Create organized copy',
     'extract-pages': 'Extract pages', 'delete-pages': 'Create copy without selected pages', 'images-to-pdf': 'Create PDF',
-    'pdf-to-jpg': 'Create images', 'pdf-to-png': 'Create images', 'pdf-to-text': 'Export text', 'page-numbers': 'Apply page numbers', watermark: 'Apply watermark' }
+    crop: 'Crop PDF', 'pdf-to-jpg': 'Create images', 'pdf-to-png': 'Create images', 'pdf-to-text': 'Export text', 'page-numbers': 'Apply page numbers', watermark: 'Apply watermark' }
   await expect(page.getByRole('button', { name: actions[route], exact: true })).toBeEnabled()
   await page.getByRole('button', { name: actions[route], exact: true }).click()
   await expect(page.getByRole('region', { name: 'Results', exact: true })).toBeVisible()

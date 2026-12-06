@@ -6,7 +6,7 @@
  * The UI renders the catalog from this registry; engines are looked up by ID.
  *
  * Rules encoded here (from spec chain):
- * - PT-PD-001 §2: only the 14 R1 capabilities are exposed; anything else must
+ * - PT-PD-001 §2: only verified capabilities are exposed; future work must
  *   not appear as an enabled entry.
  * - PT-PD-002 §5: error taxonomy codes E-* are the only failure vocabulary.
  * - PT-SP-002 §3: measured quotas (initial values, UI displays them).
@@ -17,7 +17,7 @@
 export type ToolId =
   | 'merge' | 'split' | 'rotate' | 'delete-pages' | 'extract-pages'
   | 'organize' | 'images-to-pdf' | 'pdf-to-jpg' | 'pdf-to-png'
-  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info'
+  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop'
 
 export type EngineId = 'pdfjs' | 'pdflib' | 'zip' | 'fflate'
 
@@ -201,6 +201,12 @@ export const TOOLS: readonly ToolDefinition[] = [
     readOnly: false, route: '/doc-info',
     category: 'view',
     implemented: true,
+  },
+  {
+    id: 'crop', featureId: 'PT-EDIT-009', title: 'Crop PDF',
+    description: 'Trim the visible edges of selected PDF pages without deleting content.',
+    acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
+    readOnly: false, route: '/crop', category: 'organize', implemented: true,
   },
 ] as const
 

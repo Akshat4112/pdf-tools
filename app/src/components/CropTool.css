@@ -1,0 +1,5 @@
+.crop-preview-frame { position: relative; width: fit-content; max-width: 100%; overflow: hidden; margin: 0 auto; }
+.crop-preview-frame canvas { display: block; max-width: 100%; height: auto; }
+.crop-preview-outline { position: absolute; outline: 2px solid #08796d; box-shadow: 0 0 0 1000px rgb(0 0 0 / 58%); pointer-events: none; }
+.crop-settings label { min-width: 0; }
+.crop-settings :is(input, select) { width: 100%; min-width: 0; }

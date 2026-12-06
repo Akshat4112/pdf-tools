@@ -14,8 +14,8 @@ describe('public tool guides', () => {
   })
   it('covers shipped routes with distinct explanations and examples', () => {
     expect(Object.keys(TOOL_CONTENT).sort()).toEqual(TOOLS.filter(t => t.implemented).map(t => t.id).sort())
-    expect(new Set(Object.values(TOOL_CONTENT).map(c => c.intro)).size).toBe(14)
-    expect(new Set(Object.values(TOOL_CONTENT).map(c => c.example)).size).toBe(14)
+    expect(new Set(Object.values(TOOL_CONTENT).map(c => c.intro)).size).toBe(TOOLS.filter(t => t.implemented).length)
+    expect(new Set(Object.values(TOOL_CONTENT).map(c => c.example)).size).toBe(TOOLS.filter(t => t.implemented).length)
   })
   it('clarifies Split custom ranges and routes single excerpts to Extract pages', () => {
     const html = toolArticleHtml('split', 'Split PDF')

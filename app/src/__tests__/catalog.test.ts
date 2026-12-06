@@ -17,13 +17,13 @@ describe('catalog categories (PT-UX-001)', () => {
     }
   })
 
-  it('all 14 tools are covered by the category map', () => {
+  it('all tools are covered by the category map', () => {
     const ids = new Set(TOOLS.map((t) => t.id))
-    expect(ids.size).toBe(14)
+    expect(ids.size).toBe(TOOLS.length)
     // no tool missing: every category section has at least one tool
     const grouped = groupByCategory([...TOOLS])
     const covered = grouped.reduce((n, g) => n + g.tools.length, 0)
-    expect(covered).toBe(14)
+    expect(covered).toBe(TOOLS.length)
   })
 
   it('groupByCategory preserves registry order within groups', () => {
@@ -37,8 +37,8 @@ describe('catalog categories (PT-UX-001)', () => {
 
 describe('catalog search (PT-UX-001 acceptance: search tests)', () => {
   it('empty query returns all tools', () => {
-    expect(searchTools('')).toHaveLength(14)
-    expect(searchTools('   ')).toHaveLength(14)
+    expect(searchTools('')).toHaveLength(TOOLS.length)
+    expect(searchTools('   ')).toHaveLength(TOOLS.length)
   })
 
   it('finds by title word', () => {

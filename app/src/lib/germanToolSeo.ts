@@ -88,6 +88,13 @@ export const GERMAN_PDF_TO_JPG_COPY: GermanToolSeoCopy = {
 }
 
 export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
+  crop: {
+    title: 'PDF-Seiten zuschneiden — PDF Tools',
+    heading: 'Sichtbare PDF-Seitenränder zuschneiden',
+    description: 'Schneide sichtbare Ränder ausgewählter PDF-Seiten im Browser zu und speichere eine neue Kopie.',
+    steps: ['PDF öffnen und Zielseiten auswählen.', 'Ränder einstellen und Vorschau prüfen.', 'Zugeschnittene PDF-Kopie herunterladen.'],
+    limitation: 'Zuschneiden ist keine sichere Schwärzung. Verborgene Inhalte können wiederhergestellt werden.',
+  },
   merge: GERMAN_MERGE_COPY,
   split: GERMAN_SPLIT_COPY,
   rotate: GERMAN_ROTATE_COPY,

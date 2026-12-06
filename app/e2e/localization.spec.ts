@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { TOOLS } from '../src/registry'
 
 test('PT-UX-005 / PT-SEO-010: catalog and Merge languages use real URLs', async ({ page }) => {
   await page.goto('./')
@@ -8,7 +9,7 @@ test('PT-UX-005 / PT-SEO-010: catalog and Merge languages use real URLs', async 
   await expect(page.locator('html')).toHaveAttribute('lang', 'de')
   await expect(page.getByRole('heading', { level: 1, name: 'PDF-Tools direkt im Browser verwenden' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Verfügbare PDF-Werkzeuge' })).toBeVisible()
-  await expect(page.locator('.hub-tool-list a')).toHaveCount(14)
+  await expect(page.locator('.hub-tool-list a')).toHaveCount(TOOLS.filter(tool => tool.implemented).length)
   await page.locator('.hub-tool-list a[href="/pdf-tools/de/merge/"]').click()
   await expect(page).toHaveURL(/\/pdf-tools\/de\/merge\/$/)
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://akshat4112.github.io/pdf-tools/de/merge/')

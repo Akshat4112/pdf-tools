@@ -10,6 +10,7 @@ export { GERMAN_CATALOG_META } from './germanCatalogMeta.ts'
  */
 
 const germanTitles: Record<ToolId, string> = {
+  crop: 'PDF-Seiten zuschneiden',
   merge: 'PDFs zusammenfügen',
   split: 'PDF teilen',
   rotate: 'PDF drehen',
@@ -28,6 +29,7 @@ const germanTitles: Record<ToolId, string> = {
 
 /** All strings below are authored public copy; never insert document text. */
 const descriptions: Record<ToolId, string> = {
+  crop: 'Sichtbare Seitenränder in einer PDF-Kopie zuschneiden. Verborgene Inhalte bleiben erhalten.',
   merge: 'Mehrere PDFs in der gewünschten Reihenfolge zu einer Datei verbinden.',
   split: 'Ein PDF nach Seitenbereichen oder in einzelne Seiten aufteilen.',
   rotate: 'Ausgewählte PDF-Seiten um 90 Grad drehen.',
