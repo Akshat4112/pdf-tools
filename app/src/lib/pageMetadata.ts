@@ -35,7 +35,7 @@ export const CATALOG_META: PageMeta = {
 }
 
 /** Curated public descriptions describe shipped behavior, never selected documents. */
-const TOOL_DESCRIPTIONS: Record<ToolId, string> = {
+const TOOL_DESCRIPTIONS: Partial<Record<ToolId, string>> = {
   crop: 'Trim visible PDF margins in your browser. Cropping does not remove hidden content.',
   merge: 'Merge PDFs in your chosen order into one file, free in your browser. Process documents on your device without an account.',
   split: 'Split a PDF by ranges, every N pages or one file per page. Download a ZIP of the parts, processed free in your browser.',
@@ -56,7 +56,7 @@ const TOOL_DESCRIPTIONS: Record<ToolId, string> = {
 export function toolPageMeta(tool: ToolDefinition): PageMeta {
   return {
     title: `${tool.title} — PDF Tools`,
-    description: TOOL_DESCRIPTIONS[tool.id],
+    description: TOOL_DESCRIPTIONS[tool.id] ?? tool.description,
     canonical: `${SITE_URL}${tool.route.replace(/^\//, '')}/`,
     ogType: 'website',
   }

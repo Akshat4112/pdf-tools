@@ -17,7 +17,7 @@
 export type ToolId =
   | 'merge' | 'split' | 'rotate' | 'delete-pages' | 'extract-pages'
   | 'organize' | 'images-to-pdf' | 'pdf-to-jpg' | 'pdf-to-png'
-  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop'
+  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'extract-images'
 
 export type EngineId = 'pdfjs' | 'pdflib' | 'zip' | 'fflate'
 
@@ -145,6 +145,13 @@ export const TOOLS: readonly ToolDefinition[] = [
     readOnly: false, route: '/images-to-pdf',
     category: 'convert-to-pdf',
     implemented: true,
+  },
+  {
+    id: 'extract-images', featureId: 'PT-ADV-016', title: 'Extract Original Images',
+    description: 'Save original JPEGs in your browser.',
+    acceptedInputs: ['pdf'], outputKind: 'zip', engines: ['pdflib', 'zip'],
+    readOnly: true, route: '/extract-images',
+    category: 'convert-from-pdf', implemented: true,
   },
   {
     id: 'pdf-to-jpg', featureId: 'PT-FT-008', title: 'PDF to JPG',
