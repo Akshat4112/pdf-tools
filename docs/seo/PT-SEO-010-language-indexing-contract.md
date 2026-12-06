@@ -1,17 +1,34 @@
 # PT-SEO-010 — Crawlable English/German URLs: implementation contract
 
-Status: **staged implementation; full bilingual rollout not complete.** German Catalog and Merge are published. This implementation adds the complete German Split workflow as the next bounded slice. PT-UX-005 provides UI copy and accessible controls, but a language toggle alone is not an indexable German language variant. Do not emit a German `hreflang`, German sitemap URL, or a German canonical until the corresponding direct-load route renders complete, accurate German content without reliance on a stored preference.
+Status: **bounded German rollout is live; full bilingual coverage and final release acceptance are not complete.** The published German catalog and eight tool pages have direct-load routes. PT-UX-005 supplies UI copy and accessible controls, but a language toggle alone is not an indexable German language variant. Emit German metadata and sitemap entries only for the explicit, reviewed route set below.
 
-## First German tool: Merge PDF
+## Published route set
 
-- The explicit route gate permits only the catalog, `/pdf-tools/de/merge/` and `/pdf-tools/de/split/`; German policy, guide and other tool aliases remain unavailable.
+| English URL suffix | German URL suffix |
+| --- | --- |
+| `/` | `/de/` |
+| `/merge/` | `/de/merge/` |
+| `/split/` | `/de/split/` |
+| `/rotate/` | `/de/rotate/` |
+| `/delete-pages/` | `/de/delete-pages/` |
+| `/extract-pages/` | `/de/extract-pages/` |
+| `/organize/` | `/de/organize/` |
+| `/images-to-pdf/` | `/de/images-to-pdf/` |
+| `/pdf-to-jpg/` | `/de/pdf-to-jpg/` |
+
+Suffixes above are relative to the project’s `/pdf-tools` base. Standalone PDF-to-PNG, Reader, page numbers, watermark, text export, Document Info, and public help/trust/policy pages retain their English canonical URLs. Switching the German JPG workspace to PNG changes the export format, not the approved route set. A German catalog card may describe an English tool in German, but must label its destination English.
+
+The eight tool-specific German browser suites cover direct/no-JS content and representative conversion or editing outputs, alongside the catalog test. This is not a claim that every error/progress state is translated, that all pages have been manually reviewed, or that physical devices or assistive technology have passed. German Images-to-PDF margin, quota and invalid-image feedback are a separate tracked acceptance gap. German JSON-LD is not implied by reciprocal language links.
+
+## Existing acceptance details: Merge PDF
+
 - The Merge pair has independent self-canonicals and reciprocal English/German/default alternatives. German metadata and no-JS guidance describe the same processing limits as the interactive workspace. German JSON-LD is deliberately omitted until translated schema is authored.
 - Changing language within Merge updates the URL and interface without remounting the workspace. Selected files, order, active work and verified results stay in memory; filenames are rendered unchanged. Back/forward navigation between the pair follows the URL language.
-- German navigation points to approved German Catalog/Merge/Split routes. Other resources explicitly identify their English destination; untranslated policy content is not republished under a German URL.
+- German navigation points to the approved German routes above. Other resources explicitly identify their English destination; untranslated policy content is not republished under a German URL.
 - German guidance covers input/output formats, 50 MiB input and 300-page limits, order, a synthetic example, signature/form caveats, original/download preservation and reset boundaries. It does not claim OCR, redaction or secure operating-system memory erasure.
 - Release review must verify direct/no-JS HTML, locale/metadata parity, one heading, desktop/mobile synthetic merge/download/reset, order/count, failure/cancellation recovery, preserved language-switch state, zero document-data requests/storage, and startup budgets. Code review and emulation do not replace native-device, legal or owner-account acceptance.
 
-## Next German tool: Split PDF
+## Existing acceptance details: Split PDF
 
 - Split has its own German direct-load/no-JS page, metadata, reciprocal language alternatives and sitemap entry. Language/history switching retains the selected file, mode, page-range expression, chunk size, active work and verified ZIP result without reloading the workspace.
 - Authored guidance explains custom ranges, overlapping/omitted pages, fixed chunks with a shorter last part, one PDF per page, ZIP extraction, the single-custom-range warning, 50 MiB/300-page limits, signature/form caveats and reset boundaries. It does not promise immediate interruption of every background operation or secure operating-system memory erasure.
@@ -34,7 +51,7 @@ The shipped, established canonical English URLs live under `https://akshat4112.g
 
 ## Safety rule pending rollout
 
-**Do not publish `/de/` route aliases, German canonicals, or reciprocal `hreflang` before content and route parity are complete.** The current English-only canonical/sitemap behavior is preferable to indexable half-translated duplicates.
+**Do not add any further `/de/` route alias, German canonical, or reciprocal `hreflang` before that pair passes content and route parity.** Keep unapproved routes English-only rather than indexing a duplicate.
 
 ## Planned implementation slices
 
@@ -42,4 +59,4 @@ The shipped, established canonical English URLs live under `https://akshat4112.g
 - Slice B: extend localized page data and static prerendering to all shipped routes, with translated trust/legal text reviewed against existing actual technical claims.
 - Slice C: reciprocal canonical/hreflang, sitemap, navigation switch, schema language and extensive browser/crawler regression; then hosted Search Console verification when credentials are available.
 
-This document is the source of truth for the rollout; it does not claim that Slice A–C has shipped.
+The route set above is the bounded release contract, not a claim that all implementation slices or human/account acceptance have shipped.
