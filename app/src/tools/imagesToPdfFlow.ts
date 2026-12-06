@@ -16,7 +16,7 @@ export function startImagesToPdf(input: ImagesToPdfInput, events: JobEvents = {}
     const check = () => { if (ctx.isCancelled()) throw new CancelledError() }
     check()
     if (!inp.images.length) throw toolError('E-INPUT-05', 'Select at least one image.', 'focus-picker')
-    if (inp.images.length > QUOTAS.maxPages || inp.images.reduce((sum,image) => sum + image.bytes.byteLength,0) > IMAGE_LIMITS.totalBytes) throw toolError('E-INPUT-04', 'Use at most 300 images and 50 MB of image files in total.', 'show-limits')
+    if (inp.images.length > QUOTAS.maxPages || inp.images.reduce((sum,image) => sum + image.bytes.byteLength,0) > IMAGE_LIMITS.totalBytes) throw toolError('E-INPUT-04', 'Use at most 300 images and 50 MiB of image files in total.', 'show-limits')
     let pixels = 0
     const plans = inp.images.map(image => {
       const metadata = readImageMetadata(image.bytes)

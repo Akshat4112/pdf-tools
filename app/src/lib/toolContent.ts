@@ -10,7 +10,7 @@ export const TOOL_CONTENT = {
       "Select Merge PDFs, then download the verified new file."
     ],
     "formats": "PDF files in; one combined PDF out.",
-    "limit": "Each input is limited to 50 MB and 300 pages. The merged result is limited to 300 pages.",
+    "limit": "Each input is limited to 50 MiB and 300 pages. The merged result is limited to 300 pages.",
     "example": "For two synthetic PDFs containing 2 and 3 pages, placing the 2-page file first creates a 5-page PDF in that sequence.",
     "faq": {
       "question": "Does merging change my originals?",
@@ -25,7 +25,7 @@ export const TOOL_CONTENT = {
       "Split the PDF and download the ZIP containing the new PDFs."
     ],
     "formats": "One PDF in; a ZIP of PDF parts out.",
-    "limit": "Up to 50 MB and 300 pages per input. Every requested page must exist in the source.",
+    "limit": "Up to 50 MiB and 300 pages per input. Every requested page must exist in the source.",
     "example": "With a synthetic 3-page PDF, choosing one file per page produces a ZIP containing three single-page PDFs.",
     "faq": {
       "question": "Can I download just one selected page or range?",
@@ -40,7 +40,7 @@ export const TOOL_CONTENT = {
       "Review the preview, create the rotated copy and download it."
     ],
     "formats": "One PDF in; one rotated PDF out.",
-    "limit": "Up to 50 MB and 300 pages. Rotation is in quarter turns; this is not a free-angle deskew tool.",
+    "limit": "Up to 50 MiB and 300 pages. Rotation is in quarter turns; this is not a free-angle deskew tool.",
     "example": "In a synthetic 3-page PDF, rotate only page 2 by 90 degrees; pages 1 and 3 keep their original orientation.",
     "faq": {
       "question": "Can this straighten a slightly tilted scan?",
@@ -55,7 +55,7 @@ export const TOOL_CONTENT = {
       "Create the new copy and download the verified PDF."
     ],
     "formats": "One PDF in; one PDF containing the remaining pages out.",
-    "limit": "Up to 50 MB and 300 pages. Removing every page is not allowed.",
+    "limit": "Up to 50 MiB and 300 pages. Removing every page is not allowed.",
     "example": "Remove page 2 from a synthetic 3-page PDF to produce a copy containing source pages 1 and 3.",
     "faq": {
       "question": "Is deleting pages a redaction tool?",
@@ -70,7 +70,7 @@ export const TOOL_CONTENT = {
       "Create and download the extracted PDF."
     ],
     "formats": "One PDF in; one PDF of selected pages out.",
-    "limit": "Up to 50 MB and 300 pages. Repeated page numbers are included once.",
+    "limit": "Up to 50 MiB and 300 pages. Repeated page numbers are included once.",
     "example": "For a synthetic 3-page PDF, the selection 3, 1 creates a two-page copy with source page 3 before source page 1.",
     "faq": {
       "question": "How do I create separate files for each page?",
@@ -85,7 +85,7 @@ export const TOOL_CONTENT = {
       "Create the organized copy and download it."
     ],
     "formats": "One PDF in; one reorganized PDF out.",
-    "limit": "Up to 50 MB and 300 pages. Keep at least one output page and follow the output-page limit shown in the utility.",
+    "limit": "Up to 50 MiB and 300 pages. Keep at least one output page and follow the output-page limit shown in the utility.",
     "example": "Move page 3 before page 1 in a synthetic 3-page PDF to review the sequence 3, 1, 2 before saving.",
     "faq": {
       "question": "Does organizing edit the text inside a page?",
@@ -100,7 +100,7 @@ export const TOOL_CONTENT = {
       "Create the PDF and download the verified file."
     ],
     "formats": "Static JPG and PNG images in; one PDF out.",
-    "limit": "Up to 300 images and 50 MB total, with 16 million pixels per image and 25.6 million pixels across the selection. Animated images are not supported.",
+    "limit": "Up to 300 images and 50 MiB total, with 16 million pixels per image and 25.6 million pixels across the selection. Animated images are not supported.",
     "example": "Choose two synthetic PNGs to create a two-page PDF. Fit keeps the whole image; Fill crops the center to cover the area inside the margins.",
     "faq": {
       "question": "Will the PDF contain searchable text?",
@@ -115,7 +115,7 @@ export const TOOL_CONTENT = {
       "Create images and download them individually or as a ZIP."
     ],
     "formats": "One PDF in; JPG page images and an optional ZIP out.",
-    "limit": "PDF up to 50 MB and 300 pages. Each image is limited to 8192 pixels per side and 16 million pixels; encoded images total at most 50 MB.",
+    "limit": "PDF up to 50 MiB and 300 pages. Each image is limited to 8192 pixels per side and 16 million pixels; encoded images total at most 50 MiB before ZIP packaging.",
     "example": "Select page 2 of a synthetic 3-page PDF to create a JPG of that page only. A higher DPI needs more pixel memory.",
     "faq": {
       "question": "Does this extract the original photographs embedded in a PDF?",
@@ -130,7 +130,7 @@ export const TOOL_CONTENT = {
       "Create PNGs and download individual images or the ZIP."
     ],
     "formats": "One PDF in; PNG page images and an optional ZIP out.",
-    "limit": "PDF up to 50 MB and 300 pages. Each image is limited to 8192 pixels per side and 16 million pixels; encoded images total at most 50 MB.",
+    "limit": "PDF up to 50 MiB and 300 pages. Each image is limited to 8192 pixels per side and 16 million pixels; encoded images total at most 50 MiB before ZIP packaging.",
     "example": "Select pages 1 and 3 from a synthetic 3-page PDF to generate two PNGs in that selection order.",
     "faq": {
       "question": "Does transparent background remove white objects?",
@@ -145,7 +145,7 @@ export const TOOL_CONTENT = {
       "Copy selected text or choose a print range and prepare the print pages."
     ],
     "formats": "One PDF in; an on-screen reading view and optional browser print copy.",
-    "limit": "Up to 50 MB and 300 pages. Printing uses 96 DPI and a 64 MB retained-pixel budget; select a smaller print range for long documents.",
+    "limit": "Up to 50 MiB and 300 pages. Printing uses 96 DPI and a 64 MB retained-pixel budget; select a smaller print range for long documents.",
     "example": "Search for a word in a synthetic text PDF, choose a matching page, then print only that page rather than the entire document.",
     "faq": {
       "question": "Why can I not find words on a scanned page?",
@@ -160,7 +160,7 @@ export const TOOL_CONTENT = {
       "Review placement, apply page numbers and download the new copy."
     ],
     "formats": "One PDF in; one PDF with visible added numbers out.",
-    "limit": "Up to 50 MB and 300 pages. Numbering applies to selected pages; unselected pages stay unchanged.",
+    "limit": "Up to 50 MiB and 300 pages. Numbering applies to selected pages; unselected pages stay unchanged.",
     "example": "For a synthetic 3-page PDF, select all pages and start at 5 to add the visible numbers 5, 6 and 7.",
     "faq": {
       "question": "Does this change PDF page labels or a table of contents?",
@@ -175,7 +175,7 @@ export const TOOL_CONTENT = {
       "Review the placement, apply the watermark and download a separate copy."
     ],
     "formats": "One PDF in; one PDF with added text watermarks out.",
-    "limit": "Up to 50 MB and 300 pages. Text watermarks only; unsupported characters need correction or the offered explicit replacement.",
+    "limit": "Up to 50 MiB and 300 pages. Text watermarks only; unsupported characters need correction or the offered explicit replacement.",
     "example": "Apply the text DRAFT to all pages of a synthetic 3-page PDF, using the preview to check that it does not obscure important content.",
     "faq": {
       "question": "Does a watermark prevent copying or hide confidential text?",
@@ -190,7 +190,7 @@ export const TOOL_CONTENT = {
       "Download the UTF-8 TXT file when text is available."
     ],
     "formats": "One PDF in; one UTF-8 TXT file out.",
-    "limit": "Up to 50 MB and 300 pages. Image-only scans need OCR; complex columns and layouts may not retain their visual reading order.",
+    "limit": "Up to 50 MiB and 300 pages. Image-only scans need OCR; complex columns and layouts may not retain their visual reading order.",
     "example": "Export a synthetic 3-page text PDF, then open the TXT file to review its characters and page text. Images and original page styling are not included.",
     "faq": {
       "question": "Can this convert a scanned PDF or create a Word document?",
@@ -205,7 +205,7 @@ export const TOOL_CONTENT = {
       "Browse the page-dimension table or enter a new title or author if the PDF is eligible."
     ],
     "formats": "One PDF in; an on-screen report and optional title/author edit in a new PDF copy. Editing is not full sanitization.",
-    "limit": "Up to 50 MB and 300 pages for normal inspection. Password-protected files show a limited report. Encrypted PDFs and documents with signature indicators or document-level XMP are inspection only. Password entry and certificate validation are not supported.",
+    "limit": "Up to 50 MiB and 300 pages for normal inspection. Password-protected files show a limited report. Encrypted PDFs and documents with signature indicators or document-level XMP are inspection only. Password entry and certificate validation are not supported.",
     "example": "Inspect a synthetic 3-page PDF to compare each page’s visible size and rotation. Dimensions are shown in points and millimetres.",
     "faq": {
       "question": "Do metadata and signature indicators prove authenticity?",

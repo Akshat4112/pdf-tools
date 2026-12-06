@@ -9,11 +9,11 @@ import { describe, expect, it } from 'vitest'
 import { formatBytes } from '../components/format'
 
 describe('formatBytes (display honesty, PT-PD-002 S6)', () => {
-  it('labels bytes, KB and MB accurately', () => {
+  it('labels bytes, KiB and MiB accurately', () => {
     expect(formatBytes(500)).toBe('500 B')
-    expect(formatBytes(2048)).toBe('2.0 KB')
-    expect(formatBytes(2698)).toBe('2.6 KB')
-    expect(formatBytes(5 * 1024 * 1024)).toBe('5.0 MB')
+    expect(formatBytes(2048)).toBe('2.0 KiB')
+    expect(formatBytes(2698)).toBe('2.6 KiB')
+    expect(formatBytes(5 * 1024 * 1024)).toBe('5.0 MiB')
   })
 })
 

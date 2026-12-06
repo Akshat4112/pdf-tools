@@ -33,7 +33,7 @@ const PDF_TO_JPG_DE: Readonly<Record<string, string>> = {
   'Checking image dimensions…': 'Bildabmessungen werden geprüft …',
   'PDF page previews': 'PDF-Seitenvorschau',
   'PDF preview pages': 'Seiten der PDF-Vorschau',
-  'This is a pixel-memory estimate, not the encoded download size. Actual JPG/PNG size depends on content and quality and is shown after conversion. Encoded images are limited to 50 MB in total; the ZIP adds a small amount of overhead.': 'Dies ist eine Schätzung des unkomprimierten Speicherbedarfs, nicht der Downloadgröße. Die tatsächliche Größe hängt von Bildinhalt und Qualität ab. Insgesamt sind 50 MB Bilddaten erlaubt; das ZIP benötigt etwas mehr.',
+  'This is a pixel-memory estimate, not the encoded download size. Actual JPG/PNG size depends on content and quality and is shown after conversion. Encoded images are limited to 50 MiB in total; the ZIP adds a small amount of overhead.': 'Dies ist eine Schätzung des unkomprimierten Speicherbedarfs, nicht der Downloadgröße. Die tatsächliche Größe hängt von Bildinhalt und Qualität ab. Insgesamt sind 50 MiB Bilddaten erlaubt; das ZIP benötigt etwas mehr.',
   'This renders pages. It does not extract the original images embedded in the PDF.': 'Das Werkzeug rendert Seiten und extrahiert keine Originalbilder aus der PDF.',
 }
 
@@ -202,7 +202,7 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
     </div>
     <header className="tool-header"><h1 className="tool-heading">{t(tool.title)}</h1><p className="tool-subtitle">{t("Render PDF pages as images, with no uploads. Your original PDF stays untouched.")}</p></header>
     {phase === 'configure' ? <>
-      <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} pickerButtonRef={pickerRef} labels={{ limits: germanJpg ? 'PDF bis 50 MB / 300 Seiten · 8192 Pixel pro Seite / 16 Millionen Pixel pro Bild · insgesamt 50 MB Bilddateien · lokale Verarbeitung' : 'PDF up to 50 MB / 300 pages · 8192 px per side / 16 million pixels per image · 50 MB total encoded images · processed locally' }} />
+      <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} pickerButtonRef={pickerRef} labels={{ limits: germanJpg ? 'PDF bis 50 MiB / 300 Seiten · 8192 Pixel pro Seite / 16 Millionen Pixel pro Bild · insgesamt 50 MiB Bilddateien · lokale Verarbeitung' : 'PDF up to 50 MiB / 300 pages · 8192 px per side / 16 million pixels per image · 50 MiB total encoded images · processed locally' }} />
       {selected ? <section className="panel" aria-label={germanJpg ? `${formatLabel}-Einstellungen` : "PDF image settings"}>
         <h2 className="panel-title">{germanJpg ? `Seiten und ${formatLabel}-Einstellungen auswählen` : "Choose pages and image settings"}</h2>
         <div className="image-settings-grid">
@@ -225,7 +225,7 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
       {plans?.length && !problem ? <section className="panel" aria-label={t("Output dimensions and size estimate")}>
         <h2 className="panel-title">{t("Output dimensions and size estimate")}</h2>
         <p className="panel-summary">{germanJpg ? `Unkomprimiert: ungefähr ${formatBytes(pixels * 4)} für ${plans.length} Bilder. Die Seiten werden einzeln gerendert.` : `Uncompressed pixels: about ${formatBytes(pixels * 4)} across ${plans.length} image${plans.length === 1 ? '' : 's'}. One page is rendered at a time.`}</p>
-        <p className="panel-hint">{t("This is a pixel-memory estimate, not the encoded download size. Actual JPG/PNG size depends on content and quality and is shown after conversion. Encoded images are limited to 50 MB in total; the ZIP adds a small amount of overhead.")}</p>
+        <p className="panel-hint">{t("This is a pixel-memory estimate, not the encoded download size. Actual JPG/PNG size depends on content and quality and is shown after conversion. Encoded images are limited to 50 MiB in total; the ZIP adds a small amount of overhead.")}</p>
         <details className="pdf-image-dimensions"><summary>{germanJpg ? `Abmessungen für ${plans.length} ausgewählte Seiten anzeigen` : `View dimensions for ${plans.length} selected page${plans.length === 1 ? '' : 's'}`}</summary><ul className="panel-details">{plans.map(plan => <li key={plan.sourcePage}>{germanJpg ? 'Seite' : 'Page'} {plan.sourcePage}: {plan.width} × {plan.height} px</li>)}</ul></details>
       </section> : null}
       <PreviewPanel title={germanJpg ? createLabel : "Create your images"} summary={canRun ? germanJpg ? `${plans!.length} ${formatLabel}-Bild${plans!.length === 1 ? '' : 'er'} und eine ZIP-Datei werden erstellt.` : `${plans!.length} ${formatLabel} image${plans!.length === 1 ? '' : 's'} and one ZIP will be created.` : t('Choose a valid PDF, page selection and image settings.')}

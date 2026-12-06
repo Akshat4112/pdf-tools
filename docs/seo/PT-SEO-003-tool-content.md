@@ -10,8 +10,8 @@ Copy was compared with the registry, FileSelection, the shipped tool components,
 
 - Merge has a 300-page combined-output limit. Split downloads a ZIP of parts.
 - Extract keeps selection order and deduplicates; delete keeps remaining source order and cannot delete all pages. Organize uses whole-page operations, not text editing.
-- Images to PDF accepts static JPG/PNG, 300 images, 50 MB total, 16 million pixels each and 25.6 million pixels total. Fit/Fill behavior follows the current layout preview.
-- PDF to JPG/PNG renders selected pages, not embedded image extraction. The 8192-pixel-side, 16-million-pixel and 50 MB encoded-image limits are stated. Transparency does not erase painted white content.
+- Images to PDF accepts static JPG/PNG, 300 images, 50 MiB total, 16 million pixels each and 25.6 million pixels total. Fit/Fill behavior follows the current layout preview.
+- PDF to JPG/PNG renders selected pages, not embedded image extraction. The 8192-pixel-side, 16-million-pixel and 50 MiB encoded-image limits are stated. Transparency does not erase painted white content.
 - Reader searches an existing text layer; local printing is bounded to 96 DPI/64 MB retained pixels.
 - Overlay content needs a current modified preview. Visible page numbers do not update page-label metadata. A watermark is neither access control nor redaction.
 - Text extraction runs before the result report, produces UTF-8 TXT, and cannot OCR scans or create DOCX. No blank export is promised for image-only documents.

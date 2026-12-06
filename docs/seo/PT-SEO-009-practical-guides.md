@@ -33,7 +33,7 @@ The examples are authored for this task. Labels identifying them as synthetic ar
 
 ## Editorial review
 
-- Instructions use current UI labels and actual limits. Image conversion has a **50 MB total** input limit, 16 million pixels per image and 25.6 million pixels across the selection; it does not support HEIC or OCR.
+- Instructions use current UI labels and actual limits. Image conversion has a **50 MiB total** input limit, 16 million pixels per image and 25.6 million pixels across the selection; it does not support HEIC or OCR.
 - Page deletion, extraction, visible watermarks and text export are not represented as permanent redaction or comprehensive sanitization. No legal/security certification is implied.
 - Rewriting can omit interactive features or invalidate digital signatures. The guides ask readers to retain originals and inspect downloaded copies.
 - Text export is TXT from an existing text layer; it does not create Word documents, recover an absent text layer or guarantee reading order/accuracy.

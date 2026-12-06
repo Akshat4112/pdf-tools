@@ -1,6 +1,6 @@
 # PT-CORE-015 — Verified PDF-to-Text export
 
-`/pdf-to-text/` exports one local PDF's available text layer to UTF-8 `.txt`. The source is limited to 50 MB / 300 pages; generated text is limited to 50 MB. No OCR, uploads, storage or PDF scripting are introduced.
+`/pdf-to-text/` exports one local PDF's available text layer to UTF-8 `.txt`. The source is limited to 50 MiB / 300 pages; generated text is limited to 50 MiB. No OCR, uploads, storage or PDF scripting are introduced.
 
 ## Extraction contract
 

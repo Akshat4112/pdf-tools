@@ -1,9 +1,18 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-import { readExifOrientation, readImageMetadata } from '../engines/imageMetadata'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { IMAGE_LIMITS, readExifOrientation, readImageMetadata } from '../engines/imageMetadata'
 import { DEFAULT_IMAGE_OPTIONS, planImagePage, type ImagePdfOptions } from '../tools/imagePagePlan'
 import { startImagesToPdf } from '../tools/imagesToPdfFlow'
 import { chunk, concat, exif, jpegExif, png } from './imageFixtures'
+const testLimits = vi.hoisted(() => ({ totalBytes: undefined as number | undefined }))
+vi.mock('../engines/imageMetadata', async importOriginal => {
+  const actual = await importOriginal<typeof import('../engines/imageMetadata')>()
+  return { ...actual, IMAGE_LIMITS: { ...actual.IMAGE_LIMITS, get totalBytes() {
+    return testLimits.totalBytes ?? actual.IMAGE_LIMITS.totalBytes
+  } } }
+})
+afterEach(() => { testLimits.totalBytes = undefined })
+
 const jpg = new Uint8Array(readFileSync('../fixtures/images/F-007-photo.jpg'))
 const options = (extra: Partial<ImagePdfOptions> = {}): ImagePdfOptions => ({ ...DEFAULT_IMAGE_OPTIONS, ...extra })
 const image = (bytes: Uint8Array = png(), displayName = 'diagram.png') => ({ bytes, displayName })
@@ -65,6 +74,17 @@ describe('conversion lifecycle', () => {
     let job: ReturnType<typeof startImagesToPdf>
     job=startImagesToPdf({images:[image(),image()]},{onProgress:p=>{if(p.fraction>0)job.cancel()}});await job.completion;expect(job.state).toBe('cancelled');expect(job.result).toBeUndefined()
     const retry=startImagesToPdf({images:[image()]});await retry.completion;expect(retry.state).toBe('done')
+  })
+  it('accepts an exact aggregate input budget and rejects one byte more without output', async () => {
+    expect(IMAGE_LIMITS.totalBytes).toBe(52_428_800)
+    const images = [image(png(), 'first.png'), image(png(), 'second.png')]
+    testLimits.totalBytes = images.reduce((sum, item) => sum + item.bytes.byteLength, 0)
+    const exact = startImagesToPdf({images}); await exact.completion
+    expect(exact.result).toMatchObject({expectedPages: 2, verified: true})
+    testLimits.totalBytes--
+    const over = startImagesToPdf({images}); await over.completion
+    expect(over.error).toMatchObject({code: 'E-INPUT-04', message: expect.stringContaining('50 MiB')})
+    expect(over.result).toBeUndefined()
   })
   it('enforces selection, byte, page and aggregate pixel limits', async () => {
     for(const images of [[],Array.from({length:301},()=>image()),[image(new Uint8Array(50*1024*1024+1))]]) {
