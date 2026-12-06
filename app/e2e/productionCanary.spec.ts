@@ -7,14 +7,14 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { TOOLS } from '../src/registry'
-import { hasGermanPage } from '../src/lib/localizedRoutes'
-import { SITE_URL } from '../src/lib/pageMetadata'
+import { publishedLocaleIndex } from '../src/lib/localizedRoutes'
+import { PUBLIC_PAGES, SITE_URL } from '../src/lib/pageMetadata'
 
 const expectedCommit = process.env.PDF_TOOLS_EXPECTED_SHA
 const receiptDigest = process.env.PDF_TOOLS_EXPECTED_RECEIPT_SHA256
 const production = process.env.PDF_TOOLS_PRODUCTION_SMOKE === '1'
 const english = ['', ...TOOLS.filter(tool => tool.implemented).map(tool => tool.route.slice(1) + '/')]
-const german = english.filter(route => hasGermanPage('/' + route.replace(/\/$/, '')))
+const index = publishedLocaleIndex(PUBLIC_PAGES.map(page => page.canonical))
 const digest = (body: Buffer) => createHash('sha256').update(body).digest('hex')
 const sha256 = /^[a-f0-9]{64}$/
 const validPath = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*\/)*$/
@@ -105,7 +105,8 @@ test('PT-IMP-010: deployed asset receipt, static localized routes and real outpu
   expect(Object.keys(receipt.pages).sort()).toEqual([...paths].sort())
   expect(english).toHaveLength(15) // Catalog plus all fourteen shipped English tools.
   expect(paths).toEqual(expect.arrayContaining(english))
-  expect(paths.filter(path => path.startsWith('de/')).sort()).toEqual(german.map(path => 'de/' + path).sort())
+  expect(index.errors).toEqual([])
+  expect([...urls].sort()).toEqual([...index.pages.keys()].sort())
 
   const allowed = new URL(baseURL)
   async function noDocumentNetwork(javaScriptEnabled: boolean) {
@@ -140,23 +141,21 @@ test('PT-IMP-010: deployed asset receipt, static localized routes and real outpu
           expect(response?.status(), path).toBe(200)
           expect(response?.request().redirectedFrom(), path).toBeNull()
           expect(digest(await response!.body()), `artifact HTML ${path}`).toBe(receipt.pages[path])
-          const de = path.startsWith('de/')
-          expect(await page.locator('html').getAttribute('lang'), path).toBe(de ? 'de' : 'en')
-          expect(await page.locator('link[rel="canonical"]').evaluateAll(links => links.map(link => link.getAttribute('href'))), path).toEqual([SITE_URL + path])
-          expect(await page.locator('meta[name="robots"]').evaluateAll(tags => tags.map(tag => tag.getAttribute('content') ?? '').join(',').toLowerCase()), path).not.toContain('noindex')
-          const normalized = de ? path.slice(3) : path
-          const pairLinks = german.includes(normalized) ? [
-            ['de', SITE_URL + 'de/' + normalized],
-            ['en', SITE_URL + normalized],
-            ['x-default', SITE_URL + normalized],
-          ] : []
-          const alternates = await page.locator('link[rel="alternate"][hreflang]').evaluateAll(links => links.map(link => [link.getAttribute('hreflang'), link.getAttribute('href')]).sort())
-          expect(alternates, path).toEqual(pairLinks)
+          const indexedPage = index.pages.get(SITE_URL + path)!
+          expect(await page.locator('html').getAttribute('lang'), path).toBe(indexedPage.lang)
+          expect(await page.locator('head link[rel="canonical"]').evaluateAll(links => links.map(link => link.getAttribute('href'))), path).toEqual([SITE_URL + path])
+          expect(await page.locator('head meta[name="robots"]').evaluateAll(tags => tags.map(tag => tag.getAttribute('content') ?? '').join(',').toLowerCase()), path).not.toContain('noindex')
+          const alternates = await page.locator('head link[hreflang]').evaluateAll(links => links.map(link => [
+            (link.getAttribute('rel') ?? '').toLowerCase().split(/\s+/).includes('alternate') ? link.getAttribute('hreflang') : null,
+            link.getAttribute('href'),
+          ]).sort())
+          expect(alternates, path).toEqual([...indexedPage.alternatives].sort())
           const main = page.getByRole('main')
           await expect(main.getByRole('heading', { level: 1 }), path).toBeVisible()
-          if (english.includes(path) || de) {
+          if (english.includes(path) || indexedPage.lang !== 'en') {
             expect((await main.innerText()).length, `readable no-JS copy for ${path}`).toBeGreaterThan(150)
-            if (path !== 'de/') await expect(main).toContainText(de ? /Aktiviere JavaScript/ : /JavaScript is required/)
+            if (indexedPage.lang === 'en') await expect(main).toContainText(/JavaScript is required/)
+            if (indexedPage.lang === 'de' && path !== 'de/') await expect(main).toContainText(/Aktiviere JavaScript/)
           }
           await expect(page.locator('#root'), 'no app hydration during static check').toBeEmpty()
         } finally { await page.close() }

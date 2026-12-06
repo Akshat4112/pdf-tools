@@ -18,7 +18,7 @@ Status: **bounded German rollout is live; full bilingual coverage and final rele
 
 Suffixes above are relative to the project’s `/pdf-tools` base. Standalone PDF-to-PNG, Reader, page numbers, watermark, text export, Document Info, and public help/trust/policy pages retain their English canonical URLs. Switching the German JPG workspace to PNG changes the export format, not the approved route set. A German catalog card may describe an English tool in German, but must label its destination English.
 
-The eight tool-specific German browser suites cover direct/no-JS content and representative conversion or editing outputs, alongside the catalog test. This is not a claim that every error/progress state is translated, that all pages have been manually reviewed, or that physical devices or assistive technology have passed. German Images-to-PDF margin, quota and invalid-image feedback are a separate tracked acceptance gap. German JSON-LD is not implied by reciprocal language links.
+The eight tool-specific German browser suites cover direct/no-JS content and representative conversion or editing outputs, alongside the catalog test. This is not a claim that every error/progress state is translated, that all pages have been manually reviewed, or that physical devices or assistive technology have passed. The German Images-to-PDF margin, quota, invalid-image and retry feedback has focused regression coverage from [PR #324](https://github.com/Akshat4112/pdf-tools/pull/324). Broader real-device and accessibility acceptance remains separate. German JSON-LD is not implied by reciprocal language links.
 
 ## Existing acceptance details: Merge PDF
 
@@ -48,6 +48,12 @@ The shipped, established canonical English URLs live under `https://akshat4112.g
 5. **Sitemap:** Include only actually shipped, indexable locale URLs in the sitemap. Hreflang sitemap annotations are optional; if used, parity and reciprocity must match HTML links. Preserve existing English routes and their indexability.
 6. **Rendering and language semantics:** HTML root `lang` must match the rendered page. German tool content, limitations, privacy statements, keyboard labels and guide examples cannot be English just because the document `lang` is de. Avoid country redirects based on IP/browser settings.
 7. **Checks:** Exact build tests for direct deep links, 404 paths, canonical/hreflang parity, sitemap uniqueness, static HTML without JavaScript, no accidental mixed-language metadata, browser language switching and synthetic local PDF downloads in both locales; test screen-reader labels and mobile state.
+
+## Preparing an additional language
+
+The shared published-route map is `PUBLISHED_LOCALIZED_PATHS` in `app/src/lib/localizedRoutes.ts`. Each entry names a locale and its canonical English route keys, for example `es: ['/', '/merge', '/split', '/images-to-pdf']` for a future four-page pilot. This change adds no such entry and publishes no new language.
+
+A new locale must have actual static pages, correct root language and self-canonicals, and the same exact language/URL alternate set on each sibling page. The build validator and deployed canary both compare the sitemap and page heads against the shared map. The canary still exercises the existing six English/German download workflows; a new pilot also needs its own functional and translated-copy acceptance.
 
 ## Safety rule pending rollout
 
