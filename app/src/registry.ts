@@ -17,7 +17,7 @@
 export type ToolId =
   | 'merge' | 'split' | 'rotate' | 'delete-pages' | 'extract-pages'
   | 'organize' | 'images-to-pdf' | 'pdf-to-jpg' | 'pdf-to-png'
-  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'fill-forms' | 'resize-pages' | 'print-layout' | 'extract-images'
+  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'fill-forms' | 'resize-pages' | 'print-layout' | 'extract-images' | 'edit-pdf'
 
 export type EngineId = 'pdfjs' | 'pdflib' | 'zip' | 'fflate'
 
@@ -227,6 +227,13 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Trim visible margins on selected PDF pages.',
     acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
     readOnly: false, route: '/crop', category: 'organize', implemented: true,
+  },
+  {
+    id: 'edit-pdf', featureId: 'PT-EDIT-004', title: 'Edit PDF',
+    description: 'Add text, images and marks to a PDF copy in your browser.',
+    acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
+    readOnly: false, route: '/edit-pdf',
+    category: 'markup', implemented: true,
   },
   {
     id: 'print-layout', featureId: 'GH-337', title: 'Pages per Sheet',

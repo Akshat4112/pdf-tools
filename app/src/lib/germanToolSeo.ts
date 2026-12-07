@@ -116,6 +116,13 @@ export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
     steps: ['PDF auf deinem Gerät auswählen.', 'Nach unterstützten Originalbildern suchen.', 'JPEG-Dateien einzeln oder als ZIP speichern.'],
     limitation: 'Das Werkzeug rendert keine Seiten. Maskierte Bilder und andere Bildformate werden übersprungen.',
   },
+  'edit-pdf': {
+    title: 'PDF bearbeiten — PDF Tools',
+    heading: 'Inhalte zu PDF hinzufügen',
+    description: 'Ergänze Text, Bilder und Markierungen lokal in einer PDF-Kopie. Das Original bleibt unverändert.',
+    steps: ['Öffne eine nicht signierte PDF-Datei.', 'Platziere Inhalte auf der Seite.', 'Prüfe und lade die Kopie herunter.'],
+    limitation: 'Der Editor fügt Inhalte hinzu, ersetzt aber keinen vorhandenen Text und entfernt keine verdeckten Daten.',
+  },
   crop: {
     title: 'PDF-Seiten zuschneiden — PDF Tools',
     heading: 'Sichtbare PDF-Seitenränder zuschneiden',

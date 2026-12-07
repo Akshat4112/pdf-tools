@@ -1,0 +1,41 @@
+.editor-tools,
+.editor-properties,
+.editor-add-text {
+  display: grid;
+  gap: .75rem;
+}
+.editor-buttons,
+.editor-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  align-items: flex-end;
+}
+.editor-buttons button,
+.editor-image-picker input {
+  min-height: 2.75rem;
+}
+.editor-inputs input { inline-size: 7rem; max-inline-size: 100%; }
+.editor-inputs label,
+.editor-buttons label,
+.editor-image-picker,
+.editor-properties label,
+.editor-add-text label { display: grid; gap: .3rem; }
+.editor-add-text textarea,
+.editor-properties textarea { inline-size: 100%; min-height: 4rem; }
+.editor-add-text button,
+.editor-properties button { justify-self: start; }
+.editor-preview-scroll { overflow: auto; margin-block: .75rem; }
+.editor-preview-sheet { position: relative; margin-inline: auto; max-inline-size: none; background: white; }
+.editor-preview-sheet canvas,
+.editor-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+.editor-overlay { pointer-events: none; }
+.editor-overlay.drawing,
+.editor-overlay.drawing * { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.editor-hover { fill: transparent; stroke: transparent; pointer-events: auto; touch-action: none; cursor: move; }
+.editor-hover:hover,
+.editor-hover.selected { stroke: #1b67c9; stroke-width: 2; stroke-dasharray: 4 3; }
+.editor-item-list { display: flex; flex-wrap: wrap; gap: .5rem; padding-inline-start: 1.5rem; }
+.editor-item-list button[aria-pressed=true],
+.editor-buttons button[aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; }
+.editor-error { border: 1px solid currentColor; border-radius: .5rem; padding: .7rem; }

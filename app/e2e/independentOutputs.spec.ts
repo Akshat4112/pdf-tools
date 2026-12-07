@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { TOOLS } from '../src/registry'
 
-const actions: Record<string,string> = {'extract-images':'Extract images','fill-forms':'Prepare PDF',crop:'Crop PDF','resize-pages':'Create PDF','print-layout':'Create printable PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
+const actions: Record<string,string> = {'extract-images':'Extract images','fill-forms':'Prepare PDF',crop:'Crop PDF','edit-pdf':'Review edited PDF','resize-pages':'Create PDF','print-layout':'Create printable PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
 async function source(form = false, embedJpeg = false) {
   const doc=await PDFDocument.create(), font=await doc.embedFont(StandardFonts.Courier)
   doc.setTitle('Independent QA source')
@@ -119,6 +119,17 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
       output={file:'output.pdf',kind:'pdf',pages:2,page_sizes_pt:[[612,792],[612,792]],rotations:[0,0],page_required_text:[['PAGE-1','PAGE-2'],['PAGE-3']]}
     }
     if(route==='extract-images') output={file:'output.zip',kind:'zip',members:[{file:'source-001.jpg',kind:'jpeg',width:80,height:40}]}
+    if(route==='edit-pdf') {
+      const items = ['Editor Prüfung 1', 'Editor Prüfung 2', 'Editor Prüfung 3']
+      // The independent validator requires a visible, non-destructive overlay
+      // on every page of this fixture when overlay mode is enabled.
+      for (const [index, item] of items.entries()) {
+        await page.getByRole('combobox',{name:'Preview page',exact:true}).selectOption(String(index + 1))
+        await page.getByLabel('Add text',{exact:true}).fill(item)
+        await click(page,'Add text box')
+      }
+      output={...output,reference:{...ref([0,1,2]),overlay:true},page_required_text:items.map(item => [item])}
+    }
     if(route==='crop') {
       await page.getByLabel('Top margin (pt)',{exact:true}).fill('10')
       output={file:'output.pdf',kind:'pdf',pages:3,page_sizes_pt:[[300,390],[400,290],[300,390]],rotations:[0,90,0],page_text_markers:['PAGE-1','PAGE-2','PAGE-3']}

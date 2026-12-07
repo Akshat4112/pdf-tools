@@ -51,6 +51,7 @@ The tools listed here are implemented in the [tool registry](app/src/registry.ts
 | [Fill PDF Forms](https://akshat4112.github.io/pdf-tools/fill-forms/) | Fill supported form fields and download an interactive copy. |
 | [Resize PDF Pages](https://akshat4112.github.io/pdf-tools/resize-pages/) | Resize pages, add margins or insert a blank page. |
 | [Crop PDF](https://akshat4112.github.io/pdf-tools/crop/) | Hide visible page margins in a new copy. Hidden content remains recoverable. |
+| [Edit PDF](https://akshat4112.github.io/pdf-tools/edit-pdf/) | Add visible text, images and marks, then review and download a local PDF copy. |
 | [Organize PDF](https://akshat4112.github.io/pdf-tools/organize/) | Reorder, duplicate, rotate and delete pages, with undo. |
 
 ### Convert and export
