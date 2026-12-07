@@ -2,9 +2,11 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PDFDocument, PDFName, PDFNumber, degrees } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
+import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import type { EditorMark } from '../editor/marks'
 import type { EditorContentObject } from '../editor/content'
 import { openDocument } from '../engines/pdfjs'
-import { startEditorExport } from '../tools/editorFlow'
+import { EDITOR_MARK_MODE, startEditorExport } from '../tools/editorFlow'
 
 export async function syntheticEditorOriginal(annotate = false) {
   const d = await PDFDocument.create()
@@ -41,7 +43,7 @@ describe('new PDF editor copy', () => {
     const parsed = await openDocument(result.bytes, { strict: true })
     try {
       expect(parsed.numPages).toBe(2)
-      const page = await parsed.getPage(1)
+      const page = await parsed.getPage(1) as unknown as PDFPageProxy
       const text = (await page.getTextContent()).items.map(item => 'str' in item ? item.str : '').join(' ')
       expect(text.replace(/\s+/g, ' ')).toContain('René wraps with explicit color')
       expect(text).toContain('Existing original text')
@@ -53,6 +55,54 @@ describe('new PDF editor copy', () => {
     if (proof) {
       await writeFile(join(proof, 'editor-original.pdf'), bytes)
       await writeFile(join(proof, 'editor-content.pdf'), result.bytes)
+    }
+  })
+
+  it('flattens five visible marks across rotations and preserves the original document', async () => {
+    const source = await PDFDocument.create()
+    const rotations = [0, 90, 180, 270] as const
+    for (const rotation of rotations) {
+      const page = source.addPage([180, 160])
+      page.setCropBox(26, 34, 126, 100)
+      page.setRotation(degrees(rotation))
+      page.node.set(PDFName.of('UserUnit'), PDFNumber.of(2))
+      page.drawText('Selectable source text', { x: 43, y: 62, size: 7 })
+    }
+    const original = await source.save()
+    const before = original.slice()
+    const objects: EditorMark[] = rotations.flatMap((_, i) => {
+      const common = { pageNumber: i + 1, opacity: 1, strokeWidth: 3 }
+      return [
+        { ...common, id: `rect-${i}`, kind: 'rectangle', rect: { x: 22, y: 20, width: 44, height: 30 }, fillColor: '#e02020', color: '#301711' },
+        { ...common, id: `ellipse-${i}`, kind: 'ellipse', rect: { x: 95, y: 21, width: 48, height: 33 }, fillColor: '#00bba8', color: '#103030' },
+        { ...common, id: `arrow-${i}`, kind: 'arrow', rect: { x: 30, y: 71, width: 66, height: 20 }, color: '#2020e0', points: [{ x: 0, y: 0.5 }, { x: 1, y: 0.5 }] },
+        { ...common, id: `freehand-${i}`, kind: 'freehand', rect: { x: 122, y: 68, width: 68, height: 32 }, color: '#aa11bb', points: [{ x: 0, y: 0.5 }, { x: 0.5, y: 0 }, { x: 1, y: 1 }] },
+        { ...common, id: `highlight-${i}`, kind: 'highlight', rect: { x: 26, y: 115, width: 100, height: 38 }, color: '#ffff00', opacity: 0.25 },
+      ] satisfies EditorMark[]
+    })
+    expect(EDITOR_MARK_MODE).toBe('flattened')
+    const job = startEditorExport({ file: { displayName: 'marks.pdf', bytes: original }, objects, assets: [] })
+    await job.completion
+    expect(job.error?.message).toBeUndefined()
+    const result = job.result!
+    expect(result).toMatchObject({ verified: true, expectedPages: 4 })
+    expect(original).toEqual(before)
+    const parsed = await openDocument(result.bytes, { strict: true })
+    try {
+      expect(parsed.numPages).toBe(4)
+      for (const [i, rotation] of rotations.entries()) {
+        const page = await parsed.getPage(i+1) as unknown as PDFPageProxy
+        expect(page.rotate).toBe(rotation)
+        expect(page.view).toEqual([26, 34, 152, 134])
+        expect(page.userUnit).toBe(2)
+        expect(await page.getAnnotations()).toHaveLength(0)
+        expect((await page.getTextContent()).items.some(item => 'str' in item && item.str === 'Selectable source text')).toBe(true)
+      }
+    } finally { await parsed.destroy() }
+    const proof = process.env.PDF_EDITOR_EXPORT_PROOF_DIR
+    if (proof) {
+      await writeFile(join(proof, 'editor-marks-original.pdf'), original)
+      await writeFile(join(proof, 'editor-marks.pdf'), result.bytes)
     }
   })
 

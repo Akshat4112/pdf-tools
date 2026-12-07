@@ -1,9 +1,10 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { openDocument, type PdfjsDocument } from '../engines/pdfjs'
 import { loadWritable } from '../engines/pdflib'
-import { applyEditorAction, createEditorState } from '../editor/model'
+import { applyEditorAction, createEditorState, type EditorObject } from '../editor/model'
 import { pageSize, type PageGeometry } from '../editor/geometry'
 import { prepareEditorContent, paintEditorContent, type EditorAsset, type EditorContentObject } from '../editor/content'
+import { paintEditorMark } from '../editor/marks'
 import { CancelledError, runJob, type JobEvents } from '../jobs/orchestrator'
 import { verifyOutput, type VerifiedOutput } from '../outputs/verify'
 import { QUOTAS, toolError } from '../registry'
@@ -12,9 +13,12 @@ import { validateFile } from '../validation/validate'
 
 export interface EditorInput {
   file: { displayName: string; bytes: Uint8Array }
-  objects: readonly EditorContentObject[]
+  objects: readonly EditorObject[]
   assets: readonly EditorAsset[]
 }
+/** Marks are visible page content, never native annotations or redaction. */
+export const EDITOR_MARK_MODE = 'flattened'
+
 type EditorReader = PdfjsDocument & Pick<PDFDocumentProxy, 'getMetadata' | 'getSignatures' | 'hasJSActions'>
 
 async function readGeometry(doc: PdfjsDocument, signal: AbortSignal, inspectAnnotations: boolean): Promise<PageGeometry[]> {
@@ -76,15 +80,16 @@ export function startEditorExport(input: EditorInput, events: JobEvents = {}) {
         throw toolError('E-CONFIG-01', 'This editor cannot rewrite signed or interactive form PDFs.', 'retry-file')
       }
       if (pdf.getPageCount() !== geometry.length) throw toolError('E-INPUT-03', 'The PDF readers disagree on the page count.', 'retry-file')
-      const content = validated.objects.filter((object): object is EditorContentObject => object.kind === 'text' || object.kind === 'image')
-      if (content.length !== validated.objects.length) throw toolError('E-CONFIG-01', 'This export supports text and images only.', 'fix-field')
+      const isContent = (object: EditorObject): object is EditorContentObject => object.kind === 'text' || object.kind === 'image'
+      const content = validated.objects.filter(isContent)
       const imageIds = new Set(content.flatMap(object => object.kind === 'image' ? [object.assetId] : []))
       const preparation = await prepareEditorContent(pdf, content, assets.filter(asset => imageIds.has(asset.id)))
-      for (const object of content) {
+      for (const object of validated.objects) {
         check()
         const index = object.pageNumber - 1
         const page = pdf.getPage(index)
-        paintEditorContent(page, geometry[index], object, preparation)
+        if (isContent(object)) paintEditorContent(page, geometry[index], object, preparation)
+        else paintEditorMark(page, geometry[index], object)
       }
       const bytes = await pdf.save({ updateFieldAppearances: false })
       check()
@@ -92,7 +97,7 @@ export function startEditorExport(input: EditorInput, events: JobEvents = {}) {
       ctx.reportProgress(0.8, 'Verifying the edited copy…')
       const reopened = await openDocument(bytes, { strict: true, signal: controller.signal })
       try {
-        const actual = await readGeometry(reopened, controller.signal, false)
+        const actual = await readGeometry(reopened, controller.signal, true)
         if (actual.length !== geometry.length || actual.some((page, i) => {
           const wanted = geometry[i]
           return page.rotation !== wanted.rotation || page.userUnit !== wanted.userUnit ||
