@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import { applyEditorAction, createEditorState, type EditorObject } from '../editor/model'
 import { pagePointToViewport, pageSize, viewportPointToPage, type PageGeometry, type Point, type Rect } from '../editor/geometry'
 import { compileEditorMark, markPathData } from '../editor/marks'
+import type { VisualSignature } from '../editor/visualSignature'
 import type { EditorAsset } from '../editor/content'
 import { inspectEditorSource, startEditorExport, type EditorInput } from '../tools/editorFlow'
 import type { Job, JobProgress } from '../jobs/orchestrator'
@@ -11,6 +12,8 @@ import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { EditorPdfPreview } from './EditorPdfPreview'
 import { WorkspaceCleanupNote, ProcessingPanel, MobileDownloadHint } from './ToolScreens'
 import './PdfEditorTool.css'
+
+const VisualSignatureCreator = lazy(() => import('./VisualSignatureCreator'))
 
 type State = ReturnType<typeof createEditorState>
 type Action = Parameters<typeof applyEditorAction>[1]
@@ -186,6 +189,11 @@ export default function PdfEditorTool({ onExit }: { onExit(): void }) {
   const [page, setPage] = useState(1)
   const [zoom, setZoom] = useState(1)
   const [label, setLabel] = useState('')
+  const [signatureOpen, setSignatureOpen] = useState(false)
+  const [signatureIds, setSignatureIds] = useState<ReadonlySet<string>>(() => new Set())
+  const signatureButton = useRef<HTMLButtonElement>(null)
+  const signaturePanel = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (signatureOpen) signaturePanel.current?.focus() }, [signatureOpen])
   const [drawing, setDrawing] = useState(false)
   const [issue, setIssue] = useState('')
   const [review, setReview] = useState<VerifiedOutput>()
@@ -224,7 +232,7 @@ export default function PdfEditorTool({ onExit }: { onExit(): void }) {
     if (dirty && !window.confirm('Replace this PDF and discard the current edits?')) return
     generation.current++; activeJob.current = null; session.resetSession()
     setDraft(undefined); setFiles(next); setAssets([]); setPage(1); setSaved(undefined)
-    setIssue(''); setLabel(''); setDrawing(false); setWorking(false); setReview(undefined); setPreviewSettled(false)
+    setIssue(''); setLabel(''); setSignatureOpen(false); setSignatureIds(new Set()); setDrawing(false); setWorking(false); setReview(undefined); setPreviewSettled(false)
   }
   function dispatch(action: Action) {
     if (!editor || !state) return
@@ -251,6 +259,25 @@ export default function PdfEditorTool({ onExit }: { onExit(): void }) {
       setIssue('')
       return true
     } catch { setIssue('This item does not fit on the page or exceeds the editor limit.'); return false }
+  }
+  function closeSignature() {
+    setSignatureOpen(false)
+    signatureButton.current?.focus()
+  }
+  function addSignature({ bytes, width, height }: VisualSignature) {
+    if (!geometry || signatureIds.size >= 24 || assets.length >= 24 ||
+        assets.reduce((sum, asset) => sum + asset.bytes.length, bytes.length) > 24 * 1024 * 1024) {
+      closeSignature(); setIssue('Signature could not be added. The workspace allows up to 24 images and signatures, 24 MiB combined.'); return
+    }
+    const size = pageSize(geometry), scale = Math.min(140 / width, size.width * .7 / width, size.height * .25 / height)
+    const w = width * scale, h = height * scale
+    const id = crypto.randomUUID()
+    if (putObject({ id, pageNumber: page, kind: 'image', assetId: id, opacity: 1,
+      rect: { x: size.width * .1, y: size.height * .15, width: w, height: h } })) {
+      setAssets(previous => [...previous, { id, bytes }])
+      setSignatureIds(previous => new Set([...previous, id]))
+    }
+    closeSignature()
   }
   function addText(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -311,7 +338,7 @@ export default function PdfEditorTool({ onExit }: { onExit(): void }) {
   const outputSettled = useCallback((ready: boolean) => { setReviewReady(ready); if (!ready) setIssue(PREVIEW_TIMEOUT) }, [])
 
   function exportReview() {
-    if (!source || !state || !previewSettled || !state.objects.length || working) return
+    if (!source || !state || !previewSettled || !state.objects.length || working || signatureOpen) return
     setIssue(''); setWorking(true); setReviewReady(false); setPreviewSettled(false)
     const next = startEditorExport({ file: { displayName: source.displayName, bytes: source.bytes }, objects: state.objects, assets }, {
       onProgress: p => { if (activeJob.current === next) setProgress(p) },
@@ -358,6 +385,13 @@ export default function PdfEditorTool({ onExit }: { onExit(): void }) {
         <form className="editor-add-text" onSubmit={addText}><label>Add text<textarea value={label} name="newText" maxLength={500} onChange={e => setLabel(e.currentTarget.value)} /></label>
           <button className="btn-ghost" type="submit">Add text box</button></form>
         <label className="editor-image-picker">Add image (JPG/PNG)<input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={e => { void addImage(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /></label>
+        <button ref={signatureButton} type="button" className="btn-ghost" aria-expanded={signatureOpen}
+          onClick={() => { if (signatureOpen) closeSignature(); else { setDrawing(false); setSignatureOpen(true) } }}>Add visual signature</button>
+        {signatureOpen ? <div ref={signaturePanel} tabIndex={-1} aria-label="Signature creator">
+          <Suspense fallback={<p role="status">Loading signature creator…</p>}>
+            <VisualSignatureCreator onUse={addSignature} onCancel={closeSignature} />
+          </Suspense>
+        </div> : null}
       </section>
       <section className="panel" aria-label="Page preview">
         <h2 className="panel-title">Page preview</h2>
@@ -373,7 +407,7 @@ export default function PdfEditorTool({ onExit }: { onExit(): void }) {
       <section className="panel" aria-label="Edit items">
         <h2 className="panel-title">Edit items</h2>
         {state.objects.length ? <ol className="editor-item-list">{state.objects.map((item, i) => <li key={item.id}>
-          <button type="button" className="btn-ghost" aria-pressed={state.selection === item.id} onClick={() => dispatch({type:'select',id:item.id})}>{names[item.kind]} {i + 1}, page {item.pageNumber}</button>
+          <button type="button" className="btn-ghost" aria-pressed={state.selection === item.id} onClick={() => dispatch({type:'select',id:item.id})}>{signatureIds.has(item.id) ? 'Visual signature' : names[item.kind]} {i + 1}, page {item.pageNumber}</button>
         </li>)}</ol> : <p className="panel-hint">No edits yet.</p>}
         {selected ? <>
           <Properties key={JSON.stringify(selected)} object={selected} geometry={editor.pages[selected.pageNumber-1]} onChange={object => dispatch({type:'update',object})} />
@@ -385,7 +419,7 @@ export default function PdfEditorTool({ onExit }: { onExit(): void }) {
         </> : null}
       </section>
       <section className="panel" aria-label="Prepare download"><h2 className="panel-title">Prepare download</h2><p className="panel-hint">Review the generated copy before downloading it.</p>
-        <button type="button" className="btn-primary" disabled={!previewSettled || !state.objects.length} onClick={exportReview}>Review edited PDF</button>
+        <button type="button" className="btn-primary" disabled={!previewSettled || !state.objects.length || signatureOpen} onClick={exportReview}>Review edited PDF</button>
       </section>
     </> : null}
     {review && geometry && editor ? <section className="panel" aria-label="Results">
