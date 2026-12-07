@@ -88,6 +88,13 @@ export const GERMAN_PDF_TO_JPG_COPY: GermanToolSeoCopy = {
 }
 
 export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
+  'print-layout': {
+    title: 'PDF-Seiten pro Blatt — PDF Tools',
+    heading: 'PDF-Seiten pro Druckblatt anordnen',
+    description: 'Ordne zwei oder vier PDF-Seiten pro Druckblatt an und erstelle eine neue Datei direkt im Browser.',
+    steps: ['Eine statische PDF von deinem Gerät öffnen.', 'Layout, Papiergröße und Ausrichtung wählen.', 'Die neue Datei herunterladen und prüfen.'],
+    limitation: 'Das Werkzeug ist auf Englisch verfügbar; Formularfelder, Links und Broschürendruck werden nicht unterstützt.',
+  },
   'fill-forms': {
     title: 'PDF-Formulare ausfüllen — PDF Tools',
     heading: 'PDF-Formulare direkt im Browser ausfüllen',
@@ -101,6 +108,13 @@ export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
     description: 'Ändere das PDF-Seitenformat, füge Ränder hinzu oder setze eine leere Seite ein und speichere eine neue Kopie.',
     steps: ['PDF öffnen und die gewünschte Funktion auswählen.', 'Abmessungen, Seiten oder Position angeben und Vorschau prüfen.', 'Neue PDF-Kopie herunterladen.'],
     limitation: 'Die Größenänderung unterstützt keine bearbeiteten Seiten mit Formularfeldern oder Anmerkungen.',
+  },
+  'extract-images': {
+    title: 'Originalbilder aus PDF extrahieren — PDF Tools',
+    heading: 'Eingebettete JPEG-Dateien aus PDFs speichern',
+    description: 'Extrahiere unterstützte JPEG-Dateien aus einem PDF, ohne sie neu zu kodieren.',
+    steps: ['PDF auf deinem Gerät auswählen.', 'Nach unterstützten Originalbildern suchen.', 'JPEG-Dateien einzeln oder als ZIP speichern.'],
+    limitation: 'Das Werkzeug rendert keine Seiten. Maskierte Bilder und andere Bildformate werden übersprungen.',
   },
   crop: {
     title: 'PDF-Seiten zuschneiden — PDF Tools',

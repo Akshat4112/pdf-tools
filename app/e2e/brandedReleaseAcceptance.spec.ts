@@ -16,8 +16,17 @@ test('release contract: all advertised tools have real canonical HTML and one in
   const paths = new Set(PUBLIC_PAGES.map(page => page.canonical))
   expect(paths.size).toBe(PUBLIC_PAGES.length)
   const sitemap = await (await request.get('sitemap.xml')).text()
-  expect((sitemap.match(/<loc>/g) || [])).toHaveLength(PUBLIC_PAGES.length + 9) // reviewed German catalog and eight tool workflows
-  expect(sitemap).toContain(`<loc>${SITE_URL}de/</loc>`)
+  // Keep the reviewed localized URLs explicit: the generator's publication
+  // manifest is not the independent acceptance test's source of truth.
+  const localizedPaths = [
+    'de/', 'de/merge/', 'de/split/', 'de/rotate/', 'de/delete-pages/',
+    'de/extract-pages/', 'de/organize/', 'de/images-to-pdf/', 'de/pdf-to-jpg/',
+    'es/', 'es/merge/', 'es/split/', 'es/images-to-pdf/',
+  ]
+  const expectedUrls = [...paths, ...localizedPaths.map(path => SITE_URL + path)]
+  const sitemapUrls = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), entry => entry[1])
+  expect(sitemapUrls).toHaveLength(new Set(sitemapUrls).size)
+  expect(sitemapUrls.sort()).toEqual(expectedUrls.sort())
   const home = await (await request.get('./')).text()
   expect(home).toContain('PDF Tools')
   expect(home).toContain('fl-site-footer')

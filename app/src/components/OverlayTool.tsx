@@ -13,17 +13,26 @@ import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
 import type { ToolError } from '../registry'
 import type { VerifiedOutput } from '../outputs/verify'
 
+const PageLabelsTool = lazy(() => import('./PageLabelsTool'))
 const ImageStampTool = lazy(() => import('./ImageStampTool'))
 
 export function OverlayTool({mode,onExit}:{mode:OverlayMode;onExit():void}) {
-  const [isImage, setImageMode] = useState(false)
-  const backToText = () => setImageMode(false)
-  return mode === 'watermark' && isImage
+  const [labels,setLabels]=useState(false)
+  const [isImage,setImageMode]=useState(false)
+  const backToText=()=>setImageMode(false)
+  if(mode==='watermark')return isImage
     ? <Suspense fallback={<div className="tool-screen" role="status">Opening image watermark… <button type="button" className="btn-ghost" onClick={backToText}>Use text watermark</button></div>}><ImageStampTool onText={backToText} onExit={onExit}/></Suspense>
-    : <TextOverlayTool mode={mode} onExit={onExit} onImage={() => setImageMode(true)}/>
+    : <TextOverlayTool mode={mode} onExit={onExit} onImage={()=>setImageMode(true)}/>
+  return <>
+    <div className="panel-actions" role="group" aria-label="Page number mode">
+      <button type="button" className="btn-ghost" aria-pressed={!labels} onClick={()=>setLabels(false)}>Visible page numbers</button>
+      <button type="button" className="btn-ghost" aria-pressed={labels} onClick={()=>setLabels(true)}>Edit PDF page labels</button>
+    </div>
+    {labels?<Suspense fallback={<p role="status">Opening page labels…</p>}><PageLabelsTool onExit={onExit}/></Suspense>:<TextOverlayTool mode={mode} onExit={onExit}/>}
+  </>
 }
 
-function TextOverlayTool({mode,onExit,onImage}:{mode:OverlayMode;onExit():void;onImage():void}) {
+function TextOverlayTool({mode,onExit,onImage}:{mode:OverlayMode;onExit():void;onImage?:()=>void}) {
   const { t } = useLocale()
   const [files,setFiles]=useState<WorkspaceFile[]>([]),[options,setOptions]=useState(()=>overlayDefaults(mode)),[expression,setExpression]=useState(''),[previewPage,setPreviewPage]=useState(1)
   const [source,setSource]=useState<{id:number;count?:number;error?:ToolError}|null>(null),[preview,setPreview]=useState<{key:string;result?:OverlayOutcome;error?:ToolError}|null>(null)

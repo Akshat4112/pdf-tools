@@ -1,3 +1,5 @@
+import { spanishStaticHtml } from './src/lib/spanishPilotContent.ts'
+import { spanishMeta, type SpanishPath } from './src/lib/spanishPilot.ts'
 import { publicInfoHtml } from './src/lib/publicInfo.ts'
 import { germanCatalogHtml, GERMAN_CATALOG_META } from './src/lib/germanCatalog.ts'
 import { GERMAN_MERGE_META } from './src/lib/germanMergeMeta.ts'
@@ -166,6 +168,19 @@ function prerenderRoutes(): Plugin {
       mkdirSync(germanPdfToJpgDir, { recursive: true })
       writeFileSync(resolve(germanPdfToJpgDir, 'index.html'), germanEntry(GERMAN_PDF_TO_JPG_META, germanPdfToJpgStaticHtml()))
 
+      for (const route of PUBLISHED_LOCALIZED_PATHS.es) {
+        const path = route as SpanishPath
+        const out = resolve(dist, 'es' + (path === '/' ? '' : path))
+        mkdirSync(out, { recursive: true })
+        const html = withPageMetadata(indexHtml, spanishMeta(path)!)
+          .replace('<html lang="en">', '<html lang="es">')
+          .replace('aria-label="PDF Tools links"', 'aria-label="Enlaces de PDF Tools"')
+          .replace(/<a\b[^>]*href="\/pdf-tools\/(?:(?:merge|split)\/)?"[^>]*>/g, tag =>
+            tag.replace('href="/pdf-tools/', 'href="/pdf-tools/es/').replace(/\s+hreflang="[^"]*"/g, '').replace('>', ' hreflang="es">'))
+          .replace('<div id="root"></div>', `<div id="root"></div><noscript><main id="main-content" tabindex="-1">${spanishStaticHtml(path)}</main></noscript>`)
+        writeFileSync(resolve(out, 'index.html'), html)
+      }
+
       // Invented public inputs only, generated at build time; no user documents.
       const examplesDir = resolve(dist, 'examples')
       mkdirSync(examplesDir, { recursive: true })
@@ -212,6 +227,13 @@ export default defineConfig({
   plugins: [react(), copyPdfjsAssets(), prerenderRoutes()],
   build: {
     manifest: true,
+    modulePreload: {
+      // The Print workspace is opt-in. Let its dependency imports load on
+      // demand rather than embedding their preload list in the shell. Keep CSS
+      // preloads so a future stylesheet does not flash unstyled.
+      resolveDependencies: (url, deps, { hostType }) =>
+        hostType === 'js' && /(?:^|\/)PrintTool-[^/]+\.js$/.test(url) ? deps.filter(dep => dep.endsWith('.css')) : deps,
+    },
     sourcemap: false,
   },
 })
