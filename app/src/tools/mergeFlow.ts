@@ -11,15 +11,17 @@
  */
 
 import { readableOutputStem } from '../security/fileNames'
-import { mergePdfs } from '../engines/pdflib'
+import { loadWritable, mergePdfs } from '../engines/pdflib'
 import { runJob, runPageWise, CancelledError } from '../jobs/orchestrator'
-import type { Job, JobProgress } from '../jobs/orchestrator'
+import type { Job, JobContext, JobProgress } from '../jobs/orchestrator'
 import { verifyOutput, verifyPdfPageCount, type VerifiedOutput } from '../outputs/verify'
 import { toolError } from '../registry'
+import { planInterleave, type StackCounts } from './interleavePlan'
 
 export interface MergeInput {
   /** ordered file entries (order = merge order); bytes are original PDFs */
   files: Array<{ displayName: string; bytes: Uint8Array }>
+  interleave?: { previewCounts: StackCounts; reverseBacks: boolean }
 }
 
 export interface MergeOutcome {
@@ -42,6 +44,7 @@ export function startMerge(
     'merge',
     input,
     async (inp, ctx) => {
+      if (inp.interleave) return interleaveScans(inp, inp.interleave, ctx)
       if (inp.files.length < 2) {
         throw toolError(
           'E-INPUT-05',
@@ -82,11 +85,42 @@ export function startMerge(
   return job
 }
 
+async function interleaveScans(input: MergeInput, mode: NonNullable<MergeInput['interleave']>, ctx: JobContext): Promise<VerifiedOutput> {
+  if (input.files.length !== 2) {
+    throw toolError('E-INPUT-05', 'Select exactly two scan PDFs.', 'focus-picker')
+  }
+  const checkCancelled = () => { if (ctx.isCancelled()) throw new CancelledError() }
+  const front = await loadWritable(input.files[0].bytes)
+  checkCancelled()
+  const back = await loadWritable(input.files[1].bytes)
+  checkCancelled()
+  const counts = [front.getPageCount(), back.getPageCount()] as const
+  if (counts.some((count, i) => count !== mode.previewCounts[i])) {
+    throw toolError('E-CONFIG-01', 'Scan page counts no longer match the preview. Check the files again.', 'retry-file')
+  }
+  const plan = planInterleave(counts, mode.reverseBacks)
+
+  const { PDFDocument } = await import('pdf-lib')
+  const out = await PDFDocument.create()
+  const fronts = await out.copyPages(front, front.getPageIndices())
+  checkCancelled()
+  const backs = await out.copyPages(back, back.getPageIndices())
+  checkCancelled()
+  const stacks = [fronts, backs]
+  for (const { stack, page } of plan) out.addPage(stacks[stack][page - 1])
+  ctx.reportProgress(0.7)
+  const bytes = await out.save()
+  checkCancelled()
+  const output = await verifyOutput({ name: outputNameFor(input), mimeType: 'application/pdf', bytes, expectedPages: plan.length })
+  await verifyPdfPageCount(bytes, plan.length)
+  return output
+}
+
 /** Deterministic, collision-safe output name derived from the first input. */
 function outputNameFor(input: MergeInput): string {
   const first = input.files[0]?.displayName ?? 'document'
   const stem = readableOutputStem(first, 'merged')
-  return `${stem}-merged.pdf`
+  return `${stem}-${input.interleave ? 'interleaved' : 'merged'}.pdf`
 }
 
 export type { VerifiedOutput }
