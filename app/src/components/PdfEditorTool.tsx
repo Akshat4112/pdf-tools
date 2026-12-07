@@ -198,7 +198,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
   useEffect(() => { if (signatureOpen) signaturePanel.current?.focus() }, [signatureOpen])
   const [drawing, setDrawing] = useState(false)
   const [issue, setIssue] = useState('')
-  const [review, setReview] = useState<VerifiedOutput>()
+  const [review, setReview] = useState<{ output: VerifiedOutput; objects: readonly EditorObject[] }>()
   const [previewSettled, setPreviewSettled] = useState(false)
   const [reviewReady, setReviewReady] = useState(false)
   const [working, setWorking] = useState(false)
@@ -214,6 +214,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
   const objects = state?.objects.filter(item => item.pageNumber === page) ?? []
   const dirty = Boolean(state?.objects.length && state.objects !== saved)
   const ingesting = useRef(false)
+  const [readingImage, setReadingImage] = useState(false)
   const reviewHeading = useRef<HTMLHeadingElement>(null)
   useUnsavedWarning(dirty)
   useEffect(() => () => { generation.current++; activeJob.current = null; session.resetSession() }, [session])
@@ -233,6 +234,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
   function filesChanged(next: WorkspaceFile[]) {
     if (dirty && !window.confirm('Replace this PDF and discard the current edits?')) return
     generation.current++; activeJob.current = null; session.resetSession()
+    ingesting.current = false; setReadingImage(false)
     setDraft(undefined); setFiles(next); setAssets([]); setPage(1); setSaved(undefined)
     setIssue(''); setLabel(''); setSignatureOpen(false); setSignatureIds(new Set()); setDrawing(false); setWorking(false); setReview(undefined); setPreviewSettled(false)
   }
@@ -292,7 +294,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
     if (file.size < 1 || file.size > 10 * 1024 * 1024 || assets.length >= 24 || assets.reduce((n, a) => n + a.bytes.length, file.size) > 24 * 1024 * 1024) {
       setIssue('Image limit: 10 MiB each, at most 24 images and 24 MiB in total.'); return
     }
-    ingesting.current = true
+    ingesting.current = true; setReadingImage(true)
     const current = generation.current
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
@@ -312,7 +314,9 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
         setIssue('')
       } catch { setIssue('This image does not fit on the page or exceeds the editor limit.') }
     } catch { if (current === generation.current) setIssue('The image could not be read.') }
-    finally { ingesting.current = false }
+    finally {
+      if (current === generation.current) { ingesting.current = false; setReadingImage(false) }
+    }
   }
   function mark(kind: typeof kinds[number]) {
     const common = { id: crypto.randomUUID(), pageNumber: page, rect: pageRect(kind), opacity: kind === 'highlight' ? .33 : 1,
@@ -340,25 +344,27 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
   const outputSettled = useCallback((ready: boolean) => { setReviewReady(ready); if (!ready) setIssue(PREVIEW_TIMEOUT) }, [])
 
   function exportReview() {
-    if (!source || !state || !previewSettled || !state.objects.length || working || signatureOpen) return
+    if (!source || !state || !previewSettled || !state.objects.length || working || signatureOpen || ingesting.current) return
     setIssue(''); setWorking(true); setReviewReady(false); setPreviewSettled(false)
-    const next = startEditorExport({ file: { displayName: source.displayName, bytes: source.bytes }, objects: state.objects, assets }, {
+    const objects = state.objects
+    const next = startEditorExport({ file: { displayName: source.displayName, bytes: source.bytes }, objects, assets }, {
       onProgress: p => { if (activeJob.current === next) setProgress(p) },
     }, signOnly ? 'sign-pdf' : 'edit-pdf')
     activeJob.current = next; session.jobs.track(next)
     void next.completion.then(() => {
       if (activeJob.current !== next) return
       activeJob.current = null; setWorking(false)
-      if (next.result) setReview(next.result)
+      if (next.result) setReview({ output: next.result, objects })
       else setIssue(next.error?.message ?? 'Review cancelled. Your edits are still here.')
     })
   }
   function download() {
-    if (!review?.verified || !reviewReady || !state) return
-    const output = session.listOutputs().find(item => item.name === review.name) ?? session.addOutput(review.name, review.mimeType, review.bytes)
+    if (!review?.output.verified || !reviewReady) return
+    const { output: verified, objects } = review
+    const output = session.listOutputs().find(item => item.name === verified.name) ?? session.addOutput(verified.name, verified.mimeType, verified.bytes)
     const link = document.createElement('a')
     link.href = session.objectUrlFor(output.id); link.download = output.name; link.click()
-    setSaved(state.objects)
+    setSaved(objects)
   }
   function backToEdits() {
     session.resetSession(); setReview(undefined); setReviewReady(false); setPreviewSettled(false); setIssue('')
@@ -386,7 +392,8 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
         {drawing ? <p className="panel-hint" role="status">Draw on the page. Select Draw freehand again to cancel.</p> : null}
         {!signOnly ? <><form className="editor-add-text" onSubmit={addText}><label>Add text<textarea value={label} name="newText" maxLength={500} onChange={e => setLabel(e.currentTarget.value)} /></label>
           <button className="btn-ghost" type="submit">Add text box</button></form>
-        <label className="editor-image-picker">Add image (JPG/PNG)<input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={e => { void addImage(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /></label></> : null}
+        <label className="editor-image-picker">Add image (JPG/PNG)<input type="file" disabled={readingImage} accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={e => { void addImage(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /></label></> : null}
+        {readingImage ? <p className="panel-hint" role="status">Reading image before review…</p> : null}
         <button ref={signatureButton} type="button" className="btn-ghost" aria-expanded={signatureOpen}
           onClick={() => { if (signatureOpen) closeSignature(); else { setDrawing(false); setSignatureOpen(true) } }}>Add visual signature</button>
         {signatureOpen ? <div ref={signaturePanel} tabIndex={-1} aria-label="Signature creator">
@@ -421,14 +428,14 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
         </> : null}
       </section>
       <section className="panel" aria-label="Prepare download"><h2 className="panel-title">Prepare download</h2><p className="panel-hint">Review the generated copy before downloading it.</p>
-        <button type="button" className="btn-primary" disabled={!previewSettled || !state.objects.length || signatureOpen} onClick={exportReview}>{headings.review}</button>
+        <button type="button" className="btn-primary" disabled={!previewSettled || !state.objects.length || signatureOpen || readingImage} onClick={exportReview}>{headings.review}</button>
       </section>
     </> : null}
     {review && geometry && editor ? <section className="panel" aria-label="Results">
       <h2 className="panel-title" ref={reviewHeading} tabIndex={-1}>{headings.review}</h2>
       <p className="panel-hint">This preview is the generated copy. The same bytes will be downloaded.</p>
       <label>Review page<select value={page} onChange={e => changePage(Number(e.currentTarget.value))}>{editor.pages.map((_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
-      <EditorPdfPreview key={`review-${viewKey}`} reviewed bytes={review.bytes} page={page} zoom={zoom} geometry={geometry} onSettled={outputSettled} />
+      <EditorPdfPreview key={`review-${viewKey}`} reviewed bytes={review.output.bytes} page={page} zoom={zoom} geometry={geometry} onSettled={outputSettled} />
       <div className="editor-buttons"><button type="button" className="btn-primary" disabled={!reviewReady} onClick={download}>{headings.download}</button>
         <button type="button" className="btn-ghost" onClick={backToEdits}>Back to edits</button>
         <button type="button" className="btn-ghost" onClick={() => filesChanged([])}>Start over</button></div>

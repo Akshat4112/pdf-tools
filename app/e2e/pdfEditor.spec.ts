@@ -151,3 +151,41 @@ test('freehand input accepts mouse or touchscreen and the visible stroke can be 
   await page.getByRole('button',{name:'Undo',exact:true}).click()
   await expect(item).toHaveCount(0)
 })
+
+test('review waits for a pending image and the downloaded copy contains it', async ({page}) => {
+  await capturePdfDownloadClick(page)
+  await page.addInitScript(() => {
+    const read = File.prototype.arrayBuffer
+    const gate: { release?: () => void } = {}
+    Object.assign(window, { editorImageGate: gate })
+    File.prototype.arrayBuffer = async function () {
+      if (this.name === 'F-013-diagram.png') await new Promise<void>(resolve => { gate.release = resolve })
+      return read.call(this)
+    }
+  })
+  await page.goto('edit-pdf/')
+  await page.locator('input[accept*="application/pdf"]').setInputFiles({
+    name:'synthetic-image-read.pdf',mimeType:'application/pdf',buffer:await source(),
+  })
+  await page.getByRole('button',{name:'Add rectangle',exact:true}).click()
+  const review = page.getByRole('button',{name:'Review edited PDF',exact:true})
+  await expect(review).toBeEnabled()
+  await page.getByLabel('Add image (JPG/PNG)',{exact:true}).setInputFiles('../fixtures/images/F-013-diagram.png')
+  await expect.poll(() => page.evaluate(() => Boolean((window as unknown as {editorImageGate: {release?: () => void}}).editorImageGate.release))).toBe(true)
+  await expect(review).toBeDisabled({timeout:2000})
+  await page.evaluate(() => (window as unknown as {editorImageGate: {release: () => void}}).editorImageGate.release())
+  await expect(page.getByRole('button',{name:'Image 2, page 1',exact:true})).toBeVisible()
+  await review.click()
+  await page.getByRole('button',{name:'Download edited PDF',exact:true}).click()
+  const out = await lastPdfDownloadClick(page)
+  const dir = await mkdtemp(join(tmpdir(),'editor-waiting-image-'))
+  try {
+    const file = join(dir,'output.pdf')
+    await writeFile(file,Uint8Array.from(out.bytes))
+    execFileSync('qpdf',['--check',file],{stdio:'pipe'})
+    execFileSync('python3',['-c','import pymupdf,sys; d=pymupdf.open(sys.argv[1]); assert len(d[0].get_image_info()) == 1 and not d[1].get_image_info()',file],{stdio:'pipe'})
+  } finally { await rm(dir,{recursive:true,force:true}) }
+  await page.getByRole('button',{name:'Back to edits',exact:true}).click()
+  await page.getByRole('button',{name:'Back to all tools',exact:true}).click()
+  await expect(page.getByRole('region',{name:'Tool catalog',exact:true})).toBeVisible()
+})

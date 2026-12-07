@@ -13,4 +13,4 @@ Use synthetic files only. This matrix covers the supported slice, not every PDF 
 
 Use `pdfEditor.spec.ts`, `pdfSign.spec.ts`, `fillForms.spec.ts`, `cropPdf.spec.ts`, `documentMetadata.spec.ts`, `readerNavigation.spec.ts`, and `independentOutputs.spec.ts`. Preserve the native browser download suites in CI. The supplemental download-click observer reads the bytes from the same Blob passed to the actual anchor click; that is not a native filesystem save or real-device test.
 
-Full issue acceptance remains open until all dependencies are available and verified: image watermark (#180), broad metadata handling (#183), flattening beyond supported AcroForms (#184), and broader bookmark/link coverage (#186). Never mark those features passed based on neighboring tools.
+Full issue acceptance remains open until all dependencies are available and verified: broad metadata handling (#183), flattening beyond supported AcroForms (#184), and broader bookmark/link coverage (#186). Never mark those features passed based on neighboring tools.
