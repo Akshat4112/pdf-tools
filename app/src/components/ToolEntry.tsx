@@ -22,6 +22,7 @@ const named = <M, P extends object>(load: () => Promise<M>, pick: (module: M) =>
   lazy(async () => ({ default: pick(await load()) }))
 const FillFormsTool = lazy(() => import('./FillFormsTool'))
 const ResizePagesTool = lazy(() => import('./ResizePagesTool'))
+const ExtractImagesTool = lazy(() => import('./ExtractImagesTool'))
 const CropTool = lazy(() => import('./CropTool'))
 const MergeTool = named(() => import('./MergeTool'), module => module.MergeTool)
 const GermanMergeGuide = lazy(() => import('./GermanMergeGuide'))
@@ -45,7 +46,7 @@ const DocumentInfoTool = named(() => import('./DocumentInfoTool'), module => mod
 const OverlayTool = named(() => import('./OverlayTool'), module => module.OverlayTool)
 
 const basicTools = {
-  'fill-forms': FillFormsTool, crop: CropTool, 'resize-pages': ResizePagesTool, 'print-layout': lazy(() => import('./PrintTool')), 'doc-info': DocumentInfoTool, 'pdf-to-text': PdfToTextTool,
+  'extract-images': ExtractImagesTool, 'fill-forms': FillFormsTool, crop: CropTool, 'resize-pages': ResizePagesTool, 'print-layout': lazy(() => import('./PrintTool')), 'doc-info': DocumentInfoTool, 'pdf-to-text': PdfToTextTool,
   reader: PdfReaderTool, merge: MergeTool, split: SplitTool, 'images-to-pdf': ImagesToPdfTool,
 } as const
 

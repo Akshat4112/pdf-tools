@@ -109,6 +109,13 @@ export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
     steps: ['PDF öffnen und die gewünschte Funktion auswählen.', 'Abmessungen, Seiten oder Position angeben und Vorschau prüfen.', 'Neue PDF-Kopie herunterladen.'],
     limitation: 'Die Größenänderung unterstützt keine bearbeiteten Seiten mit Formularfeldern oder Anmerkungen.',
   },
+  'extract-images': {
+    title: 'Originalbilder aus PDF extrahieren — PDF Tools',
+    heading: 'Eingebettete JPEG-Dateien aus PDFs speichern',
+    description: 'Extrahiere unterstützte JPEG-Dateien aus einem PDF, ohne sie neu zu kodieren.',
+    steps: ['PDF auf deinem Gerät auswählen.', 'Nach unterstützten Originalbildern suchen.', 'JPEG-Dateien einzeln oder als ZIP speichern.'],
+    limitation: 'Das Werkzeug rendert keine Seiten. Maskierte Bilder und andere Bildformate werden übersprungen.',
+  },
   crop: {
     title: 'PDF-Seiten zuschneiden — PDF Tools',
     heading: 'Sichtbare PDF-Seitenränder zuschneiden',

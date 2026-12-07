@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { TOOLS } from '../src/registry'
 
-const actions: Record<string,string> = {'fill-forms':'Save filled PDF',crop:'Crop PDF','resize-pages':'Create PDF','print-layout':'Create printable PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
-async function source(form = false) {
+const actions: Record<string,string> = {'extract-images':'Extract images','fill-forms':'Save filled PDF',crop:'Crop PDF','resize-pages':'Create PDF','print-layout':'Create printable PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
+async function source(form = false, embedJpeg = false) {
   const doc=await PDFDocument.create(), font=await doc.embedFont(StandardFonts.Courier)
   doc.setTitle('Independent QA source')
   for(let i=0;i<3;i++) {
@@ -17,6 +17,10 @@ async function source(form = false) {
     if(i===1)p.setRotation(degrees(90))
   }
   if (form) doc.getForm().createTextField('Name').addToPage(doc.getPage(0),{x:30,y:20,width:180,height:30})
+  if (embedJpeg) {
+    const picture = await doc.embedJpg(await readFile('e2e/images-engine/corners.jpg'))
+    for (const p of doc.getPages()) p.drawImage(picture, { x: 8, y: 30, width: 40, height: 20 })
+  }
   return Buffer.from(await doc.save())
 }
 async function click(page:Page,name:string) {await page.getByRole('button',{name,exact:true}).click()}
@@ -32,7 +36,7 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
   test.setTimeout(90_000)
   const route=tool.route.slice(1),dir=await mkdtemp(join(tmpdir(),'pdf-tools-output-'))
   try {
-    const bytes=await source(route==='fill-forms');await writeFile(join(dir,'source.pdf'),bytes)
+    const bytes=await source(route==='fill-forms', route==='extract-images');await writeFile(join(dir,'source.pdf'),bytes)
     await page.goto(`${route}/`)
     if(route==='images-to-pdf') {
       // Independently render the synthetic source to an opaque image; no production engine generates the oracle.
@@ -114,6 +118,7 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
       await page.getByRole('combobox',{name:'Paper size',exact:true}).selectOption('letter')
       output={file:'output.pdf',kind:'pdf',pages:2,page_sizes_pt:[[612,792],[612,792]],rotations:[0,0],page_required_text:[['PAGE-1','PAGE-2'],['PAGE-3']]}
     }
+    if(route==='extract-images') output={file:'output.zip',kind:'zip',members:[{file:'source-001.jpg',kind:'jpeg',width:80,height:40}]}
     if(route==='crop') {
       await page.getByLabel('Top margin (pt)',{exact:true}).fill('10')
       output={file:'output.pdf',kind:'pdf',pages:3,page_sizes_pt:[[300,390],[400,290],[300,390]],rotations:[0,90,0],page_text_markers:['PAGE-1','PAGE-2','PAGE-3']}
@@ -125,6 +130,12 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
     await writeFile(join(dir,'manifest.json'),JSON.stringify({outputs:[output]}));validate(dir)
     if(route==='fill-forms') {
       execFileSync('python3',['-c', "import pymupdf,sys; d=pymupdf.open(sys.argv[1]); w=d[0].first_widget; assert w.field_name=='Name' and w.field_value=='Mara Muster'", join(dir,'output.pdf')])
+    }
+    if(route==='extract-images') {
+      const waiting = page.waitForEvent('download')
+      await page.getByRole('button',{name:/^Download source-001\.jpg /}).click()
+      await (await waiting).saveAs(join(dir,'individual.jpg'))
+      execFileSync('python3',['-c',`import zipfile, pymupdf; from pathlib import Path; p=Path(${JSON.stringify(dir)}); j=Path("e2e/images-engine/corners.jpg").read_bytes(); assert (p/'individual.jpg').read_bytes() == j == zipfile.ZipFile(p/'output.zip').read('source-001.jpg'); im=pymupdf.Pixmap(j); assert (im.width,im.height)==(80,40)`])
     }
     if(route==='images-to-pdf') {
       // Independent raster comparison at 96 DPI reverses original-size layout.

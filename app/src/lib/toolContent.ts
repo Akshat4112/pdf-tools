@@ -236,6 +236,14 @@ export const TOOL_CONTENT = {
     example: 'A five-page PDF at 4-up makes two sheets. Pages 1 to 4 fill the first sheet left to right, top to bottom. Page 5 occupies just the first slot on the last sheet.',
     faq: { question: 'Does this make a folded booklet?', answer: 'No. The output follows the source page order; it does not rearrange pages for folding or apply any duplex settings.' },
   },
+  'extract-images': {
+    intro: 'Extract Original Images saves supported embedded JPEGs without resizing or re-encoding. PDF to JPG instead renders complete page images.',
+    steps: ['Open a PDF and choose Extract images.', 'Review the count of originals found and any skipped image objects.', 'Download individual JPEGs or the ZIP. Inspect any image and its metadata before sharing.'],
+    formats: 'PDF in; original unmasked 8-bit RGB or grayscale JPEGs out. Other filters, masks, overrides and color spaces are skipped.',
+    limit: 'Up to 50 MiB, 300 PDF pages, 300 unique image objects, 64 million pixels across JPEG checks and 25 MiB of JPEG output (26 MiB ZIP).',
+    example: 'A JPEG used twice on one page and again on another is saved once when all placements reference the same PDF image object.',
+    faq: { question: 'Does this return a screenshot of each page?', answer: 'No. The tool reads page and form resources. Inline and annotation images are not scanned. An original can contain metadata or content not shown on the page.' },
+  },
   crop: {
     intro: 'Crop PDF changes the visible edges of selected pages. It saves a new copy and leaves the original alone.',
     steps: ['Open a PDF and choose all pages or enter a page range.', 'Enter margins in points from the visible top, right, bottom and left edges, then check the outline and dimensions in the preview.', 'Crop and download the new PDF. Reopen it and check the visible area on your selected pages.'],
