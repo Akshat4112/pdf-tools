@@ -1,13 +1,15 @@
 import { useLocale } from '../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFViewer, EventBus, PDFFindController } from 'pdfjs-dist/legacy/web/pdf_viewer.mjs'
-import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import 'pdfjs-dist/legacy/web/pdf_viewer.css'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { openDocument, type PdfjsDocument } from '../engines/pdfjs'
 import { restrictPdfLinks } from '../security/pdfPolicy'
 import { toolError, type ToolError } from '../registry'
 import { clearPrintFrame, prepareReaderPrint } from '../tools/readerPrint'
+import type { ReaderNavigationPanelProps } from './ReaderNavigationPanel'
+import type { ComponentType } from 'react'
 
 interface ReaderSearchMatch { pageIndex: number; matchIndex: number; ordinal: number }
 /** Version-pinned bridge: PDF.js has no public arbitrary-match navigation API. */
@@ -46,6 +48,27 @@ function ReaderWorkspace({ file }: { file: WorkspaceFile }) {
   const [resultStart, setResultStart] = useState(0)
   const [matchPageCounts, setMatchPageCounts] = useState<number[]>([])
   const [textStatus, setTextStatus] = useState(''), [pageError, setPageError] = useState('')
+  const [navigationOpen, setNavigationOpen] = useState(false), [navigationLoading, setNavigationLoading] = useState(false)
+  const [navigationError, setNavigationError] = useState(false)
+  const [NavigationPanel, setNavigationPanel] = useState<ComponentType<ReaderNavigationPanelProps> | null>(null)
+  const navigationRegion = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (navigationOpen && NavigationPanel) navigationRegion.current?.focus() }, [navigationOpen, NavigationPanel])
+  const openNavigation = async () => {
+    setNavigationOpen(true)
+    if (NavigationPanel || navigationLoading) return
+    setNavigationLoading(true); setNavigationError(false)
+    try { const loaded = await import('./ReaderNavigationPanel'); setNavigationPanel(() => loaded.ReaderNavigationPanel) }
+    catch { setNavigationError(true) } finally { setNavigationLoading(false) }
+  }
+  const visualRect: ReaderNavigationPanelProps['visualRect'] = async (number, x, y, w, h) => {
+    const doc = documentRef.current
+    if (!doc) throw new Error('The reader is not ready.')
+    const source = await doc.getPage(number) as unknown as PDFPageProxy
+    const viewport = source.getViewport({ scale: 1 })
+    const [x0, y0] = viewport.convertToPdfPoint(x * viewport.width, y * viewport.height)
+    const [x1, y1] = viewport.convertToPdfPoint((x + w) * viewport.width, (y + h) * viewport.height)
+    return [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]
+  }
   const [printRange, setPrintRange] = useState(''), [printStatus, setPrintStatus] = useState(''), [printing, setPrinting] = useState(false), [printReady, setPrintReady] = useState(false)
   const stopPrint = useCallback(() => {
     const current = printRef.current; printRef.current = null
@@ -181,6 +204,12 @@ function ReaderWorkspace({ file }: { file: WorkspaceFile }) {
       {pageError ? <p role="alert">{pageError}</p> : null}
     </>}
     <div className="reader-viewport-shell" hidden={Boolean(error)}><div ref={container} className="reader-viewport" tabIndex={0} role="region" aria-label="PDF pages"><div ref={pages} className="pdfViewer" /></div></div>
+    {ready ? <button type="button" className="btn-ghost" aria-controls="reader-nav-panel" aria-expanded={navigationOpen} onClick={() => { if (navigationOpen) setNavigationOpen(false); else void openNavigation() }}>Bookmarks and links</button> : null}
+    <div id="reader-nav-panel" hidden={!navigationOpen} tabIndex={-1} ref={navigationRegion}>
+      {navigationLoading ? <p role="status">Loading navigation tools…</p> : null}
+      {navigationError ? <><p role="alert">Navigation tools could not load. The reader is still available.</p><button className="btn-ghost" onClick={() => void openNavigation()}>Retry navigation tools</button></> : null}
+      {NavigationPanel ? <NavigationPanel file={file} readerPage={page} navigate={navigate} visualRect={visualRect}/> : null}
+    </div>
     {ready ? <div className="reader-print"><h2 className="panel-title">{t("Print")}</h2><p className="panel-hint">Print copies are rendered locally at 96 DPI with a 64 MB pixel budget. Choose a smaller range for long documents. Page sizes and rotation are retained; browser paper settings can scale pages. Interactive controls are read-only and PDF scripts are never run.</p><label htmlFor="reader-print-range">{t("Pages to print")}<input id="reader-print-range" value={printRange} disabled={printing} onChange={event => { cancelPrint(); setPrintRange(event.target.value) }} /></label><div className="panel-actions"><button className="btn-ghost" disabled={printing} onClick={() => { cancelPrint(); setPrintRange(String(page)) }}>{t("Use current page")}</button><button className="btn-ghost" disabled={printing} onClick={() => { cancelPrint(); setPrintRange(count === 1 ? '1' : `1-${count}`) }}>{t("Use all pages")}</button><button className="btn-primary" disabled={printing} onClick={() => void preparePrint()}>{t("Prepare print pages")}</button>{printReady ? <button className="btn-primary" onClick={print}>{t("Open print dialog")}</button> : null}{printing || printReady ? <button className="btn-ghost" onClick={cancelPrint}>{printing ? 'Cancel print preparation' : 'Clear print copy'}</button> : null}</div><p role="status" aria-label="Print status" className="panel-hint">{printStatus}</p></div> : null}
   </section>
 }
