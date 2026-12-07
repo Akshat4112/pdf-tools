@@ -18,6 +18,6 @@ export function matchesTool(tool: ToolDefinition, query: string): boolean {
 }
 export function formatCue(tool: ToolDefinition): string {
   const inputs = tool.acceptedInputs.map(input => input === 'jpeg' ? 'JPG' : input.toUpperCase()).join(' / ')
-  const output = tool.id === 'doc-info' ? 'View / PDF' : tool.id === 'pdf-to-jpg' ? 'JPG / ZIP' : tool.id === 'pdf-to-png' ? 'PNG / ZIP' : tool.id === 'split' ? 'PDF / ZIP' : tool.outputKind === 'view' ? 'View' : tool.outputKind === 'jpeg' ? 'JPG' : tool.outputKind.toUpperCase()
+  const output = tool.id === 'doc-info' ? 'View / PDF' : (tool.id === 'pdf-to-jpg' || tool.id === 'extract-images') ? 'JPG / ZIP' : tool.id === 'pdf-to-png' ? 'PNG / ZIP' : tool.id === 'split' ? 'PDF / ZIP' : tool.outputKind === 'view' ? 'View' : tool.outputKind === 'jpeg' ? 'JPG' : tool.outputKind.toUpperCase()
   return `${inputs} → ${output}`
 }

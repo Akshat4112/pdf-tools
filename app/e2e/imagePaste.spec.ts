@@ -132,3 +132,19 @@ test('paste uses the existing file-count guard and its late read cannot resurrec
   await expect(page.getByText('No images selected yet.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Create PDF', exact: true })).toBeDisabled()
 })
+
+test('Spanish clipboard paste keeps localized guidance and a downloadable PDF', async ({ page }) => {
+  await page.goto('es/images-to-pdf/')
+  const target = page.getByRole('group', { name: 'Pegar una imagen JPG o PNG', exact: true })
+  await target.focus()
+  await expect(target).toBeFocused()
+  expect(await paste(target, [])).toBe(true)
+  await expect(page.getByRole('alert')).toContainText('Pega una imagen JPG o PNG copiada')
+  expect(await paste(target, [sample('imagen-pegada.png', 80, 40)])).toBe(false)
+  await expect(page.locator('.file-name')).toHaveText('imagen-pegada.png')
+  await page.getByRole('button', { name: 'Crear PDF', exact: true }).click()
+  const pending = page.waitForEvent('download')
+  await page.getByRole('region', { name: 'Resultados', exact: true }).getByRole('button', { name: /^Descargar / }).click()
+  const file = await pending
+  execFileSync('python3', ['-c', 'import sys, pymupdf; d=pymupdf.open(sys.argv[1]); assert len(d)==1 and len(d[0].get_images())==1', (await file.path())!])
+})

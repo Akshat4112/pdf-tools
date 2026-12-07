@@ -104,6 +104,13 @@ describe('PT-ADV-016 original embedded JPEG feasibility', () => {
     expect(await probeEmbeddedJpegs({ displayName: 'vector.pdf', bytes: await pdf.save() })).toEqual({ images: [], skipped: {}, imageObjects: 0 })
   })
 
+  it('refuses an over-limit inventory instead of returning partial originals', async () => {
+    const pdf = await PDFDocument.create()
+    const page = pdf.addPage()
+    for (let i = 0; i < 301; i++) page.drawImage(await pdf.embedJpg(gray), { x: 0, y: 0 })
+    await expect(probeEmbeddedJpegs({ displayName: 'many.pdf', bytes: await pdf.save() })).rejects.toMatchObject({ code: 'E-PROC-02' })
+  })
+
   it('respects cancellation before reading', async () => {
     await expect(probeEmbeddedJpegs({ displayName: 'vector.pdf', bytes: new Uint8Array() }, AbortSignal.abort())).rejects.toMatchObject({ name: 'CancelledError' })
   })
