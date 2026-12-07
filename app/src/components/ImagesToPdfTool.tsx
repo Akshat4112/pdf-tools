@@ -12,6 +12,7 @@ import { FileSession } from '../session/fileSession'
 import { QUOTAS, getTool, toolError, type ToolError } from '../registry'
 import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
 import type { VerifiedOutput } from '../outputs/verify'
+import './ImagesToPdfTool.css'
 
 interface ImageFile extends WorkspaceFile { metadata?: ImageMetadata }
 const PER_VIEW = 8
@@ -52,6 +53,26 @@ const IMAGE_LABELS_DE = {
   moveUp: 'Früher platzieren',
   moveDown: 'Später platzieren',
   remove: 'Dieses Bild entfernen',
+}
+
+const IMAGE_PASTE_LABELS = {
+  label: 'Paste a JPG or PNG image',
+  hint: 'Focus this area and paste a copied image, or choose images below.',
+  unsupported: 'Paste a copied JPG or PNG image, or use Choose images.',
+  skipped: 'Only JPG and PNG images were added. Other clipboard files were ignored.',
+}
+const IMAGE_PASTE_LABELS_DE = {
+  label: 'JPG- oder PNG-Bild einfügen',
+  hint: 'Fokussiere diesen Bereich und füge ein kopiertes Bild ein oder wähle unten Bilder aus.',
+  unsupported: 'Füge ein kopiertes JPG- oder PNG-Bild ein oder verwende „Bilder auswählen“.',
+  skipped: 'Nur JPG- und PNG-Bilder wurden hinzugefügt. Andere Dateien aus der Zwischenablage wurden ignoriert.',
+}
+
+const IMAGE_PASTE_LABELS_ES = {
+  label: 'Pegar una imagen JPG o PNG',
+  hint: 'Enfoca esta área y pega una imagen copiada, o selecciona imágenes abajo.',
+  unsupported: 'Pega una imagen JPG o PNG copiada o usa «Seleccionar imágenes».',
+  skipped: 'Solo se añadieron imágenes JPG y PNG. Se ignoraron otros archivos del portapapeles.',
 }
 
 export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
@@ -133,7 +154,7 @@ export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
   return <div className="tool-screen images-to-pdf-tool">
     <header className="tool-header"><h1 className="tool-heading">{t(tool.title)}</h1><p className="tool-subtitle">{t(tool.description)}</p></header>
     {phase === 'configure' ? <>
-      <FileSelection expected="jpeg" multiple files={files} onChange={changeFiles} labels={german ? IMAGE_LABELS_DE : spanish ? { ...IMAGE_LABELS, remove: 'Remove this image' } : IMAGE_LABELS} formatError={german ? localizeImagePdfFeedback : undefined} maxFiles={QUOTAS.maxPages} maxTotalBytes={IMAGE_LIMITS.totalBytes} />
+      <FileSelection expected="jpeg" multiple files={files} onChange={changeFiles} labels={german ? IMAGE_LABELS_DE : spanish ? { ...IMAGE_LABELS, remove: 'Remove this image' } : IMAGE_LABELS} formatError={german ? localizeImagePdfFeedback : undefined} maxFiles={QUOTAS.maxPages} maxTotalBytes={IMAGE_LIMITS.totalBytes} pasteImages={german ? IMAGE_PASTE_LABELS_DE : spanish ? IMAGE_PASTE_LABELS_ES : IMAGE_PASTE_LABELS} />
       {layout.count ? <section className="panel" aria-label={german ? 'Einstellungen für PDF-Seiten' : t('Image page settings')}>
         <h2 className="panel-title">{t("Set up your pages")}</h2>
         <p className="panel-summary">{t("One image per page, in the order above. Use the arrows to move images earlier or later.")}</p>

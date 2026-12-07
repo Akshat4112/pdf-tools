@@ -1,0 +1,5 @@
+/* Scoped to the optional clipboard target inside Images to PDF. */
+.images-to-pdf-tool .clipboard-image-target:focus-visible {
+  outline: 3px solid var(--fl-focus);
+  outline-offset: 3px;
+}
