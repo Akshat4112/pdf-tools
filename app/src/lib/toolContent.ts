@@ -228,6 +228,14 @@ export const TOOL_CONTENT = {
     example: 'To keep content size and add space above page 2, choose Add margins and Selected pages. Enter page 2 and a 24 pt top margin.',
     faq: { question: 'Does resizing distort the contents?', answer: 'No. Scale to fit preserves the aspect ratio; Keep current size centers contents without changing their size and requires a large enough canvas.' },
   },
+  'print-layout': {
+    intro: 'Arrange two or four PDF pages on one A4 or US Letter sheet for printing.',
+    steps: ['Choose a static PDF.', 'Select pages per sheet, stock, orientation and margin. Preview the page order and placement.', 'Create and download a printable PDF. Check the paper size and use actual size in your print dialog.'],
+    formats: 'A new PDF from static pages. Forms, annotations, layers, page transparency groups and detected digital signatures are unsupported. Bookmarks and metadata are not copied.',
+    limit: 'Up to 50 MiB and 300 pages. Paper margins can be from 0 to 144 points and the slot gap is 12 points.',
+    example: 'A five-page PDF at 4-up makes two sheets. Pages 1 to 4 fill the first sheet left to right, top to bottom. Page 5 occupies just the first slot on the last sheet.',
+    faq: { question: 'Does this make a folded booklet?', answer: 'No. The output follows the source page order; it does not rearrange pages for folding or apply any duplex settings.' },
+  },
   'extract-images': {
     intro: 'Extract Original Images saves supported embedded JPEGs without resizing or re-encoding. PDF to JPG instead renders complete page images.',
     steps: ['Open a PDF and choose Extract images.', 'Review the count of originals found and any skipped image objects.', 'Download individual JPEGs or the ZIP. Inspect any image and its metadata before sharing.'],

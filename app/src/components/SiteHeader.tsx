@@ -1,19 +1,27 @@
-import { useLocale } from '../i18n'
+import { loadLocale, useLocale } from '../i18n'
 import { hubForTool, hubPath, publicHref } from '../lib/categoryHubs'
 import { useEffect, useRef, useState } from 'react'
 import { SITE_BASE } from '../lib/seo'
 import { CATEGORIES, TOOLS } from '../registry'
 import { href, switchPageLocale } from '../router'
-import { hasGermanPage, localizedPath } from '../lib/localizedRoutes'
+import { hasPublishedLocale, localizedPath, parseLocalizedPath, type PageLocale } from '../lib/localizedRoutes'
 import './SiteHeader.css'
 
 /** Shared navigation never holds document or job state. */
 export function SiteHeader() {
   const { t, locale, setLocale } = useLocale()
-  const catalogHref = locale === 'de' ? `${SITE_BASE}de/` : SITE_BASE
-  const toolHref = (path: string): string => locale === 'de' && hasGermanPage(path) ? localizedPath(path, 'de') : href(path)
-  const englishFallback = (label: string): string => t(label) + (locale === 'de' ? ' (Englisch)' : '')
+  const catalogHref = localizedPath('/', locale)
+  const toolHref = (path: string): string => locale !== 'en' && hasPublishedLocale(path, locale) ? localizedPath(path, locale) : href(path)
+  const englishFallback = (label: string): string => t(label) + (locale === 'de' ? ' (Englisch)' : locale === 'es' ? ' (en inglés)' : '')
+  const route = parseLocalizedPath(window.location.pathname)
+  const offerSpanish = Boolean(route && hasPublishedLocale(route.path, 'es'))
   const [open, setOpen] = useState(false)
+  const [languageError, setLanguageError] = useState(false)
+  useEffect(() => {
+    const report = () => setLanguageError(true)
+    window.addEventListener('locale-load-error', report)
+    return () => window.removeEventListener('locale-load-error', report)
+  }, [])
   const root = useRef<HTMLElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -72,9 +80,9 @@ export function SiteHeader() {
               {CATEGORIES.map(category => (
                 <section key={category.id} aria-labelledby={`nav-${category.id}`}>
                   <h2 id={`nav-${category.id}`}>{t(category.title)}</h2>
-                  <a href={publicHref(hubPath(hubForTool(TOOLS.find(t => t.category === category.id)!)))} hrefLang="en">{locale === 'de' ? `${t('Explore all PDF tools')}: ${t(category.title)} (Englisch)` : `Explore ${category.title} tools`}</a>
+                  <a href={publicHref(hubPath(hubForTool(TOOLS.find(t => t.category === category.id)!)))} hrefLang="en">{locale === 'de' ? `${t('Explore all PDF tools')}: ${t(category.title)} (Englisch)` : locale === 'es' ? `${t('Explore all PDF tools')}: ${t(category.title)} (en inglés)` : `Explore ${category.title} tools`}</a>
                   {TOOLS.filter(tool => tool.implemented && tool.category === category.id).map(tool => (
-                    <a key={tool.id} href={toolHref(tool.route)} hrefLang={locale === 'de' && hasGermanPage(tool.route) ? 'de' : 'en'} aria-current={window.location.pathname.replace(/\/$/, '') === toolHref(tool.route).replace(/\/$/, '') ? 'page' : undefined}>{locale === 'de' && !hasGermanPage(tool.route) ? englishFallback(tool.title) : t(tool.title)}</a>
+                    <a key={tool.id} href={toolHref(tool.route)} hrefLang={hasPublishedLocale(tool.route, locale) ? locale : 'en'} aria-current={window.location.pathname.replace(/\/$/, '') === toolHref(tool.route).replace(/\/$/, '') ? 'page' : undefined}>{locale !== 'en' && !hasPublishedLocale(tool.route, locale) ? englishFallback(tool.title) : t(tool.title)}</a>
                   ))}
                 </section>
               ))}
@@ -87,13 +95,18 @@ export function SiteHeader() {
         <label className="folio-language">
           <span className="visually-hidden">{t('Language')}</span>
           <select value={locale} aria-label={t('Language')} onChange={event => {
-            const next = event.target.value as 'en' | 'de'
-            if (!switchPageLocale(next)) setLocale(next)
+            const next = event.target.value as PageLocale
+            setLanguageError(false)
+            if (switchPageLocale(next) || next === 'es') return
+            const pending = loadLocale(next)
+            if (pending) void pending.then(() => setLocale(next), () => setLanguageError(true))
+            else setLocale(next)
           }}>
-            <option value="en">EN</option><option value="de">DE</option>
+            <option value="en">EN</option><option value="de">DE</option>{offerSpanish ? <option value="es">ES</option> : null}
           </select>
         </label>
       </div>
+      {languageError ? <p role="alert">{t("Could not load the language. Try again.")}</p> : null}
       <p className="folio-trust"><strong>{t("Free forever · Open source")}</strong><span>{t("PDF processing on your device. No account required.")}</span></p>
     </header>
   )

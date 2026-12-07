@@ -10,6 +10,7 @@ export { GERMAN_CATALOG_META } from './germanCatalogMeta.ts'
  */
 
 const germanTitles: Record<ToolId, string> = {
+  'print-layout': 'PDF-Seiten pro Blatt',
   'fill-forms': 'PDF-Formulare ausfüllen',
   'resize-pages': 'PDF-Seitengröße ändern',
   'extract-images': 'Originalbilder aus PDF extrahieren',
@@ -32,6 +33,7 @@ const germanTitles: Record<ToolId, string> = {
 
 /** All strings below are authored public copy; never insert document text. */
 const descriptions: Record<ToolId, string> = {
+  'print-layout': '2 oder 4 PDF-Seiten pro Blatt.',
   'fill-forms': 'Felder ausfüllen und eine bearbeitbare Kopie speichern.',
   'resize-pages': 'Seitenformate ändern, Ränder ergänzen oder eine leere Seite einfügen.',
   'extract-images': 'Unterstützte eingebettete JPEG-Dateien speichern.',

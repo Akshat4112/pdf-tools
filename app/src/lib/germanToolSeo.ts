@@ -88,6 +88,13 @@ export const GERMAN_PDF_TO_JPG_COPY: GermanToolSeoCopy = {
 }
 
 export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
+  'print-layout': {
+    title: 'PDF-Seiten pro Blatt — PDF Tools',
+    heading: 'PDF-Seiten pro Druckblatt anordnen',
+    description: 'Ordne zwei oder vier PDF-Seiten pro Druckblatt an und erstelle eine neue Datei direkt im Browser.',
+    steps: ['Eine statische PDF von deinem Gerät öffnen.', 'Layout, Papiergröße und Ausrichtung wählen.', 'Die neue Datei herunterladen und prüfen.'],
+    limitation: 'Das Werkzeug ist auf Englisch verfügbar; Formularfelder, Links und Broschürendruck werden nicht unterstützt.',
+  },
   'fill-forms': {
     title: 'PDF-Formulare ausfüllen — PDF Tools',
     heading: 'PDF-Formulare direkt im Browser ausfüllen',

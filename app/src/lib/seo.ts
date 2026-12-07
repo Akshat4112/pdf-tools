@@ -23,7 +23,7 @@ import { GERMAN_EXTRACT_META } from './germanExtractMeta'
 import { GERMAN_ORGANIZE_META } from './germanOrganizeMeta'
 import { GERMAN_IMAGES_TO_PDF_META } from './germanImagesToPdfMeta'
 import { GERMAN_PDF_TO_JPG_META } from './germanPdfToJpgMeta'
-import { approvedLanguageAlternates, hasGermanPage } from './localizedRoutes'
+import { approvedLanguageAlternates, hasPublishedLocale, localizedPath, parseLocalizedPath, PUBLISHED_LOCALIZED_PATHS, publishedLocalizedUrl } from './localizedRoutes'
 
 // ---------------------------------------------------------------------------
 // DOM helpers — applied by the router on each route change (client side).
@@ -71,27 +71,24 @@ export function applyMeta(meta: PageMeta): void {
       document.head.appendChild(link)
   }
   const desired = meta.canonical
-  const german = desired.includes('/de/')
-  document.documentElement.lang = german ? 'de' : 'en'
-  document.querySelector('.fl-footer-navigation')?.setAttribute('aria-label', german ? 'Links zu PDF Tools' : 'PDF Tools links')
+  const locale = parseLocalizedPath(new URL(desired).pathname)?.locale ?? 'en'
+  document.documentElement.lang = locale
+  document.querySelector('.fl-footer-navigation')?.setAttribute('aria-label', locale === 'de' ? 'Links zu PDF Tools' : locale === 'es' ? 'Enlaces de PDF Tools' : 'PDF Tools links')
   // The footer is outside React and survives SPA transitions. Route its
   // translated destinations with the page locale; other links stay labelled EN.
   document.querySelectorAll<HTMLAnchorElement>('.fl-site-footer a[href]').forEach(link => {
     const path = link.getAttribute('href')
-    if (path === '/pdf-tools/' || path === '/pdf-tools/de/') {
-      link.setAttribute('href', german ? '/pdf-tools/de/' : '/pdf-tools/')
-      link.hreflang = german ? 'de' : 'en'
-    } else {
-      const toolPath = /^\/pdf-tools\/(?:de\/)?([a-z-]+)\/$/.exec(path ?? '')?.[1]
-      if (toolPath && hasGermanPage('/' + toolPath)) {
-        link.setAttribute('href', '/pdf-tools/' + (german ? 'de/' : '') + toolPath + '/')
-        link.hreflang = german ? 'de' : 'en'
-      }
+    const parsed = path && parseLocalizedPath(path)
+    if (!parsed) return
+    if (parsed.path === '/' || ['merge', 'split', 'images-to-pdf'].includes(parsed.path.slice(1))) {
+      const target = hasPublishedLocale(parsed.path, locale) ? locale : 'en'
+      link.href = localizedPath(parsed.path, target)
+      link.hreflang = target
     }
   })
   const generation = ++schemaGeneration
   // German pages deliberately omit untranslated JSON-LD.
-  if (german) {
+  if (locale !== 'en') {
     document.getElementById('public-structured-data')?.remove()
     return
   }
@@ -127,7 +124,7 @@ export function sitemapLastmod(date = new Date()): string {
  * Only canonical, indexable pages — no query/user URLs can ever appear.
  */
 export function buildSitemapXml(lastmod = sitemapLastmod()): string {
-  const urls = [...PUBLIC_PAGES.map(page => page.canonical), GERMAN_CATALOG_META.canonical, GERMAN_MERGE_META.canonical, GERMAN_SPLIT_META.canonical, GERMAN_ROTATE_META.canonical, GERMAN_DELETE_META.canonical, GERMAN_EXTRACT_META.canonical, GERMAN_ORGANIZE_META.canonical, GERMAN_IMAGES_TO_PDF_META.canonical, GERMAN_PDF_TO_JPG_META.canonical]
+  const urls = [...PUBLIC_PAGES.map(page => page.canonical), GERMAN_CATALOG_META.canonical, GERMAN_MERGE_META.canonical, GERMAN_SPLIT_META.canonical, GERMAN_ROTATE_META.canonical, GERMAN_DELETE_META.canonical, GERMAN_EXTRACT_META.canonical, GERMAN_ORGANIZE_META.canonical, GERMAN_IMAGES_TO_PDF_META.canonical, GERMAN_PDF_TO_JPG_META.canonical, ...PUBLISHED_LOCALIZED_PATHS.es.map(path => publishedLocalizedUrl('es', path))]
   const entries = urls
     .map(
       (u) =>
