@@ -237,7 +237,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
   {
     id: 'sign-pdf', featureId: 'PT-EDIT-008', title: 'Sign PDF visually',
-    description: 'Draw, type or upload a visible signature and save a new PDF copy locally.',
+    description: 'Draw, type or upload a visible signature and save a new PDF copy in your browser.',
     acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
     readOnly: false, route: '/sign-pdf', category: 'markup', implemented: true,
   },

@@ -119,7 +119,7 @@ export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
   'sign-pdf': {
     title: 'PDF visuell unterschreiben — PDF Tools',
     heading: 'Sichtbare Unterschrift zu einer PDF hinzufügen',
-    description: 'Platziere sichtbare Unterschriften in einer lokalen PDF-Kopie.',
+    description: 'Erstelle und platziere sichtbare Unterschriften direkt im Browser und speichere eine neue PDF-Kopie.',
     steps: ['Öffne eine nicht signierte PDF.', 'Erstelle und platziere eine visuelle Unterschrift.', 'Prüfe und lade die Kopie herunter.'],
     limitation: 'Das Werkzeug ist auf Englisch und erstellt keine zertifikatbasierte Signatur.',
   },

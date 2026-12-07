@@ -275,7 +275,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
     const w = width * scale, h = height * scale
     const id = crypto.randomUUID()
     if (putObject({ id, pageNumber: page, kind: 'image', assetId: id, opacity: 1,
-      rect: { x: size.width * .1, y: size.height * .15, width: w, height: h } })) {
+      rect: { x: size.width * .1, y: size.height * .15, width: Math.max(1, w), height: Math.max(1, h) } })) {
       setAssets(previous => [...previous, { id, bytes }])
       setSignatureIds(previous => new Set([...previous, id]))
     }
@@ -336,7 +336,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
   }
   function changePage(next: number) { setPage(next); setPreviewSettled(false); setReviewReady(false); setDrawing(false) }
   function changeZoom(next: number) { setZoom(next); setPreviewSettled(false); setReviewReady(false) }
-  const editSettled = useCallback(() => setPreviewSettled(true), [])
+  const editSettled = useCallback((ready: boolean) => setPreviewSettled(signOnly ? ready : true), [signOnly])
   const outputSettled = useCallback((ready: boolean) => { setReviewReady(ready); if (!ready) setIssue(PREVIEW_TIMEOUT) }, [])
 
   function exportReview() {
