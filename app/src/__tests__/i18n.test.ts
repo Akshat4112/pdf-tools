@@ -1,10 +1,11 @@
-import { describe, expect, it, afterEach } from 'vitest'
+import { describe, expect, it, beforeAll, afterEach } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { hasTranslation, localeForPath, setLocale, translate } from '../i18n'
+import { hasTranslation, loadLocale, localeForPath, setLocale, translate } from '../i18n'
 import { ToolLoadBoundary, ToolLoading } from '../components/ToolLoadBoundary'
 import { parseRangeGroups, splitEveryN } from '../lib/pageRanges'
 
+beforeAll(async () => { await loadLocale('de'); await loadLocale('es') })
 afterEach(() => setLocale('en'))
 
 describe('PT-UX-005 interface translations', () => {
@@ -133,6 +134,15 @@ describe('PT-UX-005 interface translations', () => {
   it('initializes German only for the published catalog, merge, split, rotate, delete and extract pages routes', () => {
     for (const path of ['/pdf-tools/de', '/pdf-tools/de/', '/pdf-tools/de/merge', '/pdf-tools/de/merge/', '/pdf-tools/de/split', '/pdf-tools/de/split/', '/pdf-tools/de/rotate', '/pdf-tools/de/rotate/', '/pdf-tools/de/delete-pages', '/pdf-tools/de/delete-pages/', '/pdf-tools/de/extract-pages', '/pdf-tools/de/extract-pages/', '/pdf-tools/de/organize', '/pdf-tools/de/organize/', '/pdf-tools/de/images-to-pdf', '/pdf-tools/de/images-to-pdf/', '/pdf-tools/de/pdf-to-jpg', '/pdf-tools/de/pdf-to-jpg/']) expect(localeForPath(path), path).toBe('de')
     for (const path of ['/pdf-tools/', '/pdf-tools/merge/', '/pdf-tools/split/', '/pdf-tools/de/rotate-extra/', '/pdf-tools/de/merge-extra/', '/pdf-tools/de/split-extra/', '/pdf-tools-extra/de/merge/', '/another-project/de/merge/', '/another-project/de/split/', '/pdf-tools/de/merge/extra', '/pdf-tools/de/split/extra']) expect(localeForPath(path), path).toBe('en')
+  })
+  it('allows Spanish only on the four authored and published routes', () => {
+    for (const path of ['es', 'es/', 'es/merge/', 'es/split/', 'es/images-to-pdf/']) expect(localeForPath('/pdf-tools/' + path)).toBe('es')
+    for (const path of ['es/crop/', 'es/forms/', 'es/merge/extra', 'es/privacy/', 'fr/merge/']) expect(localeForPath('/pdf-tools/' + path)).toBe('en')
+    expect(translate('Split PDF', 'es')).toBe('Dividir PDF')
+    expect(translate("Range '4-1' runs backwards.", 'es')).toBe('El rango «4-1» tiene el orden invertido.')
+    expect(translate("Range '4-1' runs backwards..pdf", 'es')).toBe("Range '4-1' runs backwards..pdf")
+    expect(translate('constructor', 'es')).toBe('constructor')
+    expect(translate('constructor', 'de')).toBe('constructor')
   })
   it('keeps inline guidance failures separate from the working tool and its navigation', () => {
     const props = { title: 'Usage guidance', onExit: () => {}, children: null, subject: 'guide' as const, headingLevel: 2 as const }

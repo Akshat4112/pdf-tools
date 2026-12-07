@@ -2,6 +2,11 @@
 
 The `/pdf-tools/images-to-pdf/` route now opens the live JPG/PNG workspace. The catalog's enabled flag is set only with this interface; conversion uses the PT-CORE-010 engine unchanged.
 
+### Paste an image
+
+Copy a JPG or PNG, focus the box labeled **Paste a JPG or PNG image**, and use the browser's regular Paste shortcut. A supported image joins the same reorderable list as chosen or dropped files. Choose images remains available when the browser cannot give the page image files in its Paste event. Only image files from this user-initiated Paste event in the named box are accepted. The app does not request clipboard access, read clipboard text, monitor clipboard changes, or intercept paste into settings or other tools. Existing file, image-count and pixel limits apply. Start over clears the working files as usual.
+
+
 ## User workflow
 
 1. Choose or drop local static JPG/PNG images. Accepted types and the engine limits are visible before selection: 300 images, 50 MiB total encoded bytes, 16 million pixels per image and 25.6 million pixels total.

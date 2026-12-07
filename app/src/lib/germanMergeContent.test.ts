@@ -19,7 +19,7 @@ describe('first complete German Merge page', () => {
     expect(hasGermanPage('/organize')).toBe(true)
     expect(hasGermanPage('/images-to-pdf')).toBe(true)
     const merge = approvedLanguageAlternates('https://akshat4112.github.io/pdf-tools/de/merge/')
-    expect(merge.map(x => x.href)).toEqual(['https://akshat4112.github.io/pdf-tools/merge/', 'https://akshat4112.github.io/pdf-tools/de/merge/', 'https://akshat4112.github.io/pdf-tools/merge/'])
+    expect(merge.map(x => x.href)).toEqual(['https://akshat4112.github.io/pdf-tools/merge/', 'https://akshat4112.github.io/pdf-tools/de/merge/', 'https://akshat4112.github.io/pdf-tools/es/merge/', 'https://akshat4112.github.io/pdf-tools/merge/'])
     expect(approvedLanguageAlternates('https://akshat4112.github.io/pdf-tools/rotate/')).toHaveLength(3)
     expect(approvedLanguageAlternates('https://example.com/pdf-tools/merge/')).toEqual([])
   })

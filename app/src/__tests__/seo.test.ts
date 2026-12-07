@@ -51,9 +51,10 @@ describe('sitemap + robots generation (PT-UX-004)', () => {
     const xml = buildSitemapXml('2026-01-01')
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
     expect(locs[0]).toBe(CATALOG_META.canonical)
-    expect(locs).toHaveLength(TOOLS.length + HUBS.length + GUIDES.length + INFO_PAGE_META.length + 11) // approved German catalog and eight localized tool workflows
+    expect(locs).toHaveLength(TOOLS.length + HUBS.length + GUIDES.length + INFO_PAGE_META.length + 15) // German nine and Spanish four, plus catalog and guide index
     expect(locs).toContain(`${SITE_URL}de/`)
     expect(locs.filter(url => url.startsWith(`${SITE_URL}de/`))).toEqual([`${SITE_URL}de/`, `${SITE_URL}de/merge/`, `${SITE_URL}de/split/`, `${SITE_URL}de/rotate/`, `${SITE_URL}de/delete-pages/`, `${SITE_URL}de/extract-pages/`, `${SITE_URL}de/organize/`, `${SITE_URL}de/images-to-pdf/`, `${SITE_URL}de/pdf-to-jpg/`])
+    expect(locs.filter(url => url.startsWith(`${SITE_URL}es/`))).toEqual(['', 'merge/', 'split/', 'images-to-pdf/'].map(path => `${SITE_URL}es/${path}`))
     expect(new Set(locs).size).toBe(locs.length)
     for (const tool of TOOLS) {
       expect(locs).toContain(toolPageMeta(tool).canonical)

@@ -8,6 +8,9 @@ import { readImageMetadata } from './imageMetadata'
 const name = PDFName.of
 const refsLimit = 10_000
 const formDepthLimit = 24
+export const EMBEDDED_JPEG_LIMITS = { encodedBytes: 25 * 1024 * 1024, archiveBytes: 26 * 1024 * 1024, decodedPixels: 64_000_000 } as const
+
+type ProbeOptions = { check?: () => void; decode?: boolean; onPage?: (page: number, total: number) => void }
 
 type Unsupported = 'masked' | 'colorspace' | 'external' | 'filter' | 'decode-override' | 'invalid-jpeg' | 'image-limit'
 
@@ -58,15 +61,15 @@ function unsupported(dict: PDFDict): Unsupported | undefined {
 }
 
 /**
- * PT-ADV-016 feasibility only; intentionally not wired to the registry, route,
- * ZIP or download. Reads byte-exact DCT Image XObjects, never renders a page.
+ * PT-ADV-016: reads byte-exact DCT Image XObjects, never renders a page.
  * Enumerates reachable page/form XObject resource dictionaries, not inline or
  * annotation images. See docs/tools/PT-ADV-016-embedded-image-feasibility.md.
  */
-export async function probeEmbeddedJpegs(input: { displayName: string; bytes: Uint8Array }, signal?: AbortSignal): Promise<EmbeddedJpegProbe> {
-  const check = () => { if (signal?.aborted) throw new CancelledError() }
+export async function probeEmbeddedJpegs(input: { displayName: string; bytes: Uint8Array }, signal?: AbortSignal, options: ProbeOptions = {}): Promise<EmbeddedJpegProbe> {
+  const check = () => { if (signal?.aborted) throw new CancelledError(); options.check?.() }
   check()
   const file = validateFile(input.displayName, input.bytes, 'pdf')
+  if (options.decode && typeof createImageBitmap !== 'function') throw toolError('E-SYS-01', 'This browser cannot verify embedded JPEGs.', 'suggest-browser')
   let document: PDFDocument
   try {
     document = await PDFDocument.load(toOffsetZeroU8(input.bytes), {
@@ -85,8 +88,8 @@ export async function probeEmbeddedJpegs(input: { displayName: string; bytes: Ui
   // Looking up an indirect reference always returns the same parsed object in
   // this PDF context; identity dedup also works for direct in-memory objects.
   const seen = new WeakSet<PDFRawStream>()
-  let references = 0, imageObjects = 0, encodedBytes = 0
-  const limit = () => toolError('E-PROC-02', 'The PDF exceeds this embedded-image probe’s limits.', 'reduce-scope')
+  let references = 0, imageObjects = 0, encodedBytes = 0, decodedPixels = 0
+  const limit = () => toolError('E-PROC-02', 'This PDF exceeds the original-image extraction limits. Try a smaller PDF.', 'reduce-scope')
 
   async function readResources(resources: PDFDict, page: number, depth: number): Promise<void> {
     if (depth > formDepthLimit) throw limit()
@@ -109,6 +112,8 @@ export async function probeEmbeddedJpegs(input: { displayName: string; bytes: Ui
       const reason = unsupported(object.dict)
       if (reason) { omit(reason); continue }
       const bytes = object.getContents()
+      // Refuse the job before allocating copies or opening a large decoder.
+      if (encodedBytes + bytes.length > EMBEDDED_JPEG_LIMITS.encodedBytes) throw limit()
       const width = number(object.dict, 'Width'), height = number(object.dict, 'Height')
       try {
         const metadata = readImageMetadata(bytes)
@@ -116,13 +121,26 @@ export async function probeEmbeddedJpegs(input: { displayName: string; bytes: Ui
             number(object.dict, 'BitsPerComponent') !== 8) { omit('invalid-jpeg'); continue }
         const jpeg = await JpegEmbedder.for(toOffsetZeroU8(bytes))
         if (jpeg.colorSpace !== kind(object.dict, 'ColorSpace')) { omit('colorspace'); continue }
+        if (options.decode) {
+          decodedPixels += metadata.width * metadata.height
+          if (decodedPixels > EMBEDDED_JPEG_LIMITS.decodedPixels) throw limit()
+          // Decode only to validate readability, then discard the bitmap. Output
+          // is the unchanged stream, including its original EXIF orientation.
+          const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes).buffer], { type: 'image/jpeg' }))
+          try {
+            const rotated = metadata.orientation >= 5
+            if (bitmap.width !== (rotated ? metadata.height : metadata.width) ||
+                bitmap.height !== (rotated ? metadata.width : metadata.height)) { omit('invalid-jpeg'); continue }
+          } finally { bitmap.close() }
+        }
       } catch (error) {
-        omit((error as { code?: string })?.code === 'E-INPUT-04' ? 'image-limit' : 'invalid-jpeg')
+        const code = (error as { code?: string })?.code
+        if (code === 'E-PROC-02') throw error
+        omit(code === 'E-INPUT-04' ? 'image-limit' : 'invalid-jpeg')
         continue
       }
       check()
       encodedBytes += bytes.length
-      if (encodedBytes > QUOTAS.maxInputBytes) throw limit()
       const output = await verifyOutput({
         name: zipEntryName(file.displayName, imageObjects, QUOTAS.maxPages, 'jpg'),
         mimeType: 'image/jpeg', bytes: Uint8Array.from(bytes),
@@ -135,6 +153,7 @@ export async function probeEmbeddedJpegs(input: { displayName: string; bytes: Ui
     check()
     const resources = pages[i].node.Resources()
     if (resources) await readResources(resources, i + 1, 0)
+    options.onPage?.(i + 1, pages.length)
   }
   check()
   return { images, skipped, imageObjects }

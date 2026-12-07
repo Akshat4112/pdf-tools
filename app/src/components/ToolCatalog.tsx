@@ -174,19 +174,15 @@ export function ToolCard({ tool }: { tool: ToolDefinition }) {
 }
 
 export function ToolCatalog() {
-  const { t, locale } = useLocale()
+  const { t } = useLocale()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<ToolCategory | 'all'>('all')
 
   const searchInput = useRef<HTMLInputElement>(null)
-  const filtered = useMemo(() => TOOLS.filter(tool => {
-    if (category !== 'all' && tool.category !== category) return false
-    if (matchesTool(tool, query)) return true
-    if (locale !== 'de' || !query.trim()) return false
-    const normalize = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-    const text = normalize(`${t(tool.title)} ${t(tool.description)}`)
-    return normalize(query).split(/\s+/).filter(Boolean).every(word => text.includes(word))
-  }), [query, category, locale, t])
+  // The localized German catalog has its own routed component.
+  const filtered = useMemo(() => TOOLS.filter(tool =>
+    (category === 'all' || tool.category === category) && matchesTool(tool, query)
+  ), [query, category])
   const availableCount = filtered.filter(tool => tool.implemented).length
   const selectedCategory = CATEGORIES.find(item => item.id === category)
   const isFiltered = Boolean(query || category !== 'all')
@@ -231,14 +227,14 @@ export function ToolCatalog() {
         {filtered.length === 0 ? (
           <div className="empty-state">
             <h3>{t("No matching tools")}</h3>
-            <p>{query.trim() ? (locale === 'de' ? `Keine Tools für „${query.trim()}“${selectedCategory ? ` in ${t(selectedCategory.title)}` : ''} gefunden.` : `No tools match “${query.trim()}”${selectedCategory ? ` in ${selectedCategory.title}` : ''}.`) : t('There are no tools in this category yet.')}</p>
+            <p>{query.trim() ? `No tools match “${query.trim()}”${selectedCategory ? ` in ${selectedCategory.title}` : ''}.` : t('There are no tools in this category yet.')}</p>
             <p>{t("Try a shorter task name, choose another category, or reset the filters to see the full toolbox.")}</p>
           </div>
         ) : (
           <ul className="tool-grid">{filtered.map(tool => <li key={tool.id}><ToolCard tool={tool} /></li>)}</ul>
         )}
       </div>
-      <p className="catalog-limits">{locale === 'de' ? 'Dateien bis zu' : 'Files up to'} {QUOTAS.maxInputBytes / (1024 * 1024)} MiB {locale === 'de' ? 'je Datei. Seiten-, Ausgabe- und Speicherlimits variieren je Tool; prüfe die Grenzen vor der Verarbeitung.' : 'each. Page, output and device-memory limits vary by tool; check the limits before processing.'}</p>
+      <p className="catalog-limits">Files up to {QUOTAS.maxInputBytes / (1024 * 1024)} MiB each. Page, output and device-memory limits vary by tool; check the limits before processing.</p>
     </section>
   )
 }
