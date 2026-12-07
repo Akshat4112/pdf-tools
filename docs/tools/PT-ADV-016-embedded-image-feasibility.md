@@ -14,3 +14,27 @@ This is an internal feasibility slice, not a shipped extractor or a release clai
 Alpha and color-key masks, stencil masks, DeviceCMYK/ICC/indexed/custom colorspaces, PDF-level Decode/DecodeParms transforms, external references, non-DCT or chained filters, and invalid headers are not converted. Encountered Image XObjects in those classes are counted by reason, not silently flattened or replaced. Inline/annotation images are not inventoried. Unused resource entries can be encountered; this is not a paint-operation census. No ZIP or download flow is exposed. Header checks and byte equality are not a general entropy decode or antivirus guarantee.
 
 Unit tests synthesize a PDF with visible text outside differently scaled JPEG draws, shared image references, and separate fixtures for a masked PNG and a true synthetic CMYK JPEG. Before release, choose a separately approved lossless/decoded-image path for supported filters, correctly composite masks and honor PDF colorspaces/Decode transforms, test inline/annotation handling and actual browser decoding independently, bound parsing/worker lifecycle, establish the final output and partial-results contract, and verify supported routes only after review. Keep PT-ADV-016 open until those gates are resolved.
+
+## First supported public workflow
+
+**Extract Original Images** (/extract-images/) uses this same resource scanner to copy
+supported unmasked 8-bit RGB or grayscale baseline/progressive JPEG streams without
+re-encoding or resizing. It decodes supported streams one at a time for readability
+and dimension checks, closes each bitmap and never renders the PDF page. Output includes
+individual JPEGs and a verified stored ZIP, or an explicit no-download result if none
+are supported. The browser reopens the ZIP and validates member names, counts, CRCs
+and exact bytes. Both page and nested Form XObject resource dictionaries are scanned.
+The result is a resource inventory, not a reconstruction of what was painted; an
+original may include metadata or image content never visible on the page. Unreferenced
+content, inline images and annotation appearance images are not scanned.
+
+The supported slice maintains the 50 MiB / 300-page input limit, checks at most 300
+unique image objects and 10,000 resource references, limits form nesting to 24 and
+individual decode size to 16 million pixels (64 million across checks), and bounds exact output to 25 MiB JPEGs
+and 26 MiB ZIP. Repeated references to one image object are saved once; distinct
+objects with identical bytes remain separate. Masked, externally stored, CMYK/other
+color spaces, PDF decode overrides or unsupported filters, and unreadable images are
+reported as skipped. An encrypted or over-budget result is refused. No promise is
+made for other image types, mask composition, or preserving rendered page appearance.
+Use PDF to JPG/PNG for whole-page rendering. Broader format/mask acceptance remains
+tracked separately in #205.

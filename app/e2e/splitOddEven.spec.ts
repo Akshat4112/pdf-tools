@@ -18,21 +18,25 @@ async function splitFixture(count: number) {
   return Buffer.from(await pdf.save())
 }
 
-for (const count of [5, 1]) {
-  test(`odd/even download preserves physical positions, rotations and order (${count} input pages)`, async ({ page }) => {
-    await page.goto(count === 1 ? 'de/split/' : 'split/')
+for (const { count, segment, mode, summary, odd, even, action, downloadLabel } of [
+  { count: 5, segment: '', mode: 'Odd and even pages', summary: /Two PDFs in one ZIP/, odd: 'Odd: 1, 3, 5 (3 pages)', even: 'Even: 2, 4 (2 pages)', action: 'Split PDF', downloadLabel: /Download/i },
+  { count: 1, segment: 'de/', mode: 'Ungerade und gerade Seiten', summary: /Es gibt keine geraden Seiten/, odd: 'Ungerade: 1 (1 Seite)', even: '', action: 'PDF teilen', downloadLabel: /Herunterladen/i },
+  { count: 5, segment: 'es/', mode: 'Páginas impares y pares', summary: /Dos PDF en un ZIP/, odd: 'Impares: 1, 3, 5 (3 páginas)', even: 'Pares: 2, 4 (2 páginas)', action: 'Dividir PDF', downloadLabel: /Descargar/i },
+]) {
+  test(`odd/even download preserves physical positions, rotations and order (${segment || 'en/'} ${count} input pages)`, async ({ page }) => {
+    await page.goto(segment + 'split/')
     const source = await splitFixture(count)
     await page.locator('input[type=file]').setInputFiles({ name: 'synthetic-pages.pdf', mimeType: 'application/pdf', buffer: source })
-    await page.getByRole('radiogroup').getByText(count === 1 ? 'Ungerade und gerade Seiten' : 'Odd and even pages', { exact: true }).click()
-    await expect(page.getByText(count === 1 ? /Es gibt keine geraden Seiten/ : /Two PDFs in one ZIP/)).toBeVisible()
-    await expect(page.getByText(count === 1 ? 'Ungerade: 1 (1 Seite)' : 'Odd: 1, 3, 5 (3 pages)', { exact: true })).toBeVisible()
-    if (count === 5) await expect(page.getByText('Even: 2, 4 (2 pages)', { exact: true })).toBeVisible()
+    await page.getByRole('radiogroup').getByText(mode, { exact: true }).click()
+    await expect(page.getByText(summary)).toBeVisible()
+    await expect(page.getByText(odd, { exact: true })).toBeVisible()
+    if (even) await expect(page.getByText(even, { exact: true })).toBeVisible()
     const result = await mkdtemp(join(tmpdir(), 'pdf-split-odd-even-'))
     try {
-      await page.getByRole('button', { name: count === 1 ? 'PDF teilen' : 'Split PDF', exact: true }).click()
+      await page.getByRole('button', { name: action, exact: true }).click()
       const [download] = await Promise.all([
         page.waitForEvent('download'),
-        page.getByRole('button', { name: /Download|Herunterladen/i }).click(),
+        page.getByRole('button', { name: downloadLabel }).click(),
       ])
       expect(download.suggestedFilename()).toBe('synthetic-pages-odd-even.zip')
       await writeFile(join(result, 'source.pdf'), source)

@@ -37,7 +37,7 @@ const MODES: Array<{ id: SplitMode; label: string; hint: string }> = [
 export function SplitTool({ onExit }: { onExit?: () => void }) {
   const { locale, t } = useLocale()
   const german = locale === 'de'
-  const splitText = (en: string, de: string) => german ? de : en
+  const splitText = (en: string, de: string) => german ? de : t(en)
   const tool = getTool('split')
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const [mode, setMode] = useState<SplitMode>('ranges')

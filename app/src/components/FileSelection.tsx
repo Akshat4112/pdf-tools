@@ -12,7 +12,7 @@ import { useLocale } from '../i18n'
  * - Clear files wired to the session reset (PT-PD-003 §5)
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type Ref } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type Ref } from 'react'
 import { QUOTAS, toolError, type InputKind } from '../registry'
 import { formatBytes } from './format'
 import { validateSelection, type InputKind as ValidateKind } from '../validation/validate'
@@ -48,6 +48,8 @@ interface FileSelectionProps {
   allowEncrypted?: boolean
   maxFiles?: number
   maxTotalBytes?: number
+  /** Opt in only within the Images-to-PDF picker. No clipboard API or document listener. */
+  pasteImages?: { label: string; hint: string; unsupported: string; skipped: string }
 }
 
 export interface FileSelectionLabels {
@@ -87,6 +89,7 @@ export function FileSelection({
   allowEncrypted = false,
   maxFiles,
   maxTotalBytes,
+  pasteImages,
 }: FileSelectionProps) {
   const { t, locale } = useLocale()
   const labels = { ...DEFAULT_LABELS, ...labelOverrides }
@@ -124,9 +127,9 @@ export function FileSelection({
     [expected, files, multiple, onChange, allowEncrypted],
   )
 
-  const readFiles = async (list: File[]) => {
+  const readFiles = async (list: File[], warning: ToolError | null = null) => {
     const token = ++generation.current
-    setSelectionError(null)
+    setSelectionError(warning)
     if (maxFiles && list.length + files.length > maxFiles) {
       setSelectionError(toolError('E-INPUT-04', locale === 'de' ? `Wähle höchstens ${maxFiles} Dateien. Entferne Dateien oder wähle eine kleinere Auswahl.` : `Choose at most ${maxFiles} files. Remove files or choose a smaller batch.`, 'show-limits'))
       return
@@ -160,6 +163,28 @@ export function FileSelection({
     setDragActive(false)
     await readFiles(Array.from(e.dataTransfer.files))
   }
+  const onImagePaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    // Listen only on the focusable target. Never intercept paste on any descendant or editable control.
+    if (!pasteImages || e.target !== e.currentTarget || e.defaultPrevented) return
+    const transfer = e.clipboardData
+    if (!transfer) return
+    const clipboardFiles = Array.from(transfer.files)
+    const candidates = clipboardFiles.length ? clipboardFiles : Array.from(transfer.items)
+      .filter(item => item.kind === 'file').flatMap(item => {
+        const file = item.getAsFile()
+        return file ? [file] : []
+      })
+    const supported = candidates.filter(file => /^(?:image\/(?:png|jpe?g))$/i.test(file.type))
+    if (!supported.length) {
+      setSelectionError(toolError('E-INPUT-01', pasteImages.unsupported, 'show-formats'))
+      return
+    }
+    e.preventDefault()
+    const warning = supported.length < candidates.length
+      ? toolError('E-INPUT-01', pasteImages.skipped, 'show-formats')
+      : null
+    void readFiles(supported, warning)
+  }
   const remove = (id: number) => change(files.filter((f) => f.id !== id))
   const move = (index: number, delta: -1 | 1) => {
     const target = index + delta
@@ -184,12 +209,18 @@ export function FileSelection({
       onDragLeave={() => setDragActive(false)}
       onDrop={onDrop}
     >
-      <div className={`dropzone${dragActive ? ' is-active' : ''}`}>
+      <div className={`dropzone${dragActive ? ' is-active' : ''}${pasteImages ? ' clipboard-image-target' : ''}`}
+        tabIndex={pasteImages ? 0 : undefined}
+        role={pasteImages ? 'group' : undefined}
+        aria-label={pasteImages?.label}
+        onPaste={pasteImages ? onImagePaste : undefined}
+      >
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 16V4m0 0l-4 4m4-4l4 4" />
           <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
         </svg>
         <p className="dropzone-hint">{t(labels.dropzone)}</p>
+        {pasteImages && <p className="dropzone-hint">{pasteImages.hint}</p>}
         <button
           ref={pickerButtonRef}
           type="button"
@@ -221,7 +252,7 @@ export function FileSelection({
       ) : (
         <>
           <p className="workspace-count" role="status">
-            {validCount} {locale === 'de' ? 'von' : 'of'} {files.length} {locale === 'de' ? (files.length === 1 ? 'Datei bereit' : 'Dateien bereit') : `file${files.length === 1 ? '' : 's'} ready`}
+            {validCount} {locale === 'de' ? 'von' : t('of')} {files.length} {locale === 'de' ? (files.length === 1 ? 'Datei bereit' : 'Dateien bereit') : t(files.length === 1 ? 'file ready' : 'files ready')}
             {hasErrors ? t(' — remove files marked with errors') : ''}
           </p>
           <ul className="file-list">

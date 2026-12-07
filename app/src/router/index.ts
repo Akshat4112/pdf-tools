@@ -19,7 +19,7 @@ import { hubPageMeta } from '../lib/pageMetadata'
 
 import { useEffect, useState } from 'react'
 import { toolByRoute } from '../registry'
-import { hasGermanPage, localizedPath, parseLocalizedPath, type PageLocale } from '../lib/localizedRoutes'
+import { hasGermanPage, hasPublishedLocale, localizedPath, parseLocalizedPath, type PageLocale } from '../lib/localizedRoutes'
 import { GERMAN_CATALOG_META } from '../lib/germanCatalogMeta'
 import { GERMAN_MERGE_META } from '../lib/germanMergeMeta'
 import { GERMAN_SPLIT_META } from '../lib/germanSplitMeta'
@@ -29,7 +29,8 @@ import { GERMAN_EXTRACT_META } from '../lib/germanExtractMeta'
 import { GERMAN_ORGANIZE_META } from '../lib/germanOrganizeMeta'
 import { GERMAN_IMAGES_TO_PDF_META } from '../lib/germanImagesToPdfMeta'
 import { GERMAN_PDF_TO_JPG_META } from '../lib/germanPdfToJpgMeta'
-import { setLocale } from '../i18n'
+import { loadLocale, setLocale } from '../i18n'
+import { spanishMeta } from '../lib/spanishPilot'
 import { applyMeta, CATALOG_META, NOT_FOUND_META, SITE_BASE, toolPageMeta } from '../lib/seo'
 
 export interface Route {
@@ -61,10 +62,10 @@ export function parsePath(pathname: string): Route {
   const localized = parseLocalizedPath(pathname)
   // Only the authored catalog, Merge and Split workflows are shipped. Other routes
   // must remain not-found until their translated HTML files are published.
-  if (localized?.locale === 'de') {
-    if (localized.path === '/') return { name: 'catalog', path: '/', locale: 'de' }
-    const approved = hasGermanPage(localized.path) ? toolByRoute(localized.path) : null
-    if (approved) return { name: approved.id, path: localized.path, locale: 'de' }
+  if (localized && localized.locale !== 'en') {
+    if (localized.path === '/') return { name: 'catalog', path: '/', locale: localized.locale }
+    const approved = hasPublishedLocale(localized.path, localized.locale) ? toolByRoute(localized.path) : null
+    if (approved) return { name: approved.id, path: localized.path, locale: localized.locale }
     return { name: 'not-found', path: pathname }
   }
   const p = routePathOf(pathname)
@@ -84,6 +85,7 @@ export function href(path: string): string {
 
 /** Metadata for a route (pure — used by router + prerender plugin + tests). */
 export function metaForRoute(route: Route): typeof CATALOG_META {
+  if (route.locale === 'es') return spanishMeta(route.path) ?? NOT_FOUND_META
   if (route.name === 'catalog' && route.locale === 'de') return GERMAN_CATALOG_META
   if (route.name === 'merge' && route.locale === 'de') return GERMAN_MERGE_META
   if (route.name === 'split' && route.locale === 'de') return GERMAN_SPLIT_META
@@ -119,8 +121,16 @@ export function usePathRoute(): [Route, (path: string) => void] {
   useEffect(() => {
     const sync = () => {
       const next = parsePath(window.location.pathname)
-      setLocale(next.locale ?? 'en')
-      setRoute(next)
+      const pathname = window.location.pathname
+      const locale = next.locale ?? 'en'
+      const apply = () => {
+        if (window.location.pathname !== pathname) return
+        setLocale(locale)
+        setRoute(next)
+      }
+      const pending = loadLocale(locale)
+      if (pending) void pending.then(apply, () => window.location.pathname === pathname && window.location.reload())
+      else apply()
     }
     window.addEventListener('popstate', sync)
     return () => window.removeEventListener('popstate', sync)
@@ -142,7 +152,7 @@ export function usePathRoute(): [Route, (path: string) => void] {
       // Native fragment navigation must scroll to homepage sections.
       if (url.hash) return
       const localized = parseLocalizedPath(url.pathname)
-      if (!localized || (localized.locale === 'de' && !hasGermanPage(localized.path))) return
+      if (!localized || !hasPublishedLocale(localized.path, localized.locale)) return
       const path = localized.path
       // only intercept registry routes + the catalog; let real files
       // (assets, sitemap.xml, robots.txt) and unknown paths behave normally
@@ -150,10 +160,9 @@ export function usePathRoute(): [Route, (path: string) => void] {
       const isTool = Boolean(toolByRoute(path))
       if (!isCatalog && !isTool && !hubByPath(path) && !isGuidePath(path) && !infoPageMeta(path)) return
       e.preventDefault()
-      const next = localized.locale === 'de' ? localizedPath(path, 'de') : `${SITE_BASE}${path === '/' ? '' : path.replace(/^\//, '')}`
+      const next = localized.locale !== 'en' ? localizedPath(path, localized.locale) : `${SITE_BASE}${path === '/' ? '' : path.replace(/^\//, '')}`
       if (next !== window.location.pathname) window.history.pushState({}, '', next)
-      setLocale(localized.locale)
-      setRoute(parsePath(url.pathname))
+      window.dispatchEvent(new PopStateEvent('popstate'))
     }
     document.addEventListener('click', onClick)
     return () => document.removeEventListener('click', onClick)
@@ -162,19 +171,27 @@ export function usePathRoute(): [Route, (path: string) => void] {
   const navigate = (path: string) => {
     const next = href(path)
     window.history.pushState({}, '', next)
-    setLocale(parsePath(next).locale ?? 'en')
-    setRoute(parsePath(next))
+    window.dispatchEvent(new PopStateEvent('popstate'))
   }
 
   return [route, navigate]
 }
 
 /** Switch approved URL pairs without remounting the active tool workspace. */
+let switchGeneration = 0
 export function switchPageLocale(locale: PageLocale): boolean {
-  const current = parseLocalizedPath(window.location.pathname)
-  if (!current || !hasGermanPage(current.path)) return false
+  const generation = ++switchGeneration
+  const pathname = window.location.pathname
+  const current = parseLocalizedPath(pathname)
+  if (!current || !hasGermanPage(current.path) || !hasPublishedLocale(current.path, locale)) return false
   const next = localizedPath(current.path, locale)
-  if (window.location.pathname !== next) window.history.pushState({}, '', next)
-  window.dispatchEvent(new PopStateEvent('popstate'))
+  const apply = () => {
+    if (generation !== switchGeneration || window.location.pathname !== pathname) return
+    if (pathname !== next) window.history.pushState({}, '', next)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+  const pending = loadLocale(locale)
+  if (pending) void pending.then(apply, () => { if (generation === switchGeneration) window.dispatchEvent(new Event('locale-load-error')) })
+  else apply()
   return true
 }

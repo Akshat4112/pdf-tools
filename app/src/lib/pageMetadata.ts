@@ -35,7 +35,7 @@ export const CATALOG_META: PageMeta = {
 }
 
 /** Curated public descriptions describe shipped behavior, never selected documents. */
-const TOOL_DESCRIPTIONS: Record<ToolId, string> = {
+const TOOL_DESCRIPTIONS: Partial<Record<ToolId, string>> = {
   'fill-forms': 'Fill existing PDF form fields in your browser and save an interactive copy.',
   'resize-pages': 'Resize pages, add margins or insert blanks in your browser.',
   crop: 'Trim visible PDF margins in your browser. Cropping does not remove hidden content.',
@@ -58,7 +58,7 @@ const TOOL_DESCRIPTIONS: Record<ToolId, string> = {
 export function toolPageMeta(tool: ToolDefinition): PageMeta {
   return {
     title: `${tool.title} — PDF Tools`,
-    description: TOOL_DESCRIPTIONS[tool.id],
+    description: TOOL_DESCRIPTIONS[tool.id] ?? tool.description,
     canonical: `${SITE_URL}${tool.route.replace(/^\//, '')}/`,
     ogType: 'website',
   }
@@ -116,7 +116,9 @@ export const SHARE_IMAGE = {
 
 export function pageMetaTags(meta: PageMeta) {
   const alt = meta.canonical.startsWith(`${SITE_URL}de/`)
-    ? 'PDF Tools. Kostenlose Open-Source-PDF-Werkzeuge für deinen Browser.' : SHARE_IMAGE.alt
+    ? 'PDF Tools. Kostenlose Open-Source-PDF-Werkzeuge für deinen Browser.'
+    : meta.canonical.startsWith(`${SITE_URL}es/`)
+      ? 'PDF Tools. Herramientas PDF gratuitas y de código abierto para tu navegador.' : SHARE_IMAGE.alt
   const tag = (attribute: 'name' | 'property', key: string, content: string) => ({ attribute, key, content })
   const property = (key: string, content: string) => tag('property', 'og:' + key, content)
   const social = (key: string, content: string) => tag('name', 'twitter:' + key, content)

@@ -1,0 +1,202 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
+import type { JobProgress, JobState } from '../jobs/orchestrator'
+import type { VerifiedOutput } from '../outputs/verify'
+import type { ToolError } from '../registry'
+import { FileSession } from '../session/fileSession'
+import { inspectPrintSource, startPrintLayout } from '../tools/printLayoutFlow'
+import { planPrintSheets, type Placement, type PrintOptions, type PrintPage, type PrintPlan } from '../tools/printLayoutPlan'
+import { FileSelection, type WorkspaceFile } from './FileSelection'
+import { phaseFromJobState } from './screenPhase'
+import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
+
+const PREVIEW_STYLE = `.print-sheet {
+  position: relative;
+  inline-size: min(100%, 28rem);
+  margin: 0.75rem auto;
+  box-shadow: 0 0 0 1px #7f8c9b;
+  background: #fff;
+}
+.print-slot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px #7f8c9b;
+  background: #e8eff7;
+  color: #172a43;
+  overflow: hidden;
+}
+.print-slot canvas {
+  display: none;
+  inline-size: 100%;
+  block-size: 100%;
+  position: absolute;
+  inset: 0;
+}
+.print-slot canvas[data-ready] { display: block; }`
+
+const DEFAULT: PrintOptions = { perSheet: 2, paper: 'a4', landscape: false, margin: 24 }
+
+function SheetPreview({ bytes, plan, index }: { bytes: Uint8Array; plan: PrintPlan; index: number }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [message, setMessage] = useState('Rendering page previews…')
+  const slots = plan.sheets[index]
+  useEffect(() => {
+    const controller = new AbortController()
+    const canvases = box.current?.querySelectorAll('canvas')
+    if (!canvases) return
+    let doc: PdfjsDocument | undefined, task: ReturnType<PdfjsPage['render']> | undefined
+    void (async () => {
+      try {
+        doc = await openDocument(bytes, { strict: true, signal: controller.signal, maxCanvasBytes: 4_000_000 })
+        for (const [i, slot] of slots.entries()) {
+          if (controller.signal.aborted) return
+          const page = await doc.getPage(slot.page), canvas = canvases[i]
+          try {
+            if (controller.signal.aborted) return
+            const base = page.getViewport({ scale: 1 })
+            const viewport = page.getViewport({ scale: Math.min(256 / base.width, 320 / base.height) })
+            canvas.width = Math.max(1, Math.ceil(viewport.width)); canvas.height = Math.max(1, Math.ceil(viewport.height))
+            const context = canvas.getContext('2d')
+            if (!context) throw Error('Canvas unavailable')
+            task = page.render({ canvas, canvasContext: context, viewport, background: '#ffffff' })
+            await task.promise
+            if (!controller.signal.aborted) canvas.dataset.ready = 'true'
+          } finally { page.cleanup() }
+        }
+        if (!controller.signal.aborted) setMessage('Preview ready')
+      } catch {
+        if (!controller.signal.aborted) setMessage('Could not render one or more thumbnails. The page layout is shown; check the downloaded copy before printing.')
+      } finally { await doc?.destroy().catch(() => {}) }
+    })()
+    return () => {
+      task?.cancel?.(); controller.abort()
+      for (const canvas of canvases) { canvas.width = 0; canvas.height = 0; delete canvas.dataset.ready }
+    }
+  }, [bytes, slots])
+  const pct = (n: number, dim: number) => `${100 * n / dim}%`
+  const placement = ({x, y, width, height}: Placement) => ({
+    left: pct(x, plan.width), top: pct(plan.height - y - height, plan.height),
+    width: pct(width, plan.width), height: pct(height, plan.height),
+  })
+  return <>
+    <style>{PREVIEW_STYLE}</style>
+    <p className="panel-hint">Sheet {index + 1} of {plan.sheets.length}: source {slots.length === 1 ? 'page' : 'pages'} {slots.map(slot => slot.page).join(', ')}.</p>
+    <div ref={box} className="print-sheet" aria-hidden="true" style={{ aspectRatio: plan.width / plan.height }}>
+      {slots.map(slot => <div key={slot.page} className="print-slot" data-source-page={slot.page} style={placement(slot)}>
+        <span>{slot.page}</span><canvas width={0} height={0}/>
+      </div>)}
+    </div>
+    <p className="panel-hint" role="status">{message}</p>
+  </>
+}
+
+export default function PrintTool({ onExit }: { onExit(): void }) {
+  const [files, setFiles] = useState<WorkspaceFile[]>([])
+  const [source, setSource] = useState<{ id: number; pages?: PrintPage[]; error?: ToolError } | null>(null)
+  const [options, setOptions] = useState<PrintOptions>(DEFAULT)
+  const [sheet, setSheet] = useState(0)
+  const [state, setState] = useState<JobState | null>(null)
+  const [progress, setProgress] = useState<JobProgress>({ fraction: 0 })
+  const [result, setResult] = useState<VerifiedOutput | null>(null)
+  const [failure, setFailure] = useState<ToolError | null>(null)
+  const [session] = useState(() => new FileSession())
+  const job = useRef<ReturnType<typeof startPrintLayout> | null>(null)
+  const selected = files.find(item => !item.error)
+  const current = selected && selected.id === source?.id ? source : null
+  const pages = current?.pages
+  const phase = phaseFromJobState(state)
+
+  useEffect(() => () => { job.current = null; session.resetSession() }, [session])
+  useEffect(() => {
+    if (!selected) return
+    const controller = new AbortController()
+    void inspectPrintSource(selected, controller.signal).then(pages => {
+      if (!controller.signal.aborted) setSource({ id: selected.id, pages })
+    }).catch((error: ToolError) => {
+      if (!controller.signal.aborted) setSource({ id: selected.id, error })
+    })
+    return () => controller.abort()
+  }, [selected])
+
+  const { plan, invalid } = useMemo((): {plan?: PrintPlan; invalid?: string} => {
+    if (!pages) return {}
+    try { return { plan: planPrintSheets(pages, options) } }
+    catch (error) { return { invalid: (error as Error).message } }
+  }, [pages, options])
+  const index = Math.min(sheet, Math.max(0, (plan?.sheets.length ?? 1) - 1))
+  function update(patch: Partial<PrintOptions>) {
+    setOptions(previous => ({ ...previous, ...patch }))
+  }
+  function adjust() {
+    job.current = null; session.resetSession()
+    setState(null); setProgress({ fraction: 0 }); setResult(null); setFailure(null)
+  }
+  function changeFiles(next: WorkspaceFile[]) {
+    adjust(); setFiles(next); setSource(null); setSheet(0)
+    if (!next.length) setOptions(DEFAULT)
+  }
+  const reset = () => changeFiles([])
+  function run() {
+    if (!selected || !plan) return
+    adjust()
+    const next = startPrintLayout({ file: selected, options }, {
+      onProgress: value => { if (next === job.current) setProgress(value) },
+      onState: value => { if (next === job.current) setState(value) },
+    })
+    job.current = next; session.jobs.track(next); setState(next.state)
+    void next.completion.then(() => {
+      if (next !== job.current) return
+      if (next.result) setResult(next.result)
+      if (next.error) setFailure(next.error)
+    })
+  }
+  function download(output: VerifiedOutput) {
+    if (!output.verified) return
+    const file = session.listOutputs().find(item => item.name === output.name) ?? session.addOutput(output.name, output.mimeType, output.bytes)
+    const link = document.createElement('a')
+    link.href = session.objectUrlFor(file.id); link.download = file.name; link.click()
+  }
+  return <div className="tool-screen">
+    <header className="tool-header">
+      <h1 className="tool-heading">Pages per Sheet</h1>
+      <p className="tool-subtitle">Place two or four pages on each printable sheet. Your file stays in this browser.</p>
+    </header>
+    <p className="panel-hint">For static PDFs only. Files with forms, annotations (including links), layers, page-level transparency groups, or detected digital signatures are not supported. Bookmarks and document metadata are not copied.</p>
+    {phase === 'configure' ? <>
+      <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles}/>
+      {selected && !current ? <p role="status">Reading PDF pages…</p> : null}
+      {current?.error ? <p role="alert">{current.error.message}</p> : null}
+      {selected && pages ? <section className="panel" aria-label="Print layout settings">
+        <h2 className="panel-title">Set the print layout</h2>
+        <div className="overlay-settings">
+          <label>Pages per sheet <select value={options.perSheet} onChange={event => { update({perSheet: event.target.value === '4' ? 4 : 2}); setSheet(0) }}>
+            <option value="2">2 pages</option><option value="4">4 pages</option>
+          </select></label>
+          <label>Paper size <select value={options.paper} onChange={event => update({paper: event.target.value === 'letter' ? 'letter' : 'a4'})}>
+            <option value="a4">A4</option><option value="letter">US Letter</option>
+          </select></label>
+          <label>Orientation <select value={options.landscape ? 'landscape' : 'portrait'} onChange={event => update({landscape: event.target.value === 'landscape'})}>
+            <option value="portrait">Portrait</option><option value="landscape">Landscape</option>
+          </select></label>
+          <label>Outer margin (pt) <input type="number" step="any" min={0} max={144}
+            value={Number.isNaN(options.margin) ? '' : options.margin} onChange={event => update({margin: event.target.valueAsNumber})}/></label>
+        </div>
+        {invalid ? <p role="alert">{invalid}</p> : null}
+        <p className="panel-hint">Pages keep their proportions and read left to right, then top to bottom. A 12 pt gap separates slots. This is not a booklet layout.</p>
+        {plan ? <>
+          <div className="overlay-settings"><label>Preview sheet <select value={index} onChange={event => setSheet(Number(event.target.value))}>
+            {plan.sheets.map((_, i) => <option key={i} value={i}>Sheet {i + 1}</option>)}
+          </select></label></div>
+          <SheetPreview key={`${selected.id}:${index}:${JSON.stringify(options)}`} bytes={selected.bytes} plan={plan} index={index}/>
+        </> : null}
+      </section> : null}
+      <PreviewPanel title="Create a printable copy" summary={plan ? `${pages?.length} source pages on ${plan.sheets.length} printable sheets.` : 'Choose a PDF and valid print layout options.'}
+        actionLabel="Create printable PDF" onConfirm={run} onCancel={onExit} disabled={!plan} disabledReason="A PDF and valid print settings are required."/>
+    </> : null}
+    {phase === 'processing' ? <ProcessingPanel label="Arranging and verifying sheets" progress={progress} onCancel={() => job.current?.cancel()}/> : null}
+    {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={adjust} retryLabel="Adjust settings" onReset={reset} onContinue={onExit}/> : null}
+    {phase === 'failed' && failure ? <FailurePanel error={failure} onRetry={adjust} onReset={reset}/> : null}
+    {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust}/> : null}
+  </div>
+}

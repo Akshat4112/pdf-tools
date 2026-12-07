@@ -155,6 +155,7 @@ test('PT-IMP-010: deployed asset receipt, static localized routes and real outpu
             expect((await main.innerText()).length, `readable no-JS copy for ${path}`).toBeGreaterThan(150)
             if (indexedPage.lang === 'en') await expect(main).toContainText(/JavaScript is required/)
             if (indexedPage.lang === 'de' && path !== 'de/') await expect(main).toContainText(/Aktiviere JavaScript/)
+            if (indexedPage.lang === 'es') await expect(main).toContainText(/Activa JavaScript/)
           }
           await expect(page.locator('#root'), 'no app hydration during static check').toBeEmpty()
         } finally { await page.close() }

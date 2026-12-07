@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { guideByPath, guideDirectoryHtml, isGuidePath } from './lib/guideCatalog'
 import { ToolLoadBoundary, ToolLoading } from './components/ToolLoadBoundary'
 const GuidePage = lazy(() => import('./components/GuidePage').then(module => ({ default: module.GuidePage })))
+const SpanishCatalogPage = lazy(() => import('./components/SpanishCatalogPage'))
 const GermanCatalogPage = lazy(() => import('./components/GermanCatalogPage'))
 import { ToolCatalog } from './components/ToolCatalog'
 import { ToolEntry } from './components/ToolEntry'
@@ -44,13 +45,17 @@ function App() {
     )
   }
 
+  if (route.name === 'catalog' && route.locale === 'es') return <div className="shell">
+    <SiteHeader key="/es/" /><Suspense fallback={<main id="main-content">Cargando las herramientas PDF…</main>}><SpanishCatalogPage /></Suspense>
+  </div>
+
   const activeTool = route.name !== 'catalog' && route.name !== 'not-found' ? toolByRoute(route.path) : undefined
 
   if (activeTool) {
     return (
       <div className="shell">
         <SiteHeader key={route.path} />
-        <ToolEntry tool={activeTool} onExit={() => navigate(route.locale === 'de' ? '/de/' : '/')} />
+        <ToolEntry tool={activeTool} onExit={() => navigate(route.locale ? '/' + route.locale + '/' : '/')} />
       </div>
     )
   }
