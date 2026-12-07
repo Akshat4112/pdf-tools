@@ -37,7 +37,7 @@ describe('PT-REL-001 authored public help, privacy and limitations pages', () =>
     expect(help).toContain('puts separate PDFs in a ZIP')
     expect(help).toContain('at least two custom ranges')
     expect(help).toContain('Downloads in Files')
-    expect(help).toContain('title or author and download a new copy')
+    expect(help).toContain('change or remove the title or author in a new copy')
     expect(help).toContain('limited report for a locked PDF but cannot unlock it')
   })
   it('explains route-based language and states actual raster and metadata limitations', () => {
