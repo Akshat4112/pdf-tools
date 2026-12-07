@@ -6,10 +6,10 @@ Dependencies: PT-CORE-008, PT-CORE-006 and PT-UX-003 (merged).
 ## User workflow
 
 1. Open Organize PDF or Rotate PDF and choose a local PDF. The original is retained unchanged.
-2. Organize: drag a page handle onto another output position, use Earlier/Later buttons with touch or keyboard, or select one page and enter its target position.
+2. Organize: drag a page handle onto another output position, use Earlier/Later buttons with touch or keyboard, or select one page and enter its target position. Reverse page order flips the entire working list in one edit, regardless of current selection or pagination.
 3. Select thumbnails to rotate multiple pages left/right in 90° steps. Select all rotates the complete document. Each page also has a Rotate control.
 4. Organize: duplicate a page immediately after itself or delete pages deliberately. Copies have independent identities and orientations. The only/all pages cannot be deleted, and duplication stops at the 300-page output limit.
-5. Undo restores the exact previous plan (up to 50 changes). Restore original pages is itself undoable. Replacement, Clear files and Start over discard the history.
+5. Undo restores the exact previous plan (up to 50 changes). Organize can Redo an undone change until a new edit is made. Restore original pages is itself undoable. Replacement, Clear files and Start over discard the history.
 6. Review the complete output source order, absolute rotations, duplicate count and removed source pages. Removing source pages requires confirmation tied to the current file and complete plan. Any edit/undo invalidates that confirmation.
 7. Create the new copy. Download is offered only after verification. Start over clears files, edits, history and outputs; Back returns to the catalog.
 
@@ -46,7 +46,7 @@ On constrained machines, `npm test -- --maxWorkers=2` limits concurrent reader s
 
 | Requirement | Evidence |
 | --- | --- |
-| Drag/touch/keyboard reorder | Pointer capture on drag handles with drop highlighting; browser tests for desktop drag, browser-emulated touch drag and Earlier/Later, keyboard controls and cross-pagination target-position moves |
+| Drag/touch/keyboard reorder | Pointer capture on drag handles with drop highlighting; browser tests for desktop drag, browser-emulated touch drag and Earlier/Later, keyboard controls, cross-pagination target-position moves, and one-action reversal with independent PDF readback |
 | Rotate/duplicate/delete/undo | Reducer regressions plus complete browser edit/undo/restore stories |
 | Thumbnail state matches export | Real orientation-aware canvas assertion, page marker/order readback, mixed-size and pre-rotated output geometry/rotation checks |
 | Deliberate deletions and quotas | Only/all-page delete blocked; 300-page duplication guard; file/plan-bound confirmation invalidated after edits |

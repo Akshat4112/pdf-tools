@@ -48,6 +48,10 @@ const ORGANIZE_DE: Readonly<Record<string, string>> = {
   'Rotate selected right': 'Ausgewählte nach rechts drehen',
   'Delete selected pages': 'Ausgewählte Seiten entfernen',
   'Undo': 'Rückgängig',
+  'Redo': 'Wiederholen',
+  'Reverse page order': 'Seitenreihenfolge umkehren',
+  'Page order reversed.': 'Seitenreihenfolge umgekehrt.',
+  'Last change redone.': 'Letzte Änderung wiederholt.',
   'Restore original pages': 'Originalseiten wiederherstellen',
   'Move one selected page to position': 'Eine ausgewählte Seite zu Position verschieben',
   'Move selected page': 'Ausgewählte Seite verschieben',
@@ -193,7 +197,7 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
     dispatch(action)
     setConfirmed(null)
     setMessage(announcement)
-    if (action.type === 'undo' || action.type === 'delete' || action.type === 'restore') resetSelection([])
+    if (action.type === 'undo' || action.type === 'redo' || action.type === 'delete' || action.type === 'restore') resetSelection([])
   }
   const move = (id: number, to: number) => {
     edit({ type: 'move', id, to }, germanOrganize ? `Seite zur Ausgabeposition ${to + 1} verschoben.` : `Page moved to output position ${to + 1}.`)
@@ -251,7 +255,12 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
               <button type="button" className="btn-ghost" disabled={!selectedIds.length} onClick={() => edit({ type: 'rotate', ids: selectedIds, delta: -90 }, german ? 'Ausgewählte Seiten nach links gedreht.' : 'Selected pages rotated left.')}>{t("Rotate selected left")}</button>
               <button type="button" className="btn-ghost" disabled={!selectedIds.length} onClick={() => edit({ type: 'rotate', ids: selectedIds, delta: 90 }, german ? 'Ausgewählte Seiten nach rechts gedreht.' : 'Selected pages rotated right.')}>{t("Rotate selected right")}</button>
               {organizing ? <button type="button" className="btn-ghost" disabled={!selectedIds.length || selectedIds.length === pages.length} onClick={() => edit({ type: 'delete', ids: selectedIds }, germanOrganize ? 'Ausgewählte Seiten aus der neuen Kopie entfernt. Rückgängig stellt sie wieder her.' : 'Selected pages removed from the new copy. Undo restores them.')}>{t("Delete selected pages")}</button> : null}
+              {organizing ? <button type="button" className="btn-ghost" disabled={pages.length < 2} onClick={() => {
+                edit({ type: 'reverse' }, t('Page order reversed.'))
+                setViewStart(0)
+              }}>{t('Reverse page order')}</button> : null}
               <button type="button" className="btn-ghost" disabled={!editor.history.length} onClick={() => edit({ type: 'undo' }, german ? 'Letzte Änderung rückgängig gemacht.' : 'Last change undone.')}>{t("Undo")}</button>
+              {organizing ? <button type="button" className="btn-ghost" disabled={!editor.future.length} onClick={() => edit({ type: 'redo' }, t('Last change redone.'))}>{t('Redo')}</button> : null}
               <button type="button" className="btn-ghost" disabled={!dirty} onClick={() => edit({ type: 'restore', rotations }, german ? 'Originalseiten und Drehungen wiederhergestellt.' : 'Original pages and rotations restored.')}>{t("Restore original pages")}</button>
             </div>
             <p className="panel-hint" role={organizing ? 'status' : undefined}>{german ? `${pages.length} Ausgabeseiten · ${selectedIds.length} ausgewählt · Rückgängig für die letzten ${UNDO_LIMIT} Änderungen. Mindestens eine Seite behalten; Grenze: ${QUOTAS.maxPages} Seiten.` : `${pages.length} output pages · ${selectedIds.length} selected · undo keeps the last ${UNDO_LIMIT} changes. Keep at least one page; limit ${QUOTAS.maxPages} pages.`}</p>
