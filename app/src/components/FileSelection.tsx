@@ -44,6 +44,8 @@ interface FileSelectionProps {
   labels?: Partial<FileSelectionLabels>
   /** Optional tool-local rendering of safe error messages. */
   formatError?: (message: string) => string
+  /** Optional tool-specific PDF guidance in place of the shared warning. */
+  pdfNotice?: string
   /** Read-only inspection can report locked PDFs without unlocking. */
   allowEncrypted?: boolean
   maxFiles?: number
@@ -88,6 +90,7 @@ export function FileSelection({
   pickerButtonRef,
   labels: labelOverrides,
   formatError,
+  pdfNotice,
   allowEncrypted = false,
   maxFiles,
   maxTotalBytes,
@@ -258,7 +261,7 @@ export function FileSelection({
 
       {compactSingle ? null : <>
         <p className="limits-line">{t(labelOverrides?.limits ?? limitsLine)}</p>
-        {expected === 'pdf' ? <p className="panel-hint">{t("Keep your original PDF. Exporting a modified copy can invalidate digital signatures; interactive forms, annotations, bookmarks and document metadata may not be preserved. Image exports contain pixels, not searchable text. Text export does not perform OCR or preserve page layout.")}</p> : null}
+        {expected === 'pdf' ? <p className="panel-hint">{t(pdfNotice ?? "Keep your original PDF. Exporting a modified copy can invalidate digital signatures; interactive forms, annotations, bookmarks and document metadata may not be preserved. Image exports contain pixels, not searchable text. Text export does not perform OCR or preserve page layout.")}</p> : null}
       </>}
       {selectionError ? <p className="file-error" role="alert">{t(formatError?.(selectionError.message) ?? selectionError.message)}</p> : null}
 

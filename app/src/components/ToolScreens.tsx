@@ -187,6 +187,7 @@ export function ResultPanel({
   onReset,
   onContinue,
   retryLabel = 'Run again with other files',
+  singlePdf = false,
 }: {
   outputs: VerifiedOutput[]
   onDownload(output: VerifiedOutput): void
@@ -194,11 +195,14 @@ export function ResultPanel({
   onReset(): void
   onContinue?(): void
   retryLabel?: string
+  /** Offer one prominent PDF download before supporting guidance. */
+  singlePdf?: boolean
 }) {
   const { t } = useLocale()
   const heading = usePanelHeading()
   const ready = outputs.length > 0 && outputs.every(output => output.verified && output.actualBytes > 0 && output.actualBytes === output.bytes.byteLength)
   if (!ready) return <section className="panel state-panel" aria-label={t("Results")}><h2 ref={heading} tabIndex={-1} className="panel-title">{t("No verified result available")}</h2><p>{t("Start over and create a new result before downloading.")}</p><button type="button" className="btn-ghost" onClick={onReset}>{t("Start over")}</button></section>
+  const downloadLabel = t(singlePdf ? "Download PDF" : "Download")
   return (
     <section className="panel state-panel is-result" aria-label={t("Results")}>
       <h2 ref={heading} tabIndex={-1} className="panel-title">{t("Done — your files are ready")}</h2>
@@ -208,7 +212,7 @@ export function ResultPanel({
           : t(`${outputs.length} files were generated and verified.`)}
       </p>
       <p className="panel-hint" role="status">{t('Ready to download')} · {formatBytes(outputs.reduce((sum, output) => sum + output.actualBytes, 0))} {t('total. Sizes are the actual generated files, not estimates.')}</p>
-      <MobileDownloadHint />
+      {singlePdf ? null : <MobileDownloadHint />}
       <ul className="result-list">
         {outputs.map((o) => (
           <li key={o.name} className="result-row">
@@ -220,13 +224,14 @@ export function ResultPanel({
               type="button"
               className="btn-primary btn-download"
               onClick={() => onDownload(o)}
-              aria-label={`${t('Download')} ${o.name} (${formatBytes(o.actualBytes)})`}
+              aria-label={`${downloadLabel} ${o.name} (${formatBytes(o.actualBytes)})`}
             >
-              {t("Download")}
+              {downloadLabel}
             </button>
           </li>
         ))}
       </ul>
+      {singlePdf ? <MobileDownloadHint /> : null}
       <div className="panel-actions">
         <button type="button" className="btn-ghost" onClick={onRetry}>
           {t(retryLabel)}

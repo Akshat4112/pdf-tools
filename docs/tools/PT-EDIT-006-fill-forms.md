@@ -2,7 +2,9 @@
 
 The English `/pdf-tools/fill-forms/` workspace uses the browser-local AcroForm engine. Use the field list to edit single-line text, toggles, radio choices, or dropdowns. Clicking a visible preview widget focuses its named field; keyboard users can navigate the same fields directly in document field order. Widgets repeated across pages share one edit per qualified logical name. Preview shows the original PDF; review edits in the field list and reopen the saved copy.
 
-After a supported form opens, a compact row shows its filename. **Replace file** checks a candidate before replacing the current PDF. Canceling, choosing an unsupported file, or declining to discard edits keeps the original form and values in the workspace. On narrow screens the output and save controls come before the optional original preview, without a bar over the form or on-screen keyboard.
+After a supported form opens, a compact row shows its filename. **Replace file** checks a candidate before replacing the current PDF. Canceling, choosing an unsupported file, or declining to discard edits keeps the original form and values in the workspace. On narrow screens the output and prepare controls come before the optional original preview, without a bar over the form or on-screen keyboard.
+
+Choose an output format and select **Prepare PDF**. This verifies a new copy on your device without changing the source. When it is ready, select **Download PDF**; the file is not downloaded until you take that action. **Adjust fields** returns to the current answers so you can prepare another copy.
 
 Preview targets use the exact PDF.js rendering viewport. Transform the four corners, intersect with the visible viewport, and express the resulting rectangle as proportions of the displayed canvas. This keeps placement intact for rotated or offset crops, UserUnit scaling, responsive resizing and pixel density. Off-page, invisible and noneditable widgets are not clickable. Document strings are rendered as plain text, never HTML or executable annotation content.
 

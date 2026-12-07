@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { TOOLS } from '../src/registry'
 
-const actions: Record<string,string> = {'extract-images':'Extract images','fill-forms':'Save filled PDF',crop:'Crop PDF','resize-pages':'Create PDF','print-layout':'Create printable PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
+const actions: Record<string,string> = {'extract-images':'Extract images','fill-forms':'Prepare PDF',crop:'Crop PDF','resize-pages':'Create PDF','print-layout':'Create printable PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
 async function source(form = false, embedJpeg = false) {
   const doc=await PDFDocument.create(), font=await doc.embedFont(StandardFonts.Courier)
   doc.setTitle('Independent QA source')

@@ -299,6 +299,7 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
     <p className="panel-hint" role="note">For existing PDF form fields only. Scans, signed or locked PDFs, XFA and scripted forms are not supported. This tool does not sign the output.</p>
     {phase === 'configure' ? <>
       <FileSelection expected="pdf" multiple={false} files={files} pickerButtonRef={picker}
+        pdfNotice="Your PDF is processed on your device. Keep your original; Prepare PDF creates a new copy."
         compactSingle={selected && canShowForm ? { file: selected, onSelectionStart: clearReplacement } : undefined}
         onChange={selected && canShowForm ? next => void pickReplacement(next) : changeFiles}/>
       {checkingReplacement ? <p role="status">Checking the replacement form…</p> : null}
@@ -347,9 +348,9 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
               ? 'Flattening turns visible form answers into page content. The copy is not locked. Forms with other annotations or unverifiable appearances cannot be flattened.'
               : 'This form has a control that cannot be flattened. Supported fields can still be saved in an interactive copy.'}</p>
           </fieldset> : null}
-          <PreviewPanel title={flat ? 'Save a flattened copy' : 'Save an interactive copy'} summary={edits.length ? `${edits.length} changed field${edits.length === 1 ? '' : 's'}. The original is unchanged.` : flat ? 'Save the existing form appearances as page content. The original is unchanged.' : 'Fill one or more fields before saving a new copy.'}
-            actionLabel={flat ? 'Save flattened PDF' : 'Save filled PDF'} onConfirm={run} onCancel={onExit} disabled={!canSave}
-            disabledReason={errors.size ? 'Correct the highlighted fields before saving.'
+          <PreviewPanel title={flat ? 'Prepare a flattened copy' : 'Prepare an interactive copy'} summary={edits.length ? `${edits.length} changed field${edits.length === 1 ? '' : 's'}. The original is unchanged.` : flat ? 'Turn the existing form appearances into page content. The original is unchanged.' : 'Fill one or more fields before preparing a new copy.'}
+            actionLabel="Prepare PDF" onConfirm={run} onCancel={onExit} disabled={!canSave}
+            disabledReason={errors.size ? 'Correct the highlighted fields before preparing the PDF.'
               : checkingReplacement ? 'Waiting for the replacement check.'
               : canShowForm && previewPending ? 'Waiting for the preview to settle.'
               : flat ? 'Every form field must have a supported appearance.' : 'At least one changed field is required.'}/>
@@ -365,7 +366,7 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
       </div>
     </> : null}
     {phase === 'processing' ? <ProcessingPanel label={flat ? "Flattening PDF form" : "Filling PDF form"} progress={progress} onCancel={() => job.current?.cancel()}/> : null}
-    {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={adjust} retryLabel="Adjust fields" onReset={reset} onContinue={onExit}/> : null}
+    {phase === 'result' && result ? <ResultPanel singlePdf outputs={[result]} onDownload={download} onRetry={adjust} retryLabel="Adjust fields" onReset={reset} onContinue={onExit}/> : null}
     {phase === 'failed' && failure ? <FailurePanel error={failure} onRetry={adjust} onReset={reset}/> : null}
     {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust}/> : null}
   </div>
