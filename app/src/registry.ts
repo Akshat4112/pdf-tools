@@ -17,7 +17,7 @@
 export type ToolId =
   | 'merge' | 'split' | 'rotate' | 'delete-pages' | 'extract-pages'
   | 'organize' | 'images-to-pdf' | 'pdf-to-jpg' | 'pdf-to-png'
-  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'fill-forms' | 'resize-pages' | 'print-layout' | 'extract-images' | 'edit-pdf'
+  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'fill-forms' | 'resize-pages' | 'print-layout' | 'extract-images' | 'edit-pdf' | 'sign-pdf'
 
 export type EngineId = 'pdfjs' | 'pdflib' | 'zip' | 'fflate'
 
@@ -234,6 +234,12 @@ export const TOOLS: readonly ToolDefinition[] = [
     acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
     readOnly: false, route: '/edit-pdf',
     category: 'markup', implemented: true,
+  },
+  {
+    id: 'sign-pdf', featureId: 'PT-EDIT-008', title: 'Sign PDF visually',
+    description: 'Draw, type or upload a visible signature and save a new PDF copy locally.',
+    acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
+    readOnly: false, route: '/sign-pdf', category: 'markup', implemented: true,
   },
   {
     id: 'print-layout', featureId: 'GH-337', title: 'Pages per Sheet',

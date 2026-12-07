@@ -180,7 +180,9 @@ function Properties({ object, geometry, onChange }: { object: EditorObject; geom
   </form>
 }
 
-export default function PdfEditorTool({ onExit }: { onExit(): void }) {
+export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): void; signOnly?: boolean }) {
+  const headings = signOnly ? { title: 'Sign PDF visually', review: 'Review signed copy', download: 'Download visually signed PDF' }
+    : { title: 'Edit PDF', review: 'Review edited PDF', download: 'Download edited PDF' }
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const [draft, setDraft] = useState<{ id: number; pages: PageGeometry[]; state: State }>()
   const latestDraft = useRef(draft)
@@ -342,7 +344,7 @@ export default function PdfEditorTool({ onExit }: { onExit(): void }) {
     setIssue(''); setWorking(true); setReviewReady(false); setPreviewSettled(false)
     const next = startEditorExport({ file: { displayName: source.displayName, bytes: source.bytes }, objects: state.objects, assets }, {
       onProgress: p => { if (activeJob.current === next) setProgress(p) },
-    })
+    }, signOnly ? 'sign-pdf' : 'edit-pdf')
     activeJob.current = next; session.jobs.track(next)
     void next.completion.then(() => {
       if (activeJob.current !== next) return
@@ -366,25 +368,25 @@ export default function PdfEditorTool({ onExit }: { onExit(): void }) {
   const selectedCount = selected && state ? state.objects.filter(x => x.pageNumber === selected.pageNumber).length : 0
 
   return <div className="tool-screen">
-    <header className="tool-header"><h1 className="tool-heading">Edit PDF</h1><p className="tool-subtitle">Add text, images and marks to a local PDF copy.</p></header>
-    <p className="panel-hint" role="note">Drawing and highlight marks are flattened into visible page content, not saved as editable annotations. This does not replace existing text or redact covered information. The original stays unchanged.</p>
+    <header className="tool-header"><h1 className="tool-heading">{headings.title}</h1><p className="tool-subtitle">{signOnly ? 'Draw, type or upload a visual signature, then place it on an unsigned local copy.' : 'Add text, images and marks to a local PDF copy.'}</p></header>
+    {signOnly ? <p className="panel-hint" role="note">A visual signature is an image. It does not create a certificate or verify identity. Rewriting can invalidate existing digital signatures. Use an unsigned copy and keep the original.</p> : <p className="panel-hint" role="note">Drawing and highlight marks are flattened into visible page content, not saved as editable annotations. This does not replace existing text or redact covered information. The original stays unchanged.</p>}
     {issue ? <p className="editor-error" role="alert">{issue}</p> : null}
     {!working && !review ? <FileSelection expected="pdf" multiple={false} files={files} onChange={filesChanged} /> : null}
     {source && !editor && !issue ? <p role="status">Reading PDF pages…</p> : null}
     {working ? <ProcessingPanel label="Preparing the reviewed PDF copy" progress={progress} onCancel={() => activeJob.current?.cancel()} /> : null}
     {source && state && geometry && !working && !review ? <>
-      <section className="panel editor-tools" aria-label="Editing tools">
-        <h2 className="panel-title">Editing tools</h2>
+      <section className="panel editor-tools" aria-label={signOnly ? 'Signature tools' : 'Editing tools'}>
+        <h2 className="panel-title">{signOnly ? 'Signature tools' : 'Editing tools'}</h2>
         <div className="editor-buttons">
           <button type="button" className="btn-ghost" disabled={!state.past.length} onClick={() => dispatch({type:'undo'})}>Undo</button>
           <button type="button" className="btn-ghost" disabled={!state.future.length} onClick={() => dispatch({type:'redo'})}>Redo</button>
-          {kinds.map(kind => <button key={kind} type="button" className="btn-ghost" onClick={() => mark(kind)}>Add {names[kind].toLowerCase()}</button>)}
-          <button type="button" className="btn-ghost" aria-pressed={drawing} onClick={() => setDrawing(!drawing)}>Draw freehand</button>
+          {!signOnly ? <>{kinds.map(kind => <button key={kind} type="button" className="btn-ghost" onClick={() => mark(kind)}>Add {names[kind].toLowerCase()}</button>)}
+          <button type="button" className="btn-ghost" aria-pressed={drawing} onClick={() => setDrawing(!drawing)}>Draw freehand</button></> : null}
         </div>
         {drawing ? <p className="panel-hint" role="status">Draw on the page. Select Draw freehand again to cancel.</p> : null}
-        <form className="editor-add-text" onSubmit={addText}><label>Add text<textarea value={label} name="newText" maxLength={500} onChange={e => setLabel(e.currentTarget.value)} /></label>
+        {!signOnly ? <><form className="editor-add-text" onSubmit={addText}><label>Add text<textarea value={label} name="newText" maxLength={500} onChange={e => setLabel(e.currentTarget.value)} /></label>
           <button className="btn-ghost" type="submit">Add text box</button></form>
-        <label className="editor-image-picker">Add image (JPG/PNG)<input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={e => { void addImage(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /></label>
+        <label className="editor-image-picker">Add image (JPG/PNG)<input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={e => { void addImage(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /></label></> : null}
         <button ref={signatureButton} type="button" className="btn-ghost" aria-expanded={signatureOpen}
           onClick={() => { if (signatureOpen) closeSignature(); else { setDrawing(false); setSignatureOpen(true) } }}>Add visual signature</button>
         {signatureOpen ? <div ref={signaturePanel} tabIndex={-1} aria-label="Signature creator">
@@ -419,19 +421,20 @@ export default function PdfEditorTool({ onExit }: { onExit(): void }) {
         </> : null}
       </section>
       <section className="panel" aria-label="Prepare download"><h2 className="panel-title">Prepare download</h2><p className="panel-hint">Review the generated copy before downloading it.</p>
-        <button type="button" className="btn-primary" disabled={!previewSettled || !state.objects.length || signatureOpen} onClick={exportReview}>Review edited PDF</button>
+        <button type="button" className="btn-primary" disabled={!previewSettled || !state.objects.length || signatureOpen} onClick={exportReview}>{headings.review}</button>
       </section>
     </> : null}
     {review && geometry && editor ? <section className="panel" aria-label="Results">
-      <h2 className="panel-title" ref={reviewHeading} tabIndex={-1}>Review edited PDF</h2>
+      <h2 className="panel-title" ref={reviewHeading} tabIndex={-1}>{headings.review}</h2>
       <p className="panel-hint">This preview is the generated copy. The same bytes will be downloaded.</p>
       <label>Review page<select value={page} onChange={e => changePage(Number(e.currentTarget.value))}>{editor.pages.map((_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
       <EditorPdfPreview key={`review-${viewKey}`} reviewed bytes={review.bytes} page={page} zoom={zoom} geometry={geometry} onSettled={outputSettled} />
-      <div className="editor-buttons"><button type="button" className="btn-primary" disabled={!reviewReady} onClick={download}>Download edited PDF</button>
+      <div className="editor-buttons"><button type="button" className="btn-primary" disabled={!reviewReady} onClick={download}>{headings.download}</button>
         <button type="button" className="btn-ghost" onClick={backToEdits}>Back to edits</button>
         <button type="button" className="btn-ghost" onClick={() => filesChanged([])}>Start over</button></div>
       <MobileDownloadHint />
     </section> : null}
+    {signOnly && source && !working && !review ? <button type="button" className="btn-ghost" onClick={() => filesChanged([])}>Start over</button> : null}
     <WorkspaceCleanupNote />
     <button type="button" className="btn-ghost" onClick={leave}>Back to all tools</button>
   </div>

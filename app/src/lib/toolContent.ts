@@ -244,6 +244,14 @@ export const TOOL_CONTENT = {
     example: 'A JPEG used twice on one page and again on another is saved once when all placements reference the same PDF image object.',
     faq: { question: 'Does this return a screenshot of each page?', answer: 'No. The tool reads page and form resources. Inline and annotation images are not scanned. An original can contain metadata or content not shown on the page.' },
   },
+  'sign-pdf': {
+    intro: 'Place one or more visible signature images on a new local copy of an unsigned PDF.',
+    steps: ['Open an unsigned, static PDF and select the target page.', 'Draw, type or upload your mark. Preview it, add it and position it on the page. Repeat as needed.', 'Review the generated copy, then download it. Use Start over to clear the working file and signature data.'],
+    formats: 'PDF in and out. You can upload a static PNG or JPG image for the mark; this is not certificate signing or identity verification.',
+    limit: 'Up to 50 MiB and 300 pages. Upload images up to 5 MiB and 4 million pixels. Signed or encrypted files, interactive forms and existing annotations are not supported.',
+    example: 'Add a typed mark on page 1 and a drawn mark on page 2. Check both pages of the generated PDF before downloading.',
+    faq: { question: 'Does this preserve an existing digital signature?', answer: 'No. Rewriting may invalidate a digital signature. The tool refuses known signature indicators. Keep signed originals and use an unsigned copy.' },
+  },
   'edit-pdf': {
     intro: 'Add text, images and marks to a PDF copy.',
     steps: ['Open an unsigned PDF.', 'Place items; use Undo to revise.', 'Review and download the copy.'],

@@ -116,6 +116,13 @@ export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
     steps: ['PDF auf deinem Gerät auswählen.', 'Nach unterstützten Originalbildern suchen.', 'JPEG-Dateien einzeln oder als ZIP speichern.'],
     limitation: 'Das Werkzeug rendert keine Seiten. Maskierte Bilder und andere Bildformate werden übersprungen.',
   },
+  'sign-pdf': {
+    title: 'PDF visuell unterschreiben — PDF Tools',
+    heading: 'Sichtbare Unterschrift zu einer PDF hinzufügen',
+    description: 'Platziere sichtbare Unterschriften in einer lokalen PDF-Kopie.',
+    steps: ['Öffne eine nicht signierte PDF.', 'Erstelle und platziere eine visuelle Unterschrift.', 'Prüfe und lade die Kopie herunter.'],
+    limitation: 'Das Werkzeug ist auf Englisch und erstellt keine zertifikatbasierte Signatur.',
+  },
   'edit-pdf': {
     title: 'PDF bearbeiten — PDF Tools',
     heading: 'Inhalte zu PDF hinzufügen',

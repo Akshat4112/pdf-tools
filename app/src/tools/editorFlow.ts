@@ -48,7 +48,7 @@ export async function inspectEditorSource(bytes: Uint8Array, signal: AbortSignal
     const { info } = await doc.getMetadata()
     const signatures = await doc.getSignatures()
     if (('IsSignaturesPresent' in info && info.IsSignaturesPresent) || signatures?.length) {
-      throw toolError('E-CONFIG-01', 'Use an unsigned copy to add content. This PDF has a signature indicator.', 'retry-file')
+      throw toolError('E-CONFIG-01', 'Use an unsigned copy to add content. This PDF has a signature indicator; rewriting could invalidate its digital signature.', 'retry-file')
     }
     if (await doc.hasJSActions()) throw toolError('E-CONFIG-01', 'PDF files with interactive scripts are not supported by this editor.', 'retry-file')
     return await readGeometry(doc, signal, true)
@@ -56,9 +56,9 @@ export async function inspectEditorSource(bytes: Uint8Array, signal: AbortSignal
 }
 
 /** Build only a new local copy. Every successful download is the exact copy reviewed. */
-export function startEditorExport(input: EditorInput, events: JobEvents = {}) {
+export function startEditorExport(input: EditorInput, events: JobEvents = {}, tool: 'edit-pdf' | 'sign-pdf' = 'edit-pdf') {
   const request = { file: { ...input.file }, objects: [...input.objects], assets: [...input.assets] }
-  return runJob('edit-pdf', request, async ({ file, objects, assets }, ctx): Promise<VerifiedOutput> => {
+  return runJob(tool, request, async ({ file, objects, assets }, ctx): Promise<VerifiedOutput> => {
     const meta = validateFile(file.displayName, file.bytes, 'pdf')
     if (!objects.length) throw toolError('E-CONFIG-01', 'Add an item before reviewing the PDF copy.', 'fix-field')
     const controller = new AbortController()
@@ -105,7 +105,7 @@ export function startEditorExport(input: EditorInput, events: JobEvents = {}) {
         })) throw toolError('E-OUT-01', 'The edited copy did not pass page verification.', 'retry-job')
       } finally { await reopened.destroy() }
       check()
-      return verifyOutput({ name: `${readableOutputStem(meta.displayName, 'document')}-edited.pdf`, mimeType: 'application/pdf', bytes, expectedPages: geometry.length })
+      return verifyOutput({ name: `${readableOutputStem(meta.displayName, 'document')}-${tool === 'sign-pdf' ? 'visually-signed' : 'edited'}.pdf`, mimeType: 'application/pdf', bytes, expectedPages: geometry.length })
     } finally { clearInterval(timer) }
   }, events)
 }

@@ -54,6 +54,7 @@ const basicTools = {
 function ToolContent({ tool, onExit }: { tool: ToolDefinition; onExit: () => void }) {
   const { id } = tool
   if (tool.implemented) {
+    if (id === 'sign-pdf') return <PdfEditorTool key={id} signOnly onExit={onExit} />
     const Workspace = basicTools[id as keyof typeof basicTools]
     if (Workspace) return <Workspace onExit={onExit} />
     if (id === 'page-numbers' || id === 'watermark') return <OverlayTool key={id} mode={id} onExit={onExit} />
