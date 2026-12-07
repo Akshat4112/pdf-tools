@@ -24,7 +24,7 @@
 .fl-quick-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
 .fl-quick-card { display:flex; flex-direction:column; gap:11px; padding:22px 18px; min-width:0; text-decoration:none; background:var(--fl-surface); color:var(--fl-text); border:1px solid var(--fl-line); border-radius:12px; }
 .fl-quick-card strong { font-size:1.02rem; }
-.fl-quick-card>span:nth-child(3) { font-size:.86rem; line-height:1.5; color:var(--fl-muted); flex:1; }
+.fl-quick-description { font-size:.86rem; line-height:1.5; color:var(--fl-muted); flex:1; }
 .fl-quick-icon { width:36px; height:36px; display:grid; place-items:center; background:var(--fl-subtle); color:var(--fl-teal); border-radius:9px; font-weight:800; }
 .fl-quick-action { font-weight:700; color:var(--fl-teal); font-size:.85rem; }
 .fl-catalog-head { padding-top:34px; scroll-margin-top:18px; }
@@ -39,10 +39,20 @@
 .fl-home a:focus-visible { outline:3px solid var(--fl-focus); outline-offset:3px; }
 @media(hover:hover) { .fl-quick-card:hover { border-color:var(--fl-teal); } .fl-cta:hover { background:var(--fl-accent-hover); } }
 @media(max-width:900px) { .fl-quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .fl-how { grid-template-columns:1fr; } }
-@media(max-width:600px) { .fl-home { padding-inline:16px; } .fl-hero { grid-template-columns:1fr; padding:30px 0 20px; } .fl-hero-art { display:none; } .fl-trust-strip { display:grid; grid-template-columns:1fr 1fr; gap:13px; } .fl-quick-grid { grid-template-columns:1fr; } .fl-featured { padding-top:34px; } .fl-how { padding:20px; margin-top:32px; } .fl-how ol { grid-template-columns:1fr; } .fl-hero-actions .fl-cta { width:100%; justify-content:center; } }
+@media(max-width:600px) {
+  .fl-hero { grid-template-columns:1fr; padding:18px 0 10px; }
+  .fl-hero h1 { margin:0; }
+  .fl-home-detail,.fl-home .folio-trust { display:none; }
+  .fl-trust-strip { padding:2px; align-items:center; }
+  .fl-featured { padding:16px 0 0; }
+  .fl-section-head { margin-bottom:8px; align-items:center; }
+  .fl-quick-card { flex-direction:row; align-items:center; padding:8px; }
+  .fl-catalog-head { padding-top:16px; }
+  .fl-how { padding:20px; margin-top:32px; }
+  .fl-how ol { grid-template-columns:1fr; }
+}
 @media(prefers-reduced-motion:reduce) { .fl-home *, .fl-home *::before, .fl-home *::after { transition:none!important; scroll-behavior:auto!important; } }
 
 /* PT-TRUST-002: public evidence entry, styled as a link—not a certification badge. */
 .fl-trust-evidence-link { color:var(--fl-accent); font-weight:700; min-height:44px; display:inline-flex; align-items:center; gap:8px; padding:6px 2px; text-underline-offset:3px; }
 .fl-trust-evidence-link:focus-visible { outline:3px solid var(--fl-focus); outline-offset:3px; }
-@media(max-width:600px) { .fl-trust-evidence-link { grid-column:1 / -1; } }
