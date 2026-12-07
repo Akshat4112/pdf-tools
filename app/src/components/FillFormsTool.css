@@ -17,3 +17,6 @@
 .forms-widget-target { position: absolute; min-height: 0; min-width: 0; padding: 0; border: 2px solid #006c63; background: rgb(125 231 209 / 24%); cursor: pointer; }
 .forms-widget-target[data-selected=true], .forms-widget-target:hover { border-color: #713e00; background: rgb(255 204 91 / 35%); }
 @media (max-width: 760px) { .forms-layout { grid-template-columns: minmax(0, 1fr); } }
+
+.forms-output { min-width: 0; }
+.forms-output input:focus-visible { outline: none; box-shadow: var(--focus); }

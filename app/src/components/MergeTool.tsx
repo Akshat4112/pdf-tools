@@ -20,14 +20,20 @@ import {
 import { phaseFromJobState } from './screenPhase'
 import { startMerge, type VerifiedOutput } from '../tools/mergeFlow'
 import { FileSession } from '../session/fileSession'
-import { getTool } from '../registry'
+import { getTool, QUOTAS } from '../registry'
+import { inspectScanStacks, planInterleave, type StackCounts } from '../tools/interleavePlan'
+import { mergeInterleaveCopy } from './mergeInterleaveCopy'
 import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
 import type { ToolError } from '../registry'
 
 export function MergeTool({ onExit }: { onExit?: () => void }) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
+  const scanCopy = mergeInterleaveCopy(locale)
   const tool = getTool('merge')
   const [files, setFiles] = useState<WorkspaceFile[]>([])
+  const [interleave, setInterleave] = useState(false)
+  const [reverseBacks, setReverseBacks] = useState(false)
+  const [inspection, setInspection] = useState<{ key: string; counts?: StackCounts; message?: string }>()
   const job = useRef<Job<never, VerifiedOutput> | null>(null)
   const active = useRef(true)
   const [state, setState] = useState<JobState | null>(null)
@@ -42,10 +48,28 @@ export function MergeTool({ onExit }: { onExit?: () => void }) {
     return () => { active.current = false; job.current = null; session.resetSession() }
   }, [session])
 
-  const valid = files.filter((f) => !f.error)
+  const valid = useMemo(() => files.filter((f) => !f.error), [files])
   const phase = phaseFromJobState(state)
+  const pairReady = files.length === 2 && valid.length === 2
+  const stackKey = pairReady ? `${valid[0].id}:${valid[1].id}` : ''
+  const scan = stackKey && inspection?.key === stackKey ? inspection : undefined
+  const plan = interleave && scan?.counts ? planInterleave(scan.counts, reverseBacks) : undefined
+
+  useEffect(() => {
+    if (!interleave || phase !== 'configure' || !pairReady) return
+    const controller = new AbortController()
+    let current = true
+    const timer = setTimeout(() => controller.abort(), QUOTAS.jobTimeoutMs)
+    void inspectScanStacks(valid[0].bytes, valid[1].bytes, controller.signal).then(counts => {
+      if (current) setInspection({ key: stackKey, counts })
+    }, error => {
+      if (current) setInspection({ key: stackKey, message: typeof error?.message === 'string' && !controller.signal.aborted ? error.message : '' })
+    }).finally(() => clearTimeout(timer))
+    return () => { current = false; clearTimeout(timer); controller.abort() }
+  }, [interleave, phase, pairReady, stackKey, valid])
 
   const run = useCallback(() => {
+    if (interleave && !scan?.counts) return
     const old = job.current
     job.current = null
     old?.cancel()
@@ -54,7 +78,10 @@ export function MergeTool({ onExit }: { onExit?: () => void }) {
     setResult(null)
     setProgress({ fraction: 0 })
     const j = startMerge(
-      { files: valid.map((f) => ({ displayName: f.displayName, bytes: f.bytes })) },
+      {
+        files: valid.map((f) => ({ displayName: f.displayName, bytes: f.bytes })),
+        ...(interleave && scan?.counts ? { interleave: { previewCounts: scan.counts, reverseBacks } } : {}),
+      },
       {
         onProgress: value => { if (active.current && job.current === j) setProgress(value) },
         onState: () => { if (active.current && job.current === j) setState(j.state) },
@@ -68,7 +95,7 @@ export function MergeTool({ onExit }: { onExit?: () => void }) {
     })
     job.current = j as unknown as Job<never, VerifiedOutput>
     setState(j.state)
-  }, [valid, session])
+  }, [valid, session, interleave, scan, reverseBacks])
 
   const download = useCallback(
     (out: VerifiedOutput) => {
@@ -96,6 +123,9 @@ export function MergeTool({ onExit }: { onExit?: () => void }) {
   const reset = useCallback(() => {
     adjust()
     setFiles([])
+    setInterleave(false)
+    setReverseBacks(false)
+    setInspection(undefined)
   }, [adjust])
 
   return (
@@ -113,7 +143,40 @@ export function MergeTool({ onExit }: { onExit?: () => void }) {
             files={files}
             onChange={setFiles}
           />
-          <PreviewPanel
+          {(interleave || files.length > 0) && <fieldset className="panel">
+            <legend>{scanCopy.legend}</legend>
+            <label>
+              <input type="checkbox" checked={interleave} onChange={event => {
+                setInterleave(event.target.checked)
+                setInspection(undefined)
+              }} /> {scanCopy.enable}
+            </label>
+            {interleave && <>
+              <p className="panel-hint">{scanCopy.instructions}</p>
+              <label>
+                <input type="checkbox" checked={reverseBacks} onChange={event => setReverseBacks(event.target.checked)} /> {scanCopy.reverse}
+              </label>
+              {pairReady && !scan && <p role="status">{scanCopy.waiting}</p>}
+              {scan?.message !== undefined && <p role="alert">{scan.message ? t(scan.message) : scanCopy.cannotInspect}</p>}
+              {plan && <details>
+                <summary>{scanCopy.order} ({plan.length})</summary>
+                <ol aria-label={scanCopy.preview}>
+                  {plan.map(({ stack, page, unmatched }) => <li key={`${stack}:${page}`}>
+                    {stack === 0 ? scanCopy.front : scanCopy.back} {page}{unmatched ? ` (${scanCopy.spare})` : ''}
+                  </li>)}
+                </ol>
+              </details>}
+            </>}
+          </fieldset>}
+          {interleave ? <PreviewPanel
+            title={scanCopy.preview}
+            summary={scanCopy.explanation}
+            actionLabel={scanCopy.action}
+            onConfirm={run}
+            disabled={!plan}
+            disabledReason={pairReady ? undefined : scanCopy.choose}
+            onCancel={onExit}
+          /> : <PreviewPanel
             title="Merge order"
             summary={
               valid.length >= 2
@@ -137,12 +200,12 @@ export function MergeTool({ onExit }: { onExit?: () => void }) {
                 : 'Add at least one more PDF to merge.'
             }
             onCancel={onExit}
-          />
+          />}
         </>
       ) : null}
 
       {phase === 'processing' ? (
-        <ProcessingPanel label="Merging your PDFs" progress={progress} onCancel={() => job.current?.cancel()} />
+        <ProcessingPanel label={interleave ? scanCopy.running : 'Merging your PDFs'} progress={progress} onCancel={() => job.current?.cancel()} />
       ) : null}
 
       {phase === 'result' && result ? (
@@ -155,7 +218,7 @@ export function MergeTool({ onExit }: { onExit?: () => void }) {
       ) : null}
 
       {phase === 'failed' && error ? (
-        <FailurePanel error={error} onRetry={adjust} onReset={reset} />
+        <FailurePanel error={error} formatError={message => message === 'Scan page counts no longer match the preview. Check the files again.' ? scanCopy.stale : message} onRetry={adjust} onReset={reset} />
       ) : null}
 
       {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust} /> : null}
