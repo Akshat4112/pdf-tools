@@ -17,7 +17,7 @@
 export type ToolId =
   | 'merge' | 'split' | 'rotate' | 'delete-pages' | 'extract-pages'
   | 'organize' | 'images-to-pdf' | 'pdf-to-jpg' | 'pdf-to-png'
-  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'fill-forms' | 'resize-pages'
+  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'fill-forms' | 'resize-pages' | 'print-layout' | 'extract-images'
 
 export type EngineId = 'pdfjs' | 'pdflib' | 'zip' | 'fflate'
 
@@ -147,6 +147,13 @@ export const TOOLS: readonly ToolDefinition[] = [
     implemented: true,
   },
   {
+    id: 'extract-images', featureId: 'PT-ADV-016', title: 'Extract Original Images',
+    description: 'Save original JPEGs in your browser.',
+    acceptedInputs: ['pdf'], outputKind: 'zip', engines: ['pdflib', 'zip'],
+    readOnly: true, route: '/extract-images',
+    category: 'convert-from-pdf', implemented: true,
+  },
+  {
     id: 'pdf-to-jpg', featureId: 'PT-FT-008', title: 'PDF to JPG',
     description: 'Render pages to JPG images at a chosen DPI.',
     acceptedInputs: ['pdf'], outputKind: 'zip', engines: ['pdfjs', 'zip'],
@@ -220,6 +227,12 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Trim visible margins on selected PDF pages.',
     acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
     readOnly: false, route: '/crop', category: 'organize', implemented: true,
+  },
+  {
+    id: 'print-layout', featureId: 'GH-337', title: 'Pages per Sheet',
+    description: 'Fit 2 or 4 PDF pages per sheet in your browser.',
+    acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
+    readOnly: false, route: '/print-layout', category: 'organize', implemented: true,
   },
 ] as const
 

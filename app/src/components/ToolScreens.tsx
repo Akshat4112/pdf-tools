@@ -173,10 +173,10 @@ export function FailurePanel({
 
 /** Shared save guidance for generated files; sharing remains outside the app. */
 export function MobileDownloadHint() {
-  const { locale } = useLocale()
+  const { locale, t } = useLocale()
   return <p className="panel-hint">{locale === 'de'
     ? 'Tippe auf einem Smartphone oder Tablet auf Herunterladen und öffne anschließend die Downloads deines Browsers oder die Dateien-App. Von dort kannst du die gespeicherte Datei teilen.'
-    : 'On a phone or tablet, tap Download, then check your browser’s downloads or Files app. You can share the saved file from there.'}</p>
+    : t('On a phone or tablet, tap Download, then check your browser’s downloads or Files app. You can share the saved file from there.')}</p>
 }
 
 /** S6 — verified results with honest sizes and downloads. */

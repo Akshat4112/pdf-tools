@@ -34,7 +34,7 @@ test('PT-SEO-010: German catalog and eight approved tool routes appear in the si
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 })
 
-test('PT-SEO-010: all eight approved tool pairs have exact reciprocal metadata, with no untranslated German routes', async ({ request, page }) => {
+test('PT-SEO-010: all eight approved tool pairs have exact reciprocal metadata, with no untranslated German routes', async ({ request, page, baseURL }) => {
   for (const tool of approvedGermanTools) {
     expect(existsSync(`dist/de/${tool}/index.html`), tool).toBe(true)
     const enUrl = SITE_URL + tool + '/'
@@ -55,16 +55,16 @@ test('PT-SEO-010: all eight approved tool pairs have exact reciprocal metadata, 
   }
   await page.goto('./')
   await page.locator('select[aria-label="Language"]').selectOption('de')
-  await expect(page).toHaveURL('http://127.0.0.1:4178/pdf-tools/de/')
+  await expect(page).toHaveURL(new URL('de/', baseURL).toString())
   await expect(page.getByRole('heading', { name: 'PDF-Tools direkt im Browser verwenden' })).toBeVisible()
 })
 
 test('PT-SEO-010: SPA navigation replaces catalog alternatives with the tool pair', async ({ page }) => {
   await page.goto('./')
-  await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(3)
+  await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(4)
   await page.locator('.fl-quick-card').first().click()
   await expect(page).toHaveURL(/\/pdf-tools\/merge\/?$/)
-  await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(3)
+  await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(4)
   await expect(page.locator('link[rel="alternate"][hreflang="de"]')).toHaveAttribute('href', `${SITE_URL}de/merge/`)
   await page.locator('.related-tools a[href="/pdf-tools/split/"]').click()
   await expect(page.locator('link[rel="alternate"][hreflang="de"]')).toHaveAttribute('href', `${SITE_URL}de/split/`)

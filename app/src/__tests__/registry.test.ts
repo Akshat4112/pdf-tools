@@ -30,14 +30,14 @@ describe('tool registry (PT-FND-002)', () => {
         expect(t.readOnly).toBe(false)
         expect(t.engines).toContain('pdflib')
       }
-      if (t.readOnly) {
+      if (t.outputKind === 'view' || t.outputKind === 'txt') {
         expect(t.engines).not.toContain('pdflib')
       }
     }
   })
 
   it('reader tools never load the writing engine', () => {
-    const readOnlyTools = TOOLS.filter((t) => t.readOnly)
+    const readOnlyTools = TOOLS.filter((t) => t.outputKind === 'view' || t.outputKind === 'txt')
     expect(readOnlyTools.length).toBeGreaterThan(0)
     for (const t of readOnlyTools) {
       expect(t.engines).not.toContain('pdflib')
@@ -49,6 +49,7 @@ describe('tool registry (PT-FND-002)', () => {
     expect(enginesFor('pdf-to-jpg')).toContain('zip')
     expect(enginesFor('pdf-to-png')).toContain('zip')
     expect(enginesFor('pdf-to-png')).toContain('pdfjs')
+    expect(getTool('extract-images')).toMatchObject({ readOnly: true, engines: ['pdflib', 'zip'] })
   })
 
   it('routes resolve back to their tool', () => {
@@ -79,7 +80,7 @@ describe('tool registry (PT-FND-002)', () => {
     }
     // PT-PD-001 §2: the enabled set must exactly match shipped tools.
     // PT-CORE-002/005/007 mount the four verified tool interfaces.
-    const SHIPPED: Array<(typeof TOOLS)[number]['id']> = ['merge', 'split', 'rotate', 'delete-pages', 'extract-pages', 'organize', 'images-to-pdf', 'pdf-to-jpg', 'pdf-to-png', 'reader', 'page-numbers', 'watermark', 'pdf-to-text', 'doc-info', 'fill-forms', 'resize-pages', 'crop']
+    const SHIPPED: Array<(typeof TOOLS)[number]['id']> = ['merge', 'split', 'rotate', 'delete-pages', 'extract-pages', 'organize', 'images-to-pdf', 'extract-images', 'pdf-to-jpg', 'pdf-to-png', 'reader', 'page-numbers', 'watermark', 'pdf-to-text', 'doc-info', 'fill-forms', 'resize-pages', 'crop', 'print-layout']
     expect(TOOLS.filter((t) => t.implemented).map((t) => t.id)).toEqual(SHIPPED)
   })
 

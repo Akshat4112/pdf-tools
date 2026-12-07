@@ -18,7 +18,7 @@ export const TOOL_CONTENT = {
     }
   },
   "split": {
-    "intro": "Separate a PDF into smaller documents for sharing specific sections. Split by explicit page ranges, a fixed number of pages per part, or one PDF per page.",
+    "intro": "Separate a PDF into smaller documents for sharing specific sections. Group by ranges, chunk size, odd/even page positions, or one PDF per page.",
     "steps": [
       "Choose one PDF and a split mode.",
       "For Custom ranges, enter at least two ranges separated by commas, such as 1, 2-3. For Every N pages, enter a page count. Review the planned parts.",
@@ -227,6 +227,22 @@ export const TOOL_CONTENT = {
     limit: 'Up to 50 MiB, 300 pages and 14,400 pt per output edge. Page resize rejects interactive objects on the pages being changed.',
     example: 'To keep content size and add space above page 2, choose Add margins and Selected pages. Enter page 2 and a 24 pt top margin.',
     faq: { question: 'Does resizing distort the contents?', answer: 'No. Scale to fit preserves the aspect ratio; Keep current size centers contents without changing their size and requires a large enough canvas.' },
+  },
+  'print-layout': {
+    intro: 'Arrange two or four PDF pages on one A4 or US Letter sheet for printing.',
+    steps: ['Choose a static PDF.', 'Select pages per sheet, stock, orientation and margin. Preview the page order and placement.', 'Create and download a printable PDF. Check the paper size and use actual size in your print dialog.'],
+    formats: 'A new PDF from static pages. Forms, annotations, layers, page transparency groups and detected digital signatures are unsupported. Bookmarks and metadata are not copied.',
+    limit: 'Up to 50 MiB and 300 pages. Paper margins can be from 0 to 144 points and the slot gap is 12 points.',
+    example: 'A five-page PDF at 4-up makes two sheets. Pages 1 to 4 fill the first sheet left to right, top to bottom. Page 5 occupies just the first slot on the last sheet.',
+    faq: { question: 'Does this make a folded booklet?', answer: 'No. The output follows the source page order; it does not rearrange pages for folding or apply any duplex settings.' },
+  },
+  'extract-images': {
+    intro: 'Extract Original Images saves supported embedded JPEGs without resizing or re-encoding. PDF to JPG instead renders complete page images.',
+    steps: ['Open a PDF and choose Extract images.', 'Review the count of originals found and any skipped image objects.', 'Download individual JPEGs or the ZIP. Inspect any image and its metadata before sharing.'],
+    formats: 'PDF in; original unmasked 8-bit RGB or grayscale JPEGs out. Other filters, masks, overrides and color spaces are skipped.',
+    limit: 'Up to 50 MiB, 300 PDF pages, 300 unique image objects, 64 million pixels across JPEG checks and 25 MiB of JPEG output (26 MiB ZIP).',
+    example: 'A JPEG used twice on one page and again on another is saved once when all placements reference the same PDF image object.',
+    faq: { question: 'Does this return a screenshot of each page?', answer: 'No. The tool reads page and form resources. Inline and annotation images are not scanned. An original can contain metadata or content not shown on the page.' },
   },
   crop: {
     intro: 'Crop PDF changes the visible edges of selected pages. It saves a new copy and leaves the original alone.',

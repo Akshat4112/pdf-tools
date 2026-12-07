@@ -7,10 +7,11 @@
  *   count -> verify EVERY output (structure + independent page-count
  *   readback against its own group) -> deterministic ZIP packaging.
  *
- * Modes (PT-FT-002): 'ranges' | 'every' | 'single'
+ * Modes: 'ranges' | 'every' | 'single' | 'odd-even'
  * - ranges: explicit groups from a comma expression, order preserved
  * - every:  fixed chunk size covering the whole document (short tail allowed)
  * - single: one PDF per page
+ * - odd-even: separate physical odd and even pages, omitting an empty group
  *
  * The UI layer (PT-CORE-005) composes this flow with the shared screens;
  * this module owns flow logic so unit tests and the UI share one truth.
@@ -23,8 +24,9 @@ import type { Job, JobProgress } from '../jobs/orchestrator'
 import { buildZip, verifyOutput, verifyPdfPageCount, zipEntryName, type VerifiedOutput } from '../outputs/verify'
 import { openDocument } from '../engines/pdfjs'
 import { QUOTAS, toolError } from '../registry'
+import { readableOutputStem } from '../security/fileNames'
 
-export type SplitMode = 'ranges' | 'every' | 'single'
+export type SplitMode = 'ranges' | 'every' | 'single' | 'odd-even'
 
 export interface SplitInput {
   /** original PDF bytes (never mutated — a copy is written) */
@@ -45,6 +47,17 @@ export function resolveSplitGroups(input: SplitInput, pageCount: number): number
       return splitEveryN(pageCount, input.everyN ?? 0)
     case 'single':
       return splitOnePerPage(pageCount)
+    case 'odd-even': {
+      if (!Number.isInteger(pageCount) || pageCount < 1) {
+        throw toolError('E-INPUT-03', 'This PDF has no pages.', 'retry-file')
+      }
+      if (pageCount > QUOTAS.maxPages) {
+        throw toolError('E-INPUT-04', `The current limit is ${QUOTAS.maxPages} pages.`, 'show-limits')
+      }
+      const odd: number[] = [], even: number[] = []
+      for (let position = 1; position <= pageCount; position++) (position % 2 ? odd : even).push(position)
+      return even.length ? [odd, even] : [odd]
+    }
     default:
       throw toolError('E-CONFIG-01', 'Unknown split mode.', 'fix-field')
   }
@@ -59,6 +72,13 @@ export interface SplitOutcome extends VerifiedOutput {
  * (collision-safe within the archive — PT-FND-007 naming).
  */
 function namesFor(input: SplitInput, total: number) {
+  if (input.mode === 'odd-even') {
+    const stem = readableOutputStem(input.file.displayName)
+    return {
+      zipName: `${stem}-odd-even.zip`,
+      entryName: (i: number) => `${stem}-${i === 0 ? 'odd' : 'even'}.pdf`,
+    }
+  }
   const stem = (input.file.displayName ?? 'document')
     .replace(/\.[^.]*$/, '')
     .replace(/\s+/g, '_') || 'document'
@@ -117,6 +137,9 @@ export function startSplit(
       // engine pass — one output per group, order preserved
       const parts = await splitPdf(inp.file.bytes, groups)
       if (ctx.isCancelled()) throw new CancelledError()
+      if (parts.length !== groups.length) {
+        throw toolError('E-OUT-01', 'The split did not produce the expected number of parts.', 'retry-job')
+      }
 
       // verify EVERY part before success: structure + page count == group size
       const verifiedParts: Array<{ name: string; bytes: Uint8Array }> = []

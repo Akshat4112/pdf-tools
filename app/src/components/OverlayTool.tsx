@@ -1,5 +1,5 @@
 import { useLocale } from '../i18n'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { OverlayCanvas } from './OverlayCanvas'
 import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
@@ -13,7 +13,26 @@ import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
 import type { ToolError } from '../registry'
 import type { VerifiedOutput } from '../outputs/verify'
 
+const PageLabelsTool = lazy(() => import('./PageLabelsTool'))
+const ImageStampTool = lazy(() => import('./ImageStampTool'))
+
 export function OverlayTool({mode,onExit}:{mode:OverlayMode;onExit():void}) {
+  const [labels,setLabels]=useState(false)
+  const [isImage,setImageMode]=useState(false)
+  const backToText=()=>setImageMode(false)
+  if(mode==='watermark')return isImage
+    ? <Suspense fallback={<div className="tool-screen" role="status">Opening image watermark… <button type="button" className="btn-ghost" onClick={backToText}>Use text watermark</button></div>}><ImageStampTool onText={backToText} onExit={onExit}/></Suspense>
+    : <TextOverlayTool mode={mode} onExit={onExit} onImage={()=>setImageMode(true)}/>
+  return <>
+    <div className="panel-actions" role="group" aria-label="Page number mode">
+      <button type="button" className="btn-ghost" aria-pressed={!labels} onClick={()=>setLabels(false)}>Visible page numbers</button>
+      <button type="button" className="btn-ghost" aria-pressed={labels} onClick={()=>setLabels(true)}>Edit PDF page labels</button>
+    </div>
+    {labels?<Suspense fallback={<p role="status">Opening page labels…</p>}><PageLabelsTool onExit={onExit}/></Suspense>:<TextOverlayTool mode={mode} onExit={onExit}/>}
+  </>
+}
+
+function TextOverlayTool({mode,onExit,onImage}:{mode:OverlayMode;onExit():void;onImage?:()=>void}) {
   const { t } = useLocale()
   const [files,setFiles]=useState<WorkspaceFile[]>([]),[options,setOptions]=useState(()=>overlayDefaults(mode)),[expression,setExpression]=useState(''),[previewPage,setPreviewPage]=useState(1)
   const [source,setSource]=useState<{id:number;count?:number;error?:ToolError}|null>(null),[preview,setPreview]=useState<{key:string;result?:OverlayOutcome;error?:ToolError}|null>(null)
@@ -60,7 +79,7 @@ export function OverlayTool({mode,onExit}:{mode:OverlayMode;onExit():void}) {
   }
   const download=(output:VerifiedOutput)=>{if(!output.verified)return;const stored=session.listOutputs().find(item=>item.name===output.name)??session.addOutput(output.name,output.mimeType,output.bytes);const anchor=document.createElement('a');anchor.href=session.objectUrlFor(stored.id);anchor.download=stored.name;anchor.click()}
   return <div className="tool-screen overlay-tool">
-    <header className="tool-header"><h1 className="tool-heading">{mode==='page-numbers'?'Page numbers':'Text watermark'}</h1><p className="tool-subtitle">{t("Add selectable text to a new PDF copy, entirely on your device.")}</p></header>
+    <header className="tool-header"><h1 className="tool-heading">{mode==='page-numbers'?'Page numbers':'Text watermark'}</h1><p className="tool-subtitle">{t("Add selectable text to a new PDF copy, entirely on your device.")}</p>{mode === 'watermark' ? <button type="button" className="btn-ghost" onClick={onImage}>Use image watermark</button> : null}</header>
     {phase==='configure'?<>
       <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles}/>
       <section className="panel" aria-label="Overlay settings"><h2 className="panel-title">{t("Choose text and placement")}</h2>

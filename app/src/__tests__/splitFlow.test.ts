@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { unzipSync } from 'fflate'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { startSplit, resolveSplitGroups, type SplitInput } from '../tools/splitFlow'
 import { openDocument } from '../engines/pdfjs'
@@ -86,6 +87,15 @@ describe('resolveSplitGroups (PT-CORE-004 pure layer)', () => {
       resolveSplitGroups({ file: { displayName: 'a.pdf', bytes: new Uint8Array() }, mode: 'every', everyN: 31 }, 30))
   })
 
+  it('odd/even groups use physical positions, preserve order and skip empty even output', () => {
+    const input: SplitInput = { file: { displayName: 'a.pdf', bytes: new Uint8Array() }, mode: 'odd-even' }
+    expect(resolveSplitGroups(input, 5)).toEqual([[1, 3, 5], [2, 4]])
+    expect(resolveSplitGroups(input, 4)).toEqual([[1, 3], [2, 4]])
+    expect(resolveSplitGroups(input, 1)).toEqual([[1]])
+    expectToolError('E-INPUT-03', () => resolveSplitGroups(input, 0))
+    expectToolError('E-INPUT-04', () => resolveSplitGroups(input, 301))
+  })
+
   it('single mode yields exactly one group per page', () => {
     const g = resolveSplitGroups(
       { file: { displayName: 'a.pdf', bytes: new Uint8Array() }, mode: 'single' },
@@ -119,6 +129,22 @@ describe('startSplit flow (engine + verification + ZIP)', () => {
         expect(texts[p]).toContain(`PACKING-BOX-${String(group[p]).padStart(4, '0')}`)
       }
     }
+  })
+
+  it('odd/even packages independently readable page groups under stable names', async () => {
+    const source = F('pdf/F-001-plain-text-3p.pdf')
+    const before = source.slice()
+    const out = await runSplit({
+      file: { displayName: 'Folder/zwei Seiten.pdf', bytes: source },
+      mode: 'odd-even',
+    })
+    expect(out.name).toBe('zwei Seiten-odd-even.zip')
+    const entries = unzipSync(out.bytes)
+    expect(Object.keys(entries)).toEqual(['zwei Seiten-odd.pdf', 'zwei Seiten-even.pdf'])
+    const originals = await pageTexts(source)
+    expect(await pageTexts(entries['zwei Seiten-odd.pdf'])).toEqual([originals[0], originals[2]])
+    expect(await pageTexts(entries['zwei Seiten-even.pdf'])).toEqual([originals[1]])
+    expect(source).toEqual(before)
   })
 
   it('every-N on non-divisible doc: tail part included and verified', async () => {
