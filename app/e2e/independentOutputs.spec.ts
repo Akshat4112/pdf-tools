@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { TOOLS } from '../src/registry'
 
-const actions: Record<string,string> = {'extract-images':'Extract images','fill-forms':'Prepare PDF',crop:'Crop PDF','edit-pdf':'Review edited PDF','resize-pages':'Create PDF','print-layout':'Create printable PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
+const actions: Record<string,string> = {'extract-images':'Extract images','fill-forms':'Prepare PDF',crop:'Crop PDF','edit-pdf':'Review edited PDF','sign-pdf':'Review signed copy','resize-pages':'Create PDF','print-layout':'Create printable PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
 async function source(form = false, embedJpeg = false) {
   const doc=await PDFDocument.create(), font=await doc.embedFont(StandardFonts.Courier)
   doc.setTitle('Independent QA source')
@@ -129,6 +129,16 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
         await click(page,'Add text box')
       }
       output={...output,reference:{...ref([0,1,2]),overlay:true},page_required_text:items.map(item => [item])}
+    }
+    if(route==='sign-pdf') {
+      for (let index = 1; index <= 3; index++) {
+        await page.getByRole('combobox',{name:'Preview page',exact:true}).selectOption(String(index))
+        await click(page,'Add visual signature')
+        await page.getByRole('textbox',{name:'Signature text',exact:true}).fill('Sample mark ' + index)
+        await click(page,'Create preview')
+        await click(page,'Use visual signature')
+      }
+      output={...output,reference:{...ref([0,1,2]),overlay:true},page_text_markers:['PAGE-1','PAGE-2','PAGE-3']}
     }
     if(route==='crop') {
       await page.getByLabel('Top margin (pt)',{exact:true}).fill('10')
