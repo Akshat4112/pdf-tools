@@ -16,12 +16,17 @@ import { GERMAN_PDF_TO_JPG_META } from '../src/lib/germanPdfToJpgMeta'
 test('PT-SEO-004 hubs: static link graph has no orphaned or broken public routes', async ({ request, browser }) => {
   test.setTimeout(120_000)
   const allPages = [...PUBLIC_PAGES, GERMAN_CATALOG_META, GERMAN_MERGE_META, GERMAN_SPLIT_META, GERMAN_ROTATE_META, GERMAN_DELETE_META, GERMAN_EXTRACT_META, GERMAN_ORGANIZE_META, GERMAN_IMAGES_TO_PDF_META, GERMAN_PDF_TO_JPG_META]
-  const paths = new Set(allPages.map(p => new URL(p.canonical).pathname))
+  // Check only the explicitly approved Spanish pilot, without accepting SPA
+  // fallbacks or arbitrary new localized routes as valid graph destinations.
+  const spanishPilot = ['es/', 'es/merge/', 'es/split/', 'es/images-to-pdf/'].map(path => new URL(path, SITE_URL).href)
+  const canonicals = [...allPages.map(meta => meta.canonical), ...spanishPilot]
+  const paths = new Set(canonicals.map(url => new URL(url).pathname))
   const graph = new Map<string, string[]>()
-  for (const meta of allPages) {
-    const path = new URL(meta.canonical).pathname
+  for (const canonical of canonicals) {
+    const path = new URL(canonical).pathname
     const response = await request.get(path); expect(response.ok(), path).toBe(true)
     const html = await response.text()
+    expect(html, path).toContain(`<link rel="canonical" href="${canonical}"`)
     const links: string[] = []
     for (const [, raw] of html.matchAll(/href="([^"]+)"/g)) {
       const url = new URL(raw, new URL(path, SITE_URL))

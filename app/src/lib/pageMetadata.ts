@@ -116,7 +116,9 @@ export const SHARE_IMAGE = {
 
 export function pageMetaTags(meta: PageMeta) {
   const alt = meta.canonical.startsWith(`${SITE_URL}de/`)
-    ? 'PDF Tools. Kostenlose Open-Source-PDF-Werkzeuge für deinen Browser.' : SHARE_IMAGE.alt
+    ? 'PDF Tools. Kostenlose Open-Source-PDF-Werkzeuge für deinen Browser.'
+    : meta.canonical.startsWith(`${SITE_URL}es/`)
+      ? 'PDF Tools. Herramientas PDF gratuitas y de código abierto para tu navegador.' : SHARE_IMAGE.alt
   const tag = (attribute: 'name' | 'property', key: string, content: string) => ({ attribute, key, content })
   const property = (key: string, content: string) => tag('property', 'og:' + key, content)
   const social = (key: string, content: string) => tag('name', 'twitter:' + key, content)

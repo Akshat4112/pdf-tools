@@ -2,9 +2,8 @@
  * Pure helpers only: creating a localized URL does NOT authorize indexing it.
  * Callers must gate alternate links on fully translated/prerendered pages.
  */
-export type PageLocale = 'en' | 'de'
+export type PageLocale = 'en' | 'de' | 'es'
 export const LOCALE_BASE = '/pdf-tools/'
-const DE_PREFIX = '/pdf-tools/de/'
 export const PUBLIC_ORIGIN = 'https://akshat4112.github.io'
 
 /** Locale -> canonical English route keys for complete, prerendered translations.
@@ -13,7 +12,12 @@ export const PUBLIC_ORIGIN = 'https://akshat4112.github.io'
  */
 export const PUBLISHED_LOCALIZED_PATHS = {
   de: ['/', '/merge', '/split', '/rotate', '/delete-pages', '/extract-pages', '/organize', '/images-to-pdf', '/pdf-to-jpg'],
+  es: ['/', '/merge', '/split', '/images-to-pdf'],
 } satisfies Record<string, readonly string[]>
+
+export function hasPublishedLocale(path: string, locale: PageLocale): boolean {
+  return locale === 'en' || PUBLISHED_LOCALIZED_PATHS[locale].includes(path)
+}
 
 export function hasGermanPage(path: string): boolean {
   return PUBLISHED_LOCALIZED_PATHS.de.includes(path)
@@ -78,32 +82,34 @@ export function publishedLocaleIndex(
 export function approvedLanguageAlternates(canonical: string): readonly { hreflang: string; href: string }[] {
   const url = new URL(canonical)
   const route = parseLocalizedPath(url.pathname)
-  if (url.origin !== PUBLIC_ORIGIN || !route || !hasGermanPage(route.path)) return []
+  if (url.origin !== PUBLIC_ORIGIN || !route || !hasPublishedLocale(route.path, route.locale)) return []
   const en = PUBLIC_ORIGIN + localizedPath(route.path, 'en')
-  const de = PUBLIC_ORIGIN + localizedPath(route.path, 'de')
-  return [{ hreflang: 'en', href: en }, { hreflang: 'de', href: de }, { hreflang: 'x-default', href: en }]
+  const locales = (Object.keys(PUBLISHED_LOCALIZED_PATHS) as Exclude<PageLocale, 'en'>[]).filter(locale => hasPublishedLocale(route.path, locale))
+  if (!locales.length) return []
+  return [{ hreflang: 'en', href: en }, ...locales
+    .map(hreflang => ({ hreflang, href: publishedLocalizedUrl(hreflang, route.path) })), { hreflang: 'x-default', href: en }]
 }
 
 /** Public default English URLs remain stable and unprefixed. */
 export function localizedPath(path: string, locale: PageLocale): string {
   const raw = path.split(/[?#]/, 1)[0] || '/'
-  const trimmed = raw.replace(/^\/pdf-tools\//, '/').replace(/^\/de\//, '/')
+  const trimmed = raw.replace(/^\/pdf-tools\//, '/').replace(/^\/(de|es)\//, '/')
   const segments = trimmed.split('/').filter(Boolean)
   if (segments.some(segment => segment === '.' || segment === '..' || /%2f|%5c|%2e/i.test(segment))) {
     throw new Error('Unsafe localized route')
   }
-  return (locale === 'de' ? DE_PREFIX : LOCALE_BASE) + (segments.length ? segments.join('/') + '/' : '')
+  return (locale === 'en' ? LOCALE_BASE : LOCALE_BASE + locale + '/') + (segments.length ? segments.join('/') + '/' : '')
 }
 
 /** Get the path and language from a public route, without altering user files. */
 export function parseLocalizedPath(pathname: string): { locale: PageLocale; path: string } | null {
   if (pathname !== '/pdf-tools' && !pathname.startsWith(LOCALE_BASE)) return null
   if (pathname === '/pdf-tools') return { locale: 'en', path: '/' }
-  const german = pathname === '/pdf-tools/de' || pathname.startsWith(DE_PREFIX)
-  const base = german ? '/pdf-tools/de' : '/pdf-tools'
-  const stripped = pathname.slice(base.length).replace(/\/$/, '') || '/'
-  if (stripped === '/404.html') return { locale: german ? 'de' : 'en', path: stripped }
-  return { locale: german ? 'de' : 'en', path: stripped }
+  const prefix = /^\/pdf-tools\/(de|es)(?=\/|$)/.exec(pathname)
+  const locale = (prefix?.[1] ?? 'en') as PageLocale
+  const base = prefix?.[0] ?? '/pdf-tools'
+  const path = pathname.slice(base.length).replace(/\/$/, '') || '/'
+  return { locale, path }
 }
 
 /** Only use after both localized pages have passed complete-content review. */
