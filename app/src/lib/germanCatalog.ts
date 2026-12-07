@@ -32,7 +32,7 @@ const germanTitles: Record<ToolId, string> = {
 
 /** All strings below are authored public copy; never insert document text. */
 const descriptions: Record<ToolId, string> = {
-  'print-layout': 'Zwei oder vier PDF-Seiten pro Druckblatt anordnen.',
+  'print-layout': '2 oder 4 PDF-Seiten pro Blatt.',
   'fill-forms': 'Felder ausfüllen und eine bearbeitbare Kopie speichern.',
   'resize-pages': 'Seitenformate ändern, Ränder ergänzen oder eine leere Seite einfügen.',
   crop: 'Sichtbare Seitenränder in einer PDF-Kopie zuschneiden. Verborgene Inhalte bleiben erhalten.',
