@@ -47,7 +47,7 @@ const pages: Record<string, { heading: string; body: string }> = {
       <li><a href="/pdf-tools/rotate/">Rotate PDF</a> turns selected pages in 90-degree steps. <a href="/pdf-tools/organize/">Organize pages</a> reorders, rotates and duplicates pages with a review step.</li>
       <li><a href="/pdf-tools/images-to-pdf/">JPG/PNG to PDF</a> assembles supported images. <a href="/pdf-tools/pdf-to-jpg/">PDF to JPG</a> and <a href="/pdf-tools/pdf-to-png/">PDF to PNG</a> export rendered pages as individual images or in a ZIP.</li>
       <li><a href="/pdf-tools/reader/">PDF Reader</a> reads, navigates, searches existing text and prints. <a href="/pdf-tools/pdf-to-text/">PDF to text</a> exports an existing selectable text layer; it does not perform OCR.</li>
-      <li><a href="/pdf-tools/doc-info/">Document information</a> inspects page dimensions and metadata without changing the original. For eligible PDFs, you can edit the title or author and download a new copy. This does not remove all metadata.</li>
+      <li><a href="/pdf-tools/doc-info/">Document information</a> inspects page dimensions and metadata without changing the original. For eligible PDFs, you can change or remove the title or author in a new copy. This does not remove all metadata.</li>
       <li><a href="/pdf-tools/page-numbers/">Page numbers</a> and <a href="/pdf-tools/watermark/">Watermark</a> add visible marks to a new PDF copy.</li>
     </ul></section>
     <section><h2>Frequently asked questions</h2>
@@ -96,7 +96,7 @@ const pages: Record<string, { heading: string; body: string }> = {
     </ul></section>
     <section><h2>PDF fidelity and signatures</h2>
       <p>A modified PDF copy can invalidate cryptographic signatures and can omit or change interactive forms, annotations, bookmarks, JavaScript actions and some metadata. Output verification checks supported properties; it does not prove every object or interactive feature has been preserved. The document-information inspector reports indicators rather than validating a signature certificate.</p>
-      <p>Document information can update the title or author of an eligible PDF in a new copy. Encrypted PDFs, PDFs with signature indicators, and PDFs with document-level XMP metadata are inspection only. Changing title or author is not metadata sanitization.</p>
+      <p>Document information can change or remove the title or author of an eligible PDF in a new copy. Encrypted PDFs, PDFs with signature indicators, and PDFs with document-level XMP metadata are inspection only. Changing or removing these fields is not metadata sanitization.</p>
       <p>Deleting whole pages does not redact information elsewhere in a PDF. An overlaid watermark is not encryption, redaction or tamper protection. Cropping or covering content should never be assumed to securely remove it. Use a separately validated redaction workflow when secure removal is required.</p>
     </section>
     <section><h2>Local-processing boundaries</h2>
