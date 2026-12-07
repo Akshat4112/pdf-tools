@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test'
 import { PDFDocument, PDFName, PDFNumber, degrees } from 'pdf-lib'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { capturePdfDownloadClick, lastPdfDownloadClick } from './helpers/pdfDownloadClick'
+import { installPrivacyAudit } from './helpers/privacyAudit'
 
 async function source(annotated = false) {
   const d = await PDFDocument.create()
@@ -15,14 +17,21 @@ async function source(annotated = false) {
   return Buffer.from(await d.save())
 }
 
-test('editor preserves rotated originals and exports genuinely reviewed added text, images and marks', async ({ page }) => {
+for (const mode of ['native download', 'actual download-click blob'] as const) test(`editor preserves rotated originals and exports genuinely reviewed added text, images and marks (${mode})`, async ({ page, context }) => {
   test.setTimeout(60_000)
+  const audit = await installPrivacyAudit(page, context, 'edit-pdf')
+  if (mode === 'actual download-click blob') await capturePdfDownloadClick(page)
   await page.goto('edit-pdf/')
-  await page.locator('input[accept*="application/pdf"]').setInputFiles({ name: 'local-original.pdf', mimeType: 'application/pdf', buffer: await source() })
+  const baseline = await audit.snapshot()
+  const original = await source()
+  await page.locator('input[accept*="application/pdf"]').setInputFiles({ name: 'local-original.pdf', mimeType: 'application/pdf', buffer: original })
+  await expect(page.getByRole('note')).toContainText('not saved as editable annotations')
   const preview = page.getByRole('region', { name: 'Page preview', exact: true })
   await expect(preview.getByText('Page preview ready.', { exact: true })).toBeVisible()
   await page.getByLabel('Add text', { exact: true }).fill('Added heading')
-  await page.getByRole('button', { name: 'Add text box', exact: true }).click()
+  const addText = page.getByRole('button', { name: 'Add text box', exact: true })
+  await addText.focus()
+  await page.keyboard.press('Enter')
   const items = page.getByRole('region', { name: 'Edit items', exact: true })
   await expect(items.getByRole('button', {name:'Text box 1, page 1'})).toHaveAttribute('aria-pressed', 'true')
   await items.getByLabel('Left (pt)', { exact: true }).fill('72')
@@ -32,7 +41,17 @@ test('editor preserves rotated originals and exports genuinely reviewed added te
   await expect(preview.getByText('Page preview ready.', { exact: true })).toBeVisible()
   await expect(items.getByLabel('Left (pt)', { exact: true })).toHaveValue('72')
   await page.getByRole('button', {name:'Add rectangle'}).click()
-  await expect(items.getByRole('button', {name:'Rectangle 2, page 1'})).toBeVisible()
+  const rectangle = items.getByRole('button', {name:'Rectangle 2, page 1'})
+  await expect(rectangle).toBeVisible()
+  await rectangle.focus()
+  await page.keyboard.press('Enter')
+  await expect(rectangle).toHaveAttribute('aria-pressed', 'true')
+  const remove = items.getByRole('button', {name:'Remove selected item'})
+  await remove.focus()
+  await page.keyboard.press('Enter')
+  await expect(rectangle).toHaveCount(0)
+  await page.getByRole('button', {name:'Undo', exact:true}).click()
+  await expect(rectangle).toBeVisible()
   await page.getByRole('button', {name:'Undo', exact:true}).click()
   await expect(items.getByRole('button', {name:'Rectangle 2, page 1'})).toHaveCount(0)
   await page.getByRole('button', {name:'Redo', exact:true}).click()
@@ -48,23 +67,40 @@ test('editor preserves rotated originals and exports genuinely reviewed added te
   await page.getByRole('button', { name:'Review edited PDF', exact:true }).click()
   const results = page.getByRole('region', { name: 'Results', exact: true })
   await expect(results.getByText('Page preview ready.', { exact: true })).toBeVisible()
-  const [download] = await Promise.all([page.waitForEvent('download'), results.getByRole('button', {name:'Download edited PDF',exact:true}).click()])
+  const downloadButton = results.getByRole('button', {name:'Download edited PDF',exact:true})
   const dir = await mkdtemp(join(tmpdir(),'editor-evidence-'))
   try {
-    const file = join(dir,'edited.pdf'); await download.saveAs(file)
-    expect(download.suggestedFilename()).toBe('local-original-edited.pdf')
+    const file = join(dir,'edited.pdf'), originalFile = join(dir, 'original.pdf')
+    await writeFile(originalFile, original)
+    if (mode === 'native download') {
+      const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()])
+      await download.saveAs(file)
+      expect(download.suggestedFilename()).toBe('local-original-edited.pdf')
+    } else {
+      await downloadButton.click()
+      const clicked = await lastPdfDownloadClick(page)
+      expect(clicked.name).toBe('local-original-edited.pdf')
+      await writeFile(file, Uint8Array.from(clicked.bytes))
+    }
+    execFileSync('qpdf',['--check',file],{stdio:'pipe'})
     execFileSync('python3',['-c',`import pymupdf, sys
-d = pymupdf.open(sys.argv[1])
+d, original = [pymupdf.open(x) for x in sys.argv[1:]]
 assert len(d) == 2 and d[0].rotation == 90
 assert tuple(d[0].rect) == (0,0,480,360)
+for a, b in zip(d, original, strict=True):
+    assert (a.rect, a.cropbox, a.mediabox, a.rotation) == (b.rect, b.cropbox, b.mediabox, b.rotation)
+    assert not list(a.annots() or [])
 assert 'Existing original text' in d[0].get_text()
 assert 'Added heading' in d[0].get_text()
+assert 'Added heading' not in original[0].get_text()
 assert d[0].get_images() and len(d[0].get_drawings()) >= 2
 assert len(d[1].get_drawings()) >= 1
-`,file],{stdio:'pipe'})
+`,file,originalFile],{stdio:'pipe'})
   } finally { await rm(dir,{recursive:true,force:true}) }
+  await audit.assertPrivate(baseline)
   await results.getByRole('button',{name:'Start over',exact:true}).click()
   await expect(page.getByRole('region',{name:'Page preview',exact:true})).toHaveCount(0)
+  await audit.assertClean()
 })
 
 test('in-app exit warns before losing unsaved artwork', async ({page}) => {
