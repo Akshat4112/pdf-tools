@@ -48,6 +48,8 @@ interface FileSelectionProps {
   allowEncrypted?: boolean
   maxFiles?: number
   maxTotalBytes?: number
+  /** A validated single file can replace the full dropzone with a compact row. */
+  compactSingle?: { file: WorkspaceFile; onSelectionStart(): void }
   /** Opt in only within the Images-to-PDF picker. No clipboard API or document listener. */
   pasteImages?: { label: string; hint: string; unsupported: string; skipped: string }
 }
@@ -90,6 +92,7 @@ export function FileSelection({
   maxFiles,
   maxTotalBytes,
   pasteImages,
+  compactSingle,
 }: FileSelectionProps) {
   const { t, locale } = useLocale()
   const labels = { ...DEFAULT_LABELS, ...labelOverrides }
@@ -129,6 +132,7 @@ export function FileSelection({
 
   const readFiles = async (list: File[], warning: ToolError | null = null) => {
     const token = ++generation.current
+    compactSingle?.onSelectionStart()
     setSelectionError(warning)
     if (maxFiles && list.length + files.length > maxFiles) {
       setSelectionError(toolError('E-INPUT-04', locale === 'de' ? `Wähle höchstens ${maxFiles} Dateien. Entferne Dateien oder wähle eine kleinere Auswahl.` : `Choose at most ${maxFiles} files. Remove files or choose a smaller batch.`, 'show-limits'))
@@ -209,26 +213,35 @@ export function FileSelection({
       onDragLeave={() => setDragActive(false)}
       onDrop={onDrop}
     >
-      <div className={`dropzone${dragActive ? ' is-active' : ''}${pasteImages ? ' clipboard-image-target' : ''}`}
+      <div className={`${compactSingle ? 'file-row forms-file-compact' : 'dropzone'}${dragActive ? ' is-active' : ''}${pasteImages ? ' clipboard-image-target' : ''}`}
         tabIndex={pasteImages ? 0 : undefined}
         role={pasteImages ? 'group' : undefined}
         aria-label={pasteImages?.label}
         onPaste={pasteImages ? onImagePaste : undefined}
       >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {compactSingle ? <span className="file-name" title={compactSingle.file.displayName}>{compactSingle.file.displayName}</span> : null}
+        {compactSingle ? null : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 16V4m0 0l-4 4m4-4l4 4" />
           <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-        </svg>
-        <p className="dropzone-hint">{t(labels.dropzone)}</p>
+        </svg>}
+        {compactSingle ? null : <p className="dropzone-hint">{t(labels.dropzone)}</p>}
         {pasteImages && <p className="dropzone-hint">{pasteImages.hint}</p>}
         <button
           ref={pickerButtonRef}
           type="button"
-          className="btn-primary"
-          onClick={() => inputRef.current?.click()}
+          className={compactSingle ? "btn-ghost" : "btn-primary"}
+          onClick={() => {
+            if (compactSingle) {
+              generation.current++
+              setSelectionError(null)
+              compactSingle.onSelectionStart()
+            }
+            inputRef.current?.click()
+          }}
         >
-          {t(labels.browse)}
+          {t(compactSingle ? 'Replace file' : labels.browse)}
         </button>
+        {compactSingle ? <button type="button" className="btn-ghost" onClick={() => change([])}>{t(labels.clear)}</button> : null}
         <input
           ref={inputRef}
           type="file"
@@ -239,15 +252,17 @@ export function FileSelection({
           // accept built from expected kind (registry contract)
           accept={expected === 'pdf' ? 'application/pdf,.pdf' : 'image/jpeg,image/png,.jpg,.jpeg,.png'}
           onChange={onInputChange}
-          aria-label={t(labels.browse)}
+          aria-label={t(compactSingle ? 'Replace file' : labels.browse)}
         />
       </div>
 
-      <p className="limits-line">{t(labelOverrides?.limits ?? limitsLine)}</p>
-      {expected === 'pdf' ? <p className="panel-hint">{t("Keep your original PDF. Exporting a modified copy can invalidate digital signatures; interactive forms, annotations, bookmarks and document metadata may not be preserved. Image exports contain pixels, not searchable text. Text export does not perform OCR or preserve page layout.")}</p> : null}
+      {compactSingle ? null : <>
+        <p className="limits-line">{t(labelOverrides?.limits ?? limitsLine)}</p>
+        {expected === 'pdf' ? <p className="panel-hint">{t("Keep your original PDF. Exporting a modified copy can invalidate digital signatures; interactive forms, annotations, bookmarks and document metadata may not be preserved. Image exports contain pixels, not searchable text. Text export does not perform OCR or preserve page layout.")}</p> : null}
+      </>}
       {selectionError ? <p className="file-error" role="alert">{t(formatError?.(selectionError.message) ?? selectionError.message)}</p> : null}
 
-      {files.length === 0 ? (
+      {compactSingle ? null : files.length === 0 ? (
         <p className="workspace-empty" role="status">{t(labels.emptyHint)}</p>
       ) : (
         <>

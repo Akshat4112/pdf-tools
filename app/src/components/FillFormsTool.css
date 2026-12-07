@@ -1,4 +1,4 @@
-.forms-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem; align-items: start; }
+.forms-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 .forms-fields, .forms-preview { min-width: 0; overflow-wrap: anywhere; }
 .forms-field { margin: 0.75rem 0; }
 .forms-field label { display: block; }
@@ -16,7 +16,25 @@
 .forms-preview-frame canvas { display: block; max-width: 100%; height: auto; }
 .forms-widget-target { position: absolute; min-height: 0; min-width: 0; padding: 0; border: 2px solid #006c63; background: rgb(125 231 209 / 24%); cursor: pointer; }
 .forms-widget-target[data-selected=true], .forms-widget-target:hover { border-color: #713e00; background: rgb(255 204 91 / 35%); }
-@media (max-width: 760px) { .forms-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 761px) { .forms-layout:has(.forms-preview) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
 
 .forms-output { min-width: 0; }
 .forms-output input:focus-visible { outline: none; box-shadow: var(--focus); }
+
+.forms-edit-column { min-width: 0; }
+.workspace > .forms-file-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, auto);
+  padding: 0.25rem 0.5rem;
+}
+.forms-file-compact.is-active { outline: 2px solid var(--accent); }
+.forms-file-compact .file-name { max-width: 100%; }
+.forms-file-compact button { min-height: 44px; }
+.forms-replace-dialog { box-sizing: border-box; margin: auto; inline-size: min(30rem, calc(100% - 2rem)); max-block-size: calc(100% - 2rem); overflow: auto; overflow-wrap: anywhere; }
+.forms-replace-dialog .panel-actions { flex-wrap: wrap; }
+.forms-replace-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+@media (max-width: 400px) {
+  .workspace > .forms-file-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem; }
+  .forms-file-compact .file-name { grid-column: 1 / -1; }
+  .forms-edit-column .state-panel .btn-primary { flex: 1 1 12rem; }
+}

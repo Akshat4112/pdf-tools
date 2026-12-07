@@ -3,7 +3,7 @@ import { PDFDocument, PDFHexString, PDFName, PDFNumber, degrees } from 'pdf-lib'
 import { execFileSync } from 'node:child_process'
 import { installPrivacyAudit } from './helpers/privacyAudit'
 
-async function formFixture(unsupported = false, annotated = false) {
+async function formFixture(unsupported = false, annotated = false, initialName = 'Original') {
   const pdf = await PDFDocument.create()
   const rotated = pdf.addPage([270, 320]), second = pdf.addPage([420, 400])
   rotated.setCropBox(30, 50, 180, 240)
@@ -11,7 +11,7 @@ async function formFixture(unsupported = false, annotated = false) {
   rotated.node.set(PDFName.of('UserUnit'), PDFNumber.of(2))
   rotated.drawText('Local original PDF form', { x: 40, y: 170, size: 12 })
   const form = pdf.getForm(), name = form.createTextField('person.name')
-  name.setText('Original')
+  name.setText(initialName)
   name.setMaxLength(25)
   name.addToPage(rotated, { x: 70, y: 80, width: 80, height: 20, borderWidth: 0 })
   name.addToPage(second, { x: 40, y: 300, width: 120, height: 26, borderWidth: 0 })
@@ -179,4 +179,98 @@ test('flattening a form with another annotation offers no incomplete download', 
   await page.getByRole('button', { name: 'Save flattened PDF' }).click()
   await expect(page.getByRole('alert')).toContainText('This form cannot be flattened without risking a visible change.')
   await expect(page.getByRole('button', { name: /^Download / })).toHaveCount(0)
+})
+
+test('compact selection keeps edits through cancelled or invalid replacements and confirms a valid one', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('fill-forms/')
+  const picker = page.locator('input[type=file]')
+  const longName = `intake-${'long'.repeat(20)}.pdf`
+  await picker.setInputFiles({ name: longName, mimeType: 'application/pdf', buffer: await formFixture() })
+  const file = page.locator('.forms-file-compact .file-name')
+  const replace = page.getByRole('button', { name: 'Replace file', exact: true })
+  const field = page.getByRole('textbox', { name: 'person.name', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Replace this form?' })
+  await expect(file).toHaveText(longName)
+  await expect(page.getByText('Drop files here', { exact: true })).toHaveCount(0)
+  expect((await field.boundingBox())!.y).toBeLessThan(844)
+  await field.fill('Keep this edit')
+
+  // Open the real picker, then cancel without a replacement.
+  await replace.focus()
+  const chooserPromise = page.waitForEvent('filechooser')
+  await replace.press('Enter')
+  await (await chooserPromise).setFiles([])
+  await expect(field).toHaveValue('Keep this edit')
+
+  await picker.setInputFiles({ name: 'invalid.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF') })
+  await expect(page.getByRole('alert')).toContainText('Your current form is still open.')
+  await expect(file).toHaveText(longName)
+  await expect(field).toHaveValue('Keep this edit')
+  await picker.setInputFiles({ name: 'xfa.pdf', mimeType: 'application/pdf', buffer: await formFixture(true) })
+  await expect(page.getByRole('alert')).toContainText('XFA')
+  await expect(file).toHaveText(longName)
+  await expect(field).toHaveValue('Keep this edit')
+  const valid = { name: 'alternative.pdf', mimeType: 'application/pdf', buffer: await formFixture(false, false, 'Second original') }
+  await picker.setInputFiles(valid)
+  const keep = dialog.getByRole('button', { name: 'Keep editing' })
+  await expect(keep).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(replace).toBeFocused()
+  await expect(file).toHaveText(longName)
+  await expect(field).toHaveValue('Keep this edit')
+
+  await picker.setInputFiles(valid)
+  await dialog.getByRole('button', { name: 'Discard changes and replace' }).click()
+  await expect(file).toHaveText('alternative.pdf')
+  await expect(field).toHaveValue('Second original')
+  await expect(replace).toBeFocused()
+
+  // Returning a field to its source value is not a dirty edit.
+  await field.fill('Temporary')
+  await field.fill('Second original')
+  await picker.setInputFiles({ ...valid, name: 'clean-replacement.pdf' })
+  await expect(file).toHaveText('clean-replacement.pdf')
+  await expect(dialog).toHaveCount(0)
+})
+
+test('in-flight file reads cannot replace a newer choice and action reflows ahead of preview', async ({ page }) => {
+  await page.addInitScript(() => {
+    const read = File.prototype.arrayBuffer
+    File.prototype.arrayBuffer = async function () {
+      if (this.name === 'slow.pdf') await new Promise<void>(resolve => {
+        Object.assign(window, { releaseFormRead: resolve })
+      })
+      return read.call(this)
+    }
+  })
+  // 320 CSS pixels is the reflow reference for a 640 CSS pixel view at 200% zoom.
+  await page.setViewportSize({ width: 320, height: 540 })
+  await page.goto('fill-forms/')
+  const picker = page.locator('input[type=file]')
+  const input = page.getByRole('textbox', { name: 'person.name', exact: true })
+  const save = page.getByRole('button', { name: 'Save filled PDF', exact: true })
+  const file = page.locator('.forms-file-compact .file-name')
+  await picker.setInputFiles({ name: 'first.pdf', mimeType: 'application/pdf', buffer: await formFixture() })
+  await expect(file).toHaveText('first.pdf')
+  await picker.setInputFiles({ name: 'slow.pdf', mimeType: 'application/pdf', buffer: await formFixture(false, false, 'Slow file') })
+  await expect.poll(() => page.evaluate(() => 'releaseFormRead' in window)).toBe(true)
+  await picker.setInputFiles({ name: 'latest.pdf', mimeType: 'application/pdf', buffer: await formFixture(false, false, 'Latest file') })
+  await expect(input).toHaveValue('Latest file')
+  await page.evaluate(() => (window as typeof window & { releaseFormRead?: () => void }).releaseFormRead?.())
+  await expect(file).toHaveText('latest.pdf')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await expect(page.getByText('Page preview ready.', { exact: true })).toBeVisible()
+  await input.fill('Narrow view')
+  const preview = page.getByRole('region', { name: 'Original form preview' })
+  expect((await save.boundingBox())!.y).toBeLessThan((await preview.boundingBox())!.y)
+  await page.getByRole('radio', { name: 'Keep form fields interactive' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(save).toBeFocused()
+  const action = (await save.boundingBox())!
+  expect(action.y).toBeGreaterThanOrEqual(0)
+  expect(action.y + action.height).toBeLessThanOrEqual(540)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Results', exact: true })).toBeVisible()
 })
