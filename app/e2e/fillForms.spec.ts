@@ -1,9 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { PDFDocument, PDFHexString, PDFName, PDFNumber, degrees } from 'pdf-lib'
 import { execFileSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { installPrivacyAudit } from './helpers/privacyAudit'
 
-async function formFixture(unsupported = false, annotated = false) {
+async function formFixture(unsupported = false, annotated = false, initialName = 'Original') {
   const pdf = await PDFDocument.create()
   const rotated = pdf.addPage([270, 320]), second = pdf.addPage([420, 400])
   rotated.setCropBox(30, 50, 180, 240)
@@ -11,7 +14,7 @@ async function formFixture(unsupported = false, annotated = false) {
   rotated.node.set(PDFName.of('UserUnit'), PDFNumber.of(2))
   rotated.drawText('Local original PDF form', { x: 40, y: 170, size: 12 })
   const form = pdf.getForm(), name = form.createTextField('person.name')
-  name.setText('Original')
+  name.setText(initialName)
   name.setMaxLength(25)
   name.addToPage(rotated, { x: 70, y: 80, width: 80, height: 20, borderWidth: 0 })
   name.addToPage(second, { x: 40, y: 300, width: 120, height: 26, borderWidth: 0 })
@@ -68,7 +71,7 @@ test('rotated preview focuses the same field on each page; editable export reope
   await expect(input).toHaveValue('Mara Weiß')
   await input.fill('Mara Weiß ✓')
   await expect(page.getByText('Remove characters not supported by the form font.')).toBeVisible()
-  const save = page.getByRole('button', { name: 'Save filled PDF' })
+  const save = page.getByRole('button', { name: 'Prepare PDF' })
   await expect(save).toBeDisabled()
   await input.fill('Mara Weiß')
   await page.getByRole('checkbox', { name: 'person.accept' }).check()
@@ -106,7 +109,7 @@ test('XFA forms are reported and no download is offered', async ({ page }) => {
   await page.goto('fill-forms/')
   await page.locator('input[type=file]').setInputFiles({ name: 'unsupported.pdf', mimeType: 'application/pdf', buffer: await formFixture(true) })
   await expect(page.getByRole('alert')).toContainText('XFA')
-  await expect(page.getByRole('button', { name: 'Save filled PDF' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Prepare PDF' })).toBeDisabled()
   await expect(page.getByRole('button', { name: /^Download / })).toHaveCount(0)
 })
 
@@ -122,9 +125,9 @@ test('explicit flattened export preserves the visible form and leaves the intera
   const preview = page.getByRole('region', { name: 'Original form preview' })
   await expect(preview.getByText('Page preview ready.')).toBeVisible()
   await expect(interactive).toBeChecked()
-  await expect(page.getByRole('button', { name: 'Save filled PDF' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Prepare PDF' })).toBeDisabled()
   await flatten.check()
-  await expect(page.getByRole('button', { name: 'Save flattened PDF' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Prepare PDF' })).toBeEnabled()
   await expect(preview.getByText('Page preview ready.')).toBeVisible()
   await interactive.check()
   const name = page.getByRole('textbox', { name: 'person.name', exact: true })
@@ -139,7 +142,7 @@ test('explicit flattened export preserves the visible form and leaves the intera
     await page.getByRole('button', { name: /^Download / }).click()
     return waiting
   }
-  const editable = await save('Save filled PDF')
+  const editable = await save('Prepare PDF')
   expect(editable.suggestedFilename()).toBe('mock-intake-filled.pdf')
   expect(audit.requests.some(url => /flattenAcroForm/.test(url))).toBe(false)
   await page.getByRole('button', { name: 'Adjust fields', exact: true }).click()
@@ -148,7 +151,7 @@ test('explicit flattened export preserves the visible form and leaves the intera
   await flatten.check()
   await expect(preview.getByText('Page preview ready.')).toBeVisible()
   expect(audit.requests.some(url => /flattenAcroForm/.test(url))).toBe(false)
-  const flattened = await save('Save flattened PDF')
+  const flattened = await save('Prepare PDF')
   expect(flattened.suggestedFilename()).toBe('mock-intake-flattened.pdf')
   expect(audit.requests.some(url => /flattenAcroForm/.test(url))).toBe(true)
   execFileSync('python3', ['-c', `
@@ -176,7 +179,193 @@ test('flattening a form with another annotation offers no incomplete download', 
   await page.locator('input[type=file]').setInputFiles({ name: 'with-note.pdf', mimeType: 'application/pdf', buffer: await formFixture(false, true) })
   await expect(page.getByText('Page preview ready.')).toBeVisible()
   await page.getByRole('radio', { name: 'Flatten form fields' }).check()
-  await page.getByRole('button', { name: 'Save flattened PDF' }).click()
+  await page.getByRole('button', { name: 'Prepare PDF' }).click()
   await expect(page.getByRole('alert')).toContainText('This form cannot be flattened without risking a visible change.')
   await expect(page.getByRole('button', { name: /^Download / })).toHaveCount(0)
+})
+
+test('compact selection keeps edits through cancelled or invalid replacements and confirms a valid one', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('fill-forms/')
+  const picker = page.locator('input[type=file]')
+  const longName = `intake-${'long'.repeat(20)}.pdf`
+  await picker.setInputFiles({ name: longName, mimeType: 'application/pdf', buffer: await formFixture() })
+  const file = page.locator('.forms-file-compact .file-name')
+  const replace = page.getByRole('button', { name: 'Replace file', exact: true })
+  const field = page.getByRole('textbox', { name: 'person.name', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Replace this form?' })
+  await expect(file).toHaveText(longName)
+  await expect(page.getByText('Drop files here', { exact: true })).toHaveCount(0)
+  expect((await field.boundingBox())!.y).toBeLessThan(844)
+  await field.fill('Keep this edit')
+
+  // Open the real picker, then cancel without a replacement.
+  await replace.focus()
+  const chooserPromise = page.waitForEvent('filechooser')
+  await replace.press('Enter')
+  await (await chooserPromise).setFiles([])
+  await expect(field).toHaveValue('Keep this edit')
+
+  await picker.setInputFiles({ name: 'invalid.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF') })
+  await expect(page.getByRole('alert')).toContainText('Your current form is still open.')
+  await expect(file).toHaveText(longName)
+  await expect(field).toHaveValue('Keep this edit')
+  await picker.setInputFiles({ name: 'xfa.pdf', mimeType: 'application/pdf', buffer: await formFixture(true) })
+  await expect(page.getByRole('alert')).toContainText('XFA')
+  await expect(file).toHaveText(longName)
+  await expect(field).toHaveValue('Keep this edit')
+  const valid = { name: 'alternative.pdf', mimeType: 'application/pdf', buffer: await formFixture(false, false, 'Second original') }
+  await picker.setInputFiles(valid)
+  const keep = dialog.getByRole('button', { name: 'Keep editing' })
+  await expect(keep).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(replace).toBeFocused()
+  await expect(file).toHaveText(longName)
+  await expect(field).toHaveValue('Keep this edit')
+
+  await picker.setInputFiles(valid)
+  await dialog.getByRole('button', { name: 'Discard changes and replace' }).click()
+  await expect(file).toHaveText('alternative.pdf')
+  await expect(field).toHaveValue('Second original')
+  await expect(replace).toBeFocused()
+
+  // Returning a field to its source value is not a dirty edit.
+  await field.fill('Temporary')
+  await field.fill('Second original')
+  await picker.setInputFiles({ ...valid, name: 'clean-replacement.pdf' })
+  await expect(file).toHaveText('clean-replacement.pdf')
+  await expect(dialog).toHaveCount(0)
+})
+
+test('in-flight file reads cannot replace a newer choice and action reflows ahead of preview', async ({ page }) => {
+  await page.addInitScript(() => {
+    const read = File.prototype.arrayBuffer
+    File.prototype.arrayBuffer = async function () {
+      if (this.name === 'slow.pdf') await new Promise<void>(resolve => {
+        Object.assign(window, { releaseFormRead: resolve })
+      })
+      return read.call(this)
+    }
+  })
+  // 320 CSS pixels is the reflow reference for a 640 CSS pixel view at 200% zoom.
+  await page.setViewportSize({ width: 320, height: 540 })
+  await page.goto('fill-forms/')
+  const picker = page.locator('input[type=file]')
+  const input = page.getByRole('textbox', { name: 'person.name', exact: true })
+  const save = page.getByRole('button', { name: 'Prepare PDF', exact: true })
+  const file = page.locator('.forms-file-compact .file-name')
+  await picker.setInputFiles({ name: 'first.pdf', mimeType: 'application/pdf', buffer: await formFixture() })
+  await expect(file).toHaveText('first.pdf')
+  await picker.setInputFiles({ name: 'slow.pdf', mimeType: 'application/pdf', buffer: await formFixture(false, false, 'Slow file') })
+  await expect.poll(() => page.evaluate(() => 'releaseFormRead' in window)).toBe(true)
+  await picker.setInputFiles({ name: 'latest.pdf', mimeType: 'application/pdf', buffer: await formFixture(false, false, 'Latest file') })
+  await expect(input).toHaveValue('Latest file')
+  await page.evaluate(() => (window as typeof window & { releaseFormRead?: () => void }).releaseFormRead?.())
+  await expect(file).toHaveText('latest.pdf')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await expect(page.getByText('Page preview ready.', { exact: true })).toBeVisible()
+  await input.fill('Narrow view')
+  const preview = page.getByRole('region', { name: 'Original form preview' })
+  expect((await save.boundingBox())!.y).toBeLessThan((await preview.boundingBox())!.y)
+  await page.getByRole('radio', { name: 'Keep form fields interactive' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(save).toBeFocused()
+  const action = (await save.boundingBox())!
+  expect(action.y).toBeGreaterThanOrEqual(0)
+  expect(action.y + action.height).toBeLessThanOrEqual(540)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Results', exact: true })).toBeVisible()
+})
+
+// The existing native-download tests remain the save-to-disk checks. This test
+// reads the exact PDF blob passed to the clicked download link, independently of
+// the browser shell's download-directory policy.
+declare global {
+  interface Window { fillFormDownloadClicks: Array<{ name: string; bytes: Promise<number[]> }> }
+}
+
+test('Prepare then Download offers a current verified PDF each time, even with the same filename', async ({ page, context }) => {
+  const audit = await installPrivacyAudit(page, context, 'fill-forms')
+  await page.addInitScript(() => {
+    window.fillFormDownloadClicks = []
+    const pdfs = new Map<string, Blob>()
+    const create = URL.createObjectURL.bind(URL)
+    const revoke = URL.revokeObjectURL.bind(URL)
+    URL.createObjectURL = object => {
+      const url = create(object)
+      if (object instanceof Blob && object.type === 'application/pdf') pdfs.set(url, object)
+      return url
+    }
+    URL.revokeObjectURL = url => { pdfs.delete(url); revoke(url) }
+    const click = HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click = function () {
+      const blob = pdfs.get(this.href)
+      if (blob && this.download) {
+        window.fillFormDownloadClicks.push({
+          name: this.download,
+          bytes: blob.arrayBuffer().then(buffer => Array.from(new Uint8Array(buffer))),
+        })
+      }
+      click.call(this)
+    }
+  })
+  const original = await formFixture()
+  const directory = await mkdtemp(join(tmpdir(), 'fill-download-'))
+  try {
+    const sourcePath = join(directory, 'original.pdf')
+    await writeFile(sourcePath, original)
+    await page.goto('fill-forms/')
+    const baseline = await audit.snapshot()
+    await expect(page.getByRole('region', { name: 'File selection' })).toContainText('Your PDF is processed on your device.')
+    await expect(page.getByRole('region', { name: 'File selection' })).not.toContainText(/OCR|image exports/i)
+    await expect(page.getByRole('button', { name: /^Download PDF / })).toHaveCount(0)
+    await page.locator('input[type=file]').setInputFiles(sourcePath)
+    const name = page.getByRole('textbox', { name: 'person.name', exact: true })
+    const prepare = page.getByRole('button', { name: 'Prepare PDF', exact: true })
+    const files: string[] = []
+    async function prepareAndDownload(expectedName: string) {
+      await expect(prepare).toBeEnabled()
+      await prepare.click()
+      const result = page.getByRole('region', { name: 'Results', exact: true })
+      const download = result.getByRole('button', { name: /^Download PDF / })
+      await expect(download).toBeVisible()
+      await expect(download).toHaveText('Download PDF')
+      await expect(result.locator('button.btn-primary')).toHaveCount(1)
+      expect(await page.evaluate(() => window.fillFormDownloadClicks.length)).toBe(files.length)
+      await download.click()
+      const output = await page.evaluate(async () => {
+        const latest = window.fillFormDownloadClicks.at(-1)!
+        return { name: latest.name, bytes: await latest.bytes }
+      })
+      expect(output.name).toBe(expectedName)
+      const path = join(directory, `${files.length}-${output.name}`)
+      await writeFile(path, new Uint8Array(output.bytes))
+      execFileSync('qpdf', ['--check', path], { stdio: 'pipe' })
+      files.push(path)
+    }
+    await name.fill('First export')
+    await prepareAndDownload('original-filled.pdf')
+    await page.getByRole('button', { name: 'Adjust fields', exact: true }).click()
+    await expect(name).toHaveValue('First export')
+    await name.fill('Second export')
+    await prepareAndDownload('original-filled.pdf')
+    await page.getByRole('button', { name: 'Adjust fields', exact: true }).click()
+    await page.getByRole('radio', { name: 'Flatten form fields', exact: true }).check()
+    await prepareAndDownload('original-flattened.pdf')
+    execFileSync('python3', ['-c', `
+import pymupdf,sys
+source,first,second,flat=[pymupdf.open(x) for x in sys.argv[1:]]
+assert [next(d[0].widgets()).field_value for d in (source,first,second)]==['Original','First export','Second export']
+assert not any(list(p.widgets()) for p in flat)
+assert all('Second export' in p.get_text() for p in flat)
+for a,b,c,d in zip(source,first,second,flat):
+    for p in (b,c,d): assert (p.rect,p.cropbox,p.rotation)==(a.rect,a.cropbox,a.rotation)
+    assert c.get_pixmap(annots=True).samples==d.get_pixmap(annots=True).samples
+`, sourcePath, ...files], { stdio: 'pipe' })
+    expect(await readFile(sourcePath)).toEqual(original)
+    await audit.assertPrivate(baseline)
+    await page.getByRole('button', { name: 'Start over', exact: true }).click()
+    await audit.assertClean()
+  } finally { await rm(directory, { recursive: true, force: true }) }
 })

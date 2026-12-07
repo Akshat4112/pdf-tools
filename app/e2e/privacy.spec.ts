@@ -45,6 +45,16 @@ async function run(page: Page, route: string) {
     if (route === 'delete-pages') await page.locator('.page-delete-confirmation input').check()
   }
   if (route === 'fill-forms') await page.getByRole('textbox', { name: 'Name', exact: true }).fill(TEXT)
+  if (route === 'edit-pdf') {
+    await page.getByLabel('Add text', { exact: true }).fill(TEXT)
+    await page.getByRole('button', { name: 'Add text box', exact: true }).click()
+  }
+  if (route === 'sign-pdf') {
+    await page.getByRole('button', { name: 'Add visual signature', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Signature text', exact: true }).fill(TEXT)
+    await page.getByRole('button', { name: 'Create preview', exact: true }).click()
+    await page.getByRole('button', { name: 'Use visual signature', exact: true }).click()
+  }
   if (route === 'crop') await page.getByLabel('Top margin (pt)', { exact: true }).fill('10')
   if (route === 'split') await page.getByLabel('Ranges (comma separated)', { exact: true }).fill('1, 2')
   if (route === 'watermark') {
@@ -54,7 +64,7 @@ async function run(page: Page, route: string) {
   if (route === 'watermark' || route === 'page-numbers') await expect(page.getByText('Preview ready', { exact: true })).toBeVisible()
   const actions: Record<string, string> = { merge: 'Merge PDFs', split: 'Split PDF', rotate: 'Create rotated copy', organize: 'Create organized copy',
     'extract-pages': 'Extract pages', 'delete-pages': 'Create copy without selected pages', 'images-to-pdf': 'Create PDF',
-    'extract-images': 'Extract images', 'fill-forms': 'Save filled PDF', crop: 'Crop PDF', 'resize-pages': 'Create PDF', 'print-layout': 'Create printable PDF', 'pdf-to-jpg': 'Create images', 'pdf-to-png': 'Create images', 'pdf-to-text': 'Export text', 'page-numbers': 'Apply page numbers', watermark: 'Apply watermark' }
+    'extract-images': 'Extract images', 'fill-forms': 'Prepare PDF', crop: 'Crop PDF', 'edit-pdf': 'Review edited PDF', 'sign-pdf': 'Review signed copy', 'resize-pages': 'Create PDF', 'print-layout': 'Create printable PDF', 'pdf-to-jpg': 'Create images', 'pdf-to-png': 'Create images', 'pdf-to-text': 'Export text', 'page-numbers': 'Apply page numbers', watermark: 'Apply watermark' }
   await expect(page.getByRole('button', { name: actions[route], exact: true })).toBeEnabled()
   await page.getByRole('button', { name: actions[route], exact: true }).click()
   await expect(page.getByRole('region', { name: 'Results', exact: true })).toBeVisible()

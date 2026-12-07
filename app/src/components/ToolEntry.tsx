@@ -20,6 +20,7 @@ import type { ToolDefinition } from '../registry'
 import { hasGermanPage, hasPublishedLocale, localizedPath } from '../lib/localizedRoutes'
 const named = <M, P extends object>(load: () => Promise<M>, pick: (module: M) => ComponentType<P>) =>
   lazy(async () => ({ default: pick(await load()) }))
+const PdfEditorTool = lazy(() => import('./PdfEditorTool'))
 const FillFormsTool = lazy(() => import('./FillFormsTool'))
 const ResizePagesTool = lazy(() => import('./ResizePagesTool'))
 const ExtractImagesTool = lazy(() => import('./ExtractImagesTool'))
@@ -46,13 +47,14 @@ const DocumentInfoTool = named(() => import('./DocumentInfoTool'), module => mod
 const OverlayTool = named(() => import('./OverlayTool'), module => module.OverlayTool)
 
 const basicTools = {
-  'extract-images': ExtractImagesTool, 'fill-forms': FillFormsTool, crop: CropTool, 'resize-pages': ResizePagesTool, 'print-layout': lazy(() => import('./PrintTool')), 'doc-info': DocumentInfoTool, 'pdf-to-text': PdfToTextTool,
+  'extract-images': ExtractImagesTool, 'edit-pdf': PdfEditorTool, 'fill-forms': FillFormsTool, crop: CropTool, 'resize-pages': ResizePagesTool, 'print-layout': lazy(() => import('./PrintTool')), 'doc-info': DocumentInfoTool, 'pdf-to-text': PdfToTextTool,
   reader: PdfReaderTool, merge: MergeTool, split: SplitTool, 'images-to-pdf': ImagesToPdfTool,
 } as const
 
 function ToolContent({ tool, onExit }: { tool: ToolDefinition; onExit: () => void }) {
   const { id } = tool
   if (tool.implemented) {
+    if (id === 'sign-pdf') return <PdfEditorTool key={id} signOnly onExit={onExit} />
     const Workspace = basicTools[id as keyof typeof basicTools]
     if (Workspace) return <Workspace onExit={onExit} />
     if (id === 'page-numbers' || id === 'watermark') return <OverlayTool key={id} mode={id} onExit={onExit} />

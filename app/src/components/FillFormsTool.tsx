@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { OVERLAY_SUPPORTED_CODEPOINTS } from '../assets/overlayCoverage'
 import { fillAcroForm, inspectAcroForm, type AcroFormEdit, type AcroFormField } from '../engines/acroform'
 import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
@@ -20,6 +20,48 @@ type PreviewPage = PdfjsPage & {
   getAnnotations(options: { intent: 'display' }): Promise<Parameters<typeof previewWidgets>[0]>
 }
 const supported = new Set<number>(OVERLAY_SUPPORTED_CODEPOINTS)
+
+type InspectedSource = { id: number; fields?: AcroFormField[]; error?: string }
+type Replacement = { file: WorkspaceFile; fields: AcroFormField[] }
+
+function supportsForm(fields: AcroFormField[]) {
+  return fields.some(field => !field.readOnly && field.kind !== 'unsupported') ||
+    (fields.length > 0 && fields.every(field => field.kind !== 'unsupported'))
+}
+
+function inspectionError(error: ToolError) {
+  return error?.code?.startsWith('E-')
+    ? error.message : 'This PDF could not be inspected. Choose a different copy.'
+}
+
+function ReplaceConfirmation({ filename, onKeep, onReplace }: {
+  filename: string
+  onKeep(): void
+  onReplace(): void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const keep = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    keep.current?.focus()
+    return () => { if (element?.open) element.close() }
+  }, [])
+
+  function dismiss(action: () => void) {
+    dialog.current?.close()
+    action()
+  }
+  return <dialog ref={dialog} className="panel forms-replace-dialog" aria-labelledby="form-replace-title" aria-describedby="form-replace-details"
+    onCancel={event => { event.preventDefault(); dismiss(onKeep) }}>
+    <h2 className="panel-title" id="form-replace-title">Replace this form?</h2>
+    <p id="form-replace-details">Opening {filename} will discard your unsaved changes.</p>
+    <div className="panel-actions">
+      <button ref={keep} type="button" className="btn-ghost" onClick={() => dismiss(onKeep)}>Keep editing</button>
+      <button type="button" className="btn-primary" onClick={() => dismiss(onReplace)}>Discard changes and replace</button>
+    </div>
+  </dialog>
+}
 
 function displayLabel(raw: string) {
   return raw.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 180) || 'Unnamed field'
@@ -110,7 +152,13 @@ function validationMessage(field: Supported, value: FieldValue) {
 export default function FillFormsTool({ onExit }: { onExit(): void }) {
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const selected = files.find(file => !file.error)
-  const [source, setSource] = useState<{ id: number; fields?: AcroFormField[]; error?: string }>()
+  const [source, setSource] = useState<InspectedSource>()
+  const [replacement, setReplacement] = useState<Replacement>()
+  const [checkingReplacement, setCheckingReplacement] = useState(false)
+  const [replacementError, setReplacementError] = useState('')
+  const replacementGeneration = useRef(0)
+  const dirty = useRef(false)
+  const picker = useRef<HTMLButtonElement>(null)
   const [mode, setMode] = useState<OutputMode>('interactive')
   const [values, setValues] = useState(new Map<string, FieldValue>())
   const [focused, setFocused] = useState('')
@@ -125,27 +173,57 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   const job = useRef<Job<{ file: WorkspaceFile; edits: AcroFormEdit[]; mode: OutputMode }, VerifiedOutput> | null>(null)
   const panel = useRef<HTMLElement>(null)
 
-  useEffect(() => () => { job.current = null; session.resetSession() }, [session])
+  useEffect(() => () => { replacementGeneration.current++; job.current = null; session.resetSession() }, [session])
   function adjust() {
     job.current = null
     session.resetSession()
     setPreviewPending(true); setJobState(null); setResult(undefined); setFailure(undefined); setProgress({ fraction: 0 })
   }
-  function changeFiles(next: WorkspaceFile[]) {
-    adjust(); setFiles(next); setSource(undefined); setValues(new Map()); setPage(1); setPages(0); setPreviewPending(true); setFocused(''); setMode('interactive')
+  function clearReplacement() {
+    replacementGeneration.current++
+    setCheckingReplacement(false); setReplacementError(''); setReplacement(undefined)
+  }
+  function changeFiles(next: WorkspaceFile[], validated?: AcroFormField[]) {
+    clearReplacement(); adjust(); setFiles(next); setSource(validated ? { id: next[0].id, fields: validated } : undefined)
+    setValues(new Map()); setPage(1); setPages(0); setFocused(''); setMode('interactive')
   }
   const reset = () => changeFiles([])
+  const inspectedId = source?.id
   useEffect(() => {
-    if (!selected) return
+    if (!selected || inspectedId === selected.id) return
     let current = true
     void inspectAcroForm(selected).then(fields => {
       if (current) setSource({ id: selected.id, fields })
     }).catch((error: ToolError) => {
-      if (current) setSource({ id: selected.id, error: error?.code?.startsWith('E-')
-        ? error.message : 'This PDF could not be inspected. Choose a different copy.' })
+      if (current) setSource({ id: selected.id, error: inspectionError(error) })
     })
     return () => { current = false }
-  }, [selected])
+  }, [selected, inspectedId])
+
+  async function pickReplacement(next: WorkspaceFile[]) {
+    if (!next.length) { reset(); return }
+    clearReplacement()
+    const candidate = next[0], generation = replacementGeneration.current
+    if (candidate.error) {
+      setReplacementError(candidate.error.message)
+      return
+    }
+    setCheckingReplacement(true)
+    try {
+      const fields = await inspectAcroForm(candidate)
+      if (generation !== replacementGeneration.current) return
+      if (!supportsForm(fields)) {
+        setReplacementError('This PDF has no supported editable form fields. Choose a different file.')
+        return
+      }
+      if (dirty.current) setReplacement({ file: candidate, fields })
+      else changeFiles([candidate], fields)
+    } catch (error) {
+      if (generation === replacementGeneration.current) setReplacementError(inspectionError(error as ToolError))
+    } finally {
+      if (generation === replacementGeneration.current) setCheckingReplacement(false)
+    }
+  }
 
   const inspected = selected && source?.id === selected.id ? source : undefined
   const fields = inspected?.fields?.filter((field): field is Supported => !field.readOnly && field.kind !== 'unsupported') ?? []
@@ -165,6 +243,8 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
     if (field.kind === 'checkbox' && typeof value === 'boolean') edits.push({ name: field.name, kind: field.kind, value })
     if (field.kind !== 'checkbox' && typeof value === 'string') edits.push({ name: field.name, kind: field.kind, value })
   }
+  const hasEdits = edits.length > 0
+  useLayoutEffect(() => { dirty.current = hasEdits }, [hasEdits])
   function update(name: string, value: FieldValue) {
     setValues(previous => new Map(previous).set(name, value))
     setFocused(name)
@@ -177,7 +257,7 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
     control?.focus()
   }
 
-  const canSave = !previewPending && errors.size === 0 && (flat ? flattenEligible : edits.length > 0)
+  const canSave = !checkingReplacement && !previewPending && errors.size === 0 && (flat ? flattenEligible : edits.length > 0)
 
   function run() {
     if (!selected || !canSave) return
@@ -218,64 +298,75 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
     </header>
     <p className="panel-hint" role="note">For existing PDF form fields only. Scans, signed or locked PDFs, XFA and scripted forms are not supported. This tool does not sign the output.</p>
     {phase === 'configure' ? <>
-      <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles}/>
+      <FileSelection expected="pdf" multiple={false} files={files} pickerButtonRef={picker}
+        pdfNotice="Your PDF is processed on your device. Keep your original; Prepare PDF creates a new copy."
+        compactSingle={selected && canShowForm ? { file: selected, onSelectionStart: clearReplacement } : undefined}
+        onChange={selected && canShowForm ? next => void pickReplacement(next) : changeFiles}/>
+      {checkingReplacement ? <p role="status">Checking the replacement form…</p> : null}
+      {replacementError ? <p className="file-error" role="alert">{replacementError} Your current form is still open.</p> : null}
+      {replacement ? <ReplaceConfirmation filename={replacement.file.displayName}
+        onKeep={() => { clearReplacement(); picker.current?.focus() }}
+        onReplace={() => { changeFiles([replacement.file], replacement.fields); picker.current?.focus() }}/> : null}
       {selected && !inspected ? <p role="status">Reading form fields…</p> : null}
       {inspected?.error ? <FailurePanel error={toolError('E-CONFIG-01', inspected.error, 'retry-file')} onRetry={reset} onReset={reset}/> : null}
       {inspected?.fields && !canShowForm ? <p role="alert">This PDF has no supported editable form fields. Choose a different file.</p> : null}
-      {selected && canShowForm ? <div className="forms-layout">
-        <section className="panel forms-fields" aria-label="Form fields" ref={panel}>
-          <h2 className="panel-title">Form fields</h2>
-          <p className="panel-hint">Only the fields you change will be updated. Check the saved copy before sharing it.</p>
-          {inspected?.fields && inspected.fields.length > fields.length ? <p className="panel-hint">Read-only and unsupported controls are not editable here.</p> : null}
-          {!fields.length ? <p className="panel-hint">This form has no editable fields. You can still flatten its existing appearances.</p> : null}
-          {fields.map((field, i) => {
-            const value = valueOf(field), label = displayLabel(field.name), error = errors.get(field.name)
-            const hintId = `form-field-error-${i}`
-            return <div key={field.name} className="forms-field" data-form-index={i} onFocus={() => setFocused(field.name)}>
-              {field.kind === 'text' ? <label>{label} <input type="text" value={String(value ?? '')}
-                maxLength={field.maxLength} aria-invalid={Boolean(error)} aria-describedby={error ? hintId : undefined}
-                onChange={event => update(field.name, event.target.value)}/></label>
-              : field.kind === 'checkbox' ? <label><input type="checkbox" checked={Boolean(value)}
-                onChange={event => update(field.name, event.target.checked)}/> {label}</label>
-              : field.kind === 'radio' ? <fieldset><legend>{label}</legend>
-                  {field.options.map(choice => <label key={choice.value}><input type="radio" name={`acroform-radio-${i}`}
-                    checked={value === choice.value} onChange={() => update(field.name, choice.value)}/> {displayLabel(choice.label)}</label>)}
-                </fieldset>
-              : <label>{label} <select value={String(field.options.findIndex(choice => choice.value === value))}
-                  onChange={event => { const choice = field.options[Number(event.target.value)]; if (choice) update(field.name, choice.value) }}>
-                  <option value="-1" disabled>Choose an option</option>
-                  {field.options.map((choice, index) => <option key={choice.value} value={index}>{displayLabel(choice.label)}</option>)}
-                </select></label>}
-              {error ? <p className="panel-hint" id={hintId}>{error}</p> : null}
-            </div>
-          })}
-        </section>
-        <section className="panel forms-preview" aria-label="Original form preview">
+      <div className="forms-layout">
+        <div className="forms-edit-column">
+        {selected && canShowForm ? <section className="panel forms-fields" aria-label="Form fields" ref={panel}>
+            <h2 className="panel-title">Form fields</h2>
+            <p className="panel-hint">Only the fields you change will be updated. Check the saved copy before sharing it.</p>
+            {inspected?.fields && inspected.fields.length > fields.length ? <p className="panel-hint">Read-only and unsupported controls are not editable here.</p> : null}
+            {!fields.length ? <p className="panel-hint">This form has no editable fields. You can still flatten its existing appearances.</p> : null}
+            {fields.map((field, i) => {
+              const value = valueOf(field), label = displayLabel(field.name), error = errors.get(field.name)
+              const hintId = `form-field-error-${i}`
+              return <div key={field.name} className="forms-field" data-form-index={i} onFocus={() => setFocused(field.name)}>
+                {field.kind === 'text' ? <label>{label} <input type="text" value={String(value ?? '')}
+                  maxLength={field.maxLength} aria-invalid={Boolean(error)} aria-describedby={error ? hintId : undefined}
+                  onChange={event => update(field.name, event.target.value)}/></label>
+                : field.kind === 'checkbox' ? <label><input type="checkbox" checked={Boolean(value)}
+                  onChange={event => update(field.name, event.target.checked)}/> {label}</label>
+                : field.kind === 'radio' ? <fieldset><legend>{label}</legend>
+                    {field.options.map(choice => <label key={choice.value}><input type="radio" name={`acroform-radio-${i}`}
+                      checked={value === choice.value} onChange={() => update(field.name, choice.value)}/> {displayLabel(choice.label)}</label>)}
+                  </fieldset>
+                : <label>{label} <select value={String(field.options.findIndex(choice => choice.value === value))}
+                    onChange={event => { const choice = field.options[Number(event.target.value)]; if (choice) update(field.name, choice.value) }}>
+                    <option value="-1" disabled>Choose an option</option>
+                    {field.options.map((choice, index) => <option key={choice.value} value={index}>{displayLabel(choice.label)}</option>)}
+                  </select></label>}
+                {error ? <p className="panel-hint" id={hintId}>{error}</p> : null}
+              </div>
+            })}
+          </section> : null}
+          {selected && canShowForm ? <fieldset className="panel forms-output forms-field" aria-describedby="form-output-help">
+            <legend className="panel-title">Output format</legend>
+            <label><input type="radio" name="form-output" checked={!flat} onChange={() => setMode('interactive')}/> Keep form fields interactive</label>
+            <label><input type="radio" name="form-output" checked={flat} disabled={!flattenEligible}
+              onChange={() => setMode('flattened')}/> Flatten form fields</label>
+            <p className="panel-hint" id="form-output-help">{flattenEligible
+              ? 'Flattening turns visible form answers into page content. The copy is not locked. Forms with other annotations or unverifiable appearances cannot be flattened.'
+              : 'This form has a control that cannot be flattened. Supported fields can still be saved in an interactive copy.'}</p>
+          </fieldset> : null}
+          <PreviewPanel title={flat ? 'Prepare a flattened copy' : 'Prepare an interactive copy'} summary={edits.length ? `${edits.length} changed field${edits.length === 1 ? '' : 's'}. The original is unchanged.` : flat ? 'Turn the existing form appearances into page content. The original is unchanged.' : 'Fill one or more fields before preparing a new copy.'}
+            actionLabel="Prepare PDF" onConfirm={run} onCancel={onExit} disabled={!canSave}
+            disabledReason={errors.size ? 'Correct the highlighted fields before preparing the PDF.'
+              : checkingReplacement ? 'Waiting for the replacement check.'
+              : canShowForm && previewPending ? 'Waiting for the preview to settle.'
+              : flat ? 'Every form field must have a supported appearance.' : 'At least one changed field is required.'}/>
+        </div>
+        {selected && canShowForm ? <section className="panel forms-preview" aria-label="Original form preview">
           <h2 className="panel-title">Original form preview</h2>
           <p className="panel-hint">Select an outlined field to jump to its control. Your edits appear in the field list and saved copy.</p>
           {pages > 1 ? <label>Preview page <select value={page} onChange={event => { setPreviewPending(true); setPage(Number(event.target.value)) }}>
             {Array.from({ length: pages }, (_, i) => <option key={i} value={i + 1}>Page {i + 1}</option>)}
           </select></label> : null}
           <FormPagePreview key={`${selected.id}:${page}`} file={selected} number={page} fields={fieldMap} onSelect={focusField} onPages={setPages} onSettled={setPreviewPending} focused={focused}/>
-        </section>
-      </div> : null}
-      {selected && canShowForm ? <fieldset className="panel forms-output forms-field" aria-describedby="form-output-help">
-        <legend className="panel-title">Output format</legend>
-        <label><input type="radio" name="form-output" checked={!flat} onChange={() => setMode('interactive')}/> Keep form fields interactive</label>
-        <label><input type="radio" name="form-output" checked={flat} disabled={!flattenEligible}
-          onChange={() => setMode('flattened')}/> Flatten form fields</label>
-        <p className="panel-hint" id="form-output-help">{flattenEligible
-          ? 'Flattening turns visible form answers into page content. The copy is not locked. Forms with other annotations or unverifiable appearances cannot be flattened.'
-          : 'This form has a control that cannot be flattened. Supported fields can still be saved in an interactive copy.'}</p>
-      </fieldset> : null}
-      <PreviewPanel title={flat ? 'Save a flattened copy' : 'Save an interactive copy'} summary={edits.length ? `${edits.length} changed field${edits.length === 1 ? '' : 's'}. The original is unchanged.` : flat ? 'Save the existing form appearances as page content. The original is unchanged.' : 'Fill one or more fields before saving a new copy.'}
-        actionLabel={flat ? 'Save flattened PDF' : 'Save filled PDF'} onConfirm={run} onCancel={onExit} disabled={!canSave}
-        disabledReason={errors.size ? 'Correct the highlighted fields before saving.'
-          : canShowForm && previewPending ? 'Waiting for the preview to settle.'
-          : flat ? 'Every form field must have a supported appearance.' : 'At least one changed field is required.'}/>
+        </section> : null}
+      </div>
     </> : null}
     {phase === 'processing' ? <ProcessingPanel label={flat ? "Flattening PDF form" : "Filling PDF form"} progress={progress} onCancel={() => job.current?.cancel()}/> : null}
-    {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={adjust} retryLabel="Adjust fields" onReset={reset} onContinue={onExit}/> : null}
+    {phase === 'result' && result ? <ResultPanel singlePdf outputs={[result]} onDownload={download} onRetry={adjust} retryLabel="Adjust fields" onReset={reset} onContinue={onExit}/> : null}
     {phase === 'failed' && failure ? <FailurePanel error={failure} onRetry={adjust} onReset={reset}/> : null}
     {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust}/> : null}
   </div>
