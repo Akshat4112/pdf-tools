@@ -104,11 +104,11 @@ test('can draw, undo, and cancel a local signature without retaining a draft', a
   await add.click()
   await method.check()
   const pad = page.getByRole('img',{name:'Signature drawing pad',exact:true})
-  await pad.scrollIntoViewIfNeeded()
-  const box = (await pad.boundingBox())!
-  const start = {x: box.x + box.width*.3, y: box.y + box.height*.45}
-  const end = {x: box.x + box.width*.55, y: box.y + box.height*.6}
   const drawStroke = async () => {
+    await pad.scrollIntoViewIfNeeded()
+    const box = (await pad.boundingBox())!
+    const start = {x: box.x + box.width*.3, y: box.y + box.height*.45}
+    const end = {x: box.x + box.width*.55, y: box.y + box.height*.6}
     if (testInfo.project.use.hasTouch) {
       const session = await page.context().newCDPSession(page)
       try {
