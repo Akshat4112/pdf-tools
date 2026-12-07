@@ -51,3 +51,13 @@ test('PT-REL-001: public text never asks for document upload and external links 
     }
   }
 })
+
+test('R2 help links open only the available editor, form and signing routes', async ({ page }) => {
+  for (const [label, route] of [['Edit PDF','edit-pdf'], ['Fill PDF Forms','fill-forms'], ['Sign PDF visually','sign-pdf']] as const) {
+    await page.goto('help/')
+    await page.locator('.public-info').getByRole('link',{name:label,exact:true}).click()
+    await expect(page.locator('h1')).toHaveText(label)
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://akshat4112.github.io/pdf-tools/'+route+'/')
+    await expect(page.getByRole('region',{name:label+' guide',exact:true})).toBeVisible()
+  }
+})

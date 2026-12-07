@@ -92,3 +92,47 @@ test('declines a structural digital signature indicator before placing a mark', 
   await expect(page.getByRole('alert')).toContainText('rewriting could invalidate its digital signature')
   await expect(page.getByRole('button',{name:'Add visual signature',exact:true})).toHaveCount(0)
 })
+
+test('can draw, undo, and cancel a local signature without retaining a draft', async ({ page }, testInfo) => {
+  const d = await PDFDocument.create()
+  d.addPage([300,400])
+  await page.goto('sign-pdf/')
+  await page.locator('input[type=file]').setInputFiles({name:'draw-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(await d.save())})
+  const add = page.getByRole('button',{name:'Add visual signature',exact:true})
+  const method = page.getByRole('radio',{name:'Draw',exact:true})
+  const preview = page.getByRole('button',{name:'Create preview',exact:true})
+  await add.click()
+  await method.check()
+  const pad = page.getByRole('img',{name:'Signature drawing pad',exact:true})
+  await pad.scrollIntoViewIfNeeded()
+  const box = (await pad.boundingBox())!
+  const start = {x: box.x + box.width*.3, y: box.y + box.height*.45}
+  const end = {x: box.x + box.width*.55, y: box.y + box.height*.6}
+  const drawStroke = async () => {
+    if (testInfo.project.use.hasTouch) {
+      const session = await page.context().newCDPSession(page)
+      try {
+        await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]})
+        await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[end]})
+        await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      } finally { await session.detach() }
+    } else {
+      await page.mouse.move(start.x,start.y); await page.mouse.down()
+      await page.mouse.move(end.x,end.y,{steps:4}); await page.mouse.up()
+    }
+  }
+  await drawStroke()
+  const undo = page.getByRole('button',{name:'Undo stroke',exact:true})
+  await expect(undo).toBeEnabled()
+  await undo.click()
+  await expect(undo).toBeDisabled()
+  await drawStroke()
+  await preview.click()
+  await expect(page.getByRole('img',{name:'Preview of your visual signature'})).toBeVisible()
+  await page.getByRole('region',{name:'Create a visual signature'}).getByRole('button',{name:'Cancel',exact:true}).click()
+  await expect(add).toBeFocused()
+  await add.click()
+  await method.check()
+  await expect(undo).toBeDisabled()
+  await expect(page.getByRole('img',{name:'Preview of your visual signature'})).toHaveCount(0)
+})
