@@ -1,4 +1,5 @@
-import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import type { PDFDocument, PDFObject, PDFRef } from 'pdf-lib'
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { openDocument } from '../engines/pdfjs'
 import { loadWritable } from '../engines/pdflib'
 import { CancelledError, runJob, type JobEvents } from '../jobs/orchestrator'
@@ -14,6 +15,8 @@ export const METADATA_INSPECT_ONLY = 'This PDF is inspection only. Editing requi
 export interface MetadataEditInput extends DocumentInfoInput {
   title?: string
   author?: string
+  removeTitle?: boolean
+  removeAuthor?: boolean
 }
 
 export function canEditDocumentMetadata(report: DocumentInfo): boolean {
@@ -32,7 +35,59 @@ function normalize(value: string | undefined): string | undefined {
 }
 
 type MetadataReader = Awaited<ReturnType<typeof openDocument>> & Pick<PDFDocumentProxy,'getMetadata'|'getSignatures'>
+type PdfLib = typeof import('pdf-lib')
+type InfoKey = 'Title' | 'Author'
 const PRESERVED_FIELDS = ['Subject', 'Keywords', 'Creator', 'Producer', 'CreationDate', 'ModDate'] as const
+
+/**
+ * pdf-lib writes all context objects, including otherwise unreachable values.
+ * Remove only the selected Info keys and their exclusive indirect strings.
+ * A shared value or shared Info dictionary is not safe to change.
+ */
+function removeInfoFields(doc: PDFDocument, keys: readonly InfoKey[], lib: PdfLib, check: () => void): PDFRef[] {
+  const { PDFName, PDFRef, PDFDict, PDFArray, PDFStream, PDFString, PDFHexString, PDFInvalidObject } = lib
+  const { context } = doc
+  const { Info: infoObject, ...rest } = context.trailerInfo
+  if (!infoObject) return []
+  const unsupported = () => toolError('E-CONFIG-01', 'This PDF uses shared or unsupported metadata references. No copy was prepared.', 'retry-file')
+  const info = context.lookup(infoObject)
+  if (!(info instanceof PDFDict)) throw unsupported()
+  const removed = new Set<PDFRef>()
+  for (const key of keys) {
+    const name = PDFName.of(key), value = info.get(name, true)
+    if (!value) continue
+    const resolved = context.lookup(value)
+    if (!(resolved instanceof PDFString || resolved instanceof PDFHexString || resolved === lib.PDFNull)) throw unsupported()
+    if (value instanceof PDFRef) removed.add(value)
+    info.delete(name)
+  }
+  const watched = new Set(removed)
+  if (infoObject instanceof PDFRef) watched.add(infoObject)
+  const seen = new Set<PDFObject>()
+  const pending: PDFObject[] = []
+  for (const value of Object.values(rest)) if (value) pending.push(value)
+  pending.push(info)
+  for (const [,value] of context.enumerateIndirectObjects()) pending.push(value)
+  while (pending.length && watched.size) {
+    check()
+    const value = pending.pop()!
+    if (seen.has(value)) continue
+    seen.add(value)
+    if (value instanceof PDFInvalidObject) throw unsupported()
+    if (value instanceof PDFRef) {
+      if (watched.has(value)) throw unsupported()
+      // The referenced object is already in the enumerated context.
+    } else if (value instanceof PDFDict) {
+      for (const [,child] of value.entries()) pending.push(child)
+    } else if (value instanceof PDFArray) {
+      for (let i = 0; i < value.size(); i++) pending.push(value.get(i))
+    } else if (value instanceof PDFStream) {
+      pending.push(value.dict)
+    }
+  }
+  for (const ref of removed) context.delete(ref)
+  return [...removed]
+}
 
 async function abortable<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
   let rejectAbort: (error: CancelledError) => void = () => {}
@@ -47,8 +102,14 @@ async function abortable<T>(pending: Promise<T>, signal: AbortSignal): Promise<T
 export function startDocumentMetadataEdit(input: MetadataEditInput, events: JobEvents = {}) {
   return runJob('doc-info-edit', { ...input, file: { ...input.file } }, async (request, ctx): Promise<VerifiedOutput> => {
     const title = normalize(request.title), author = normalize(request.author)
-    if (title === undefined && author === undefined) {
-      throw toolError('E-CONFIG-01', 'Enter a new title or author before preparing a copy.', 'fix-field')
+    const removals: InfoKey[] = []
+    if (request.removeTitle) removals.push('Title')
+    if (request.removeAuthor) removals.push('Author')
+    if ((request.removeTitle && title !== undefined) || (request.removeAuthor && author !== undefined)) {
+      throw toolError('E-CONFIG-01', 'Choose either a new value or Remove for each metadata field.', 'fix-field')
+    }
+    if (title === undefined && author === undefined && !removals.length) {
+      throw toolError('E-CONFIG-01', 'Enter a new title or author, or select a field to remove.', 'fix-field')
     }
     const file = validateFile(request.file.displayName, request.file.bytes, 'pdf')
     const check = () => { if (ctx.isCancelled()) throw new CancelledError() }
@@ -67,7 +128,16 @@ export function startDocumentMetadataEdit(input: MetadataEditInput, events: JobE
           if (output) throw toolError('E-OUT-01', 'The PDF copy did not pass metadata verification.', 'retry-job')
           throw toolError('E-CONFIG-01', METADATA_INSPECT_ONLY, 'retry-file')
         }
-        return { info, pages: doc.numPages }
+        const geometry: number[][] = []
+        if (removals.length) {
+          for (let i = 1; i <= doc.numPages; i++) {
+            check()
+            const page = await abortable(doc.getPage(i), controller.signal) as unknown as PDFPageProxy
+            try { geometry.push([...page.view, page.rotate, page.userUnit]) }
+            finally { page.cleanup() }
+          }
+        }
+        return { info, pages: doc.numPages, geometry }
       } finally { await doc.destroy() }
     }
 
@@ -81,10 +151,12 @@ export function startDocumentMetadataEdit(input: MetadataEditInput, events: JobE
       const writer = await loadWritable(request.file.bytes, { updateMetadata: false })
       // A malformed/undecodable catalog metadata packet may be invisible to the
       // inspector; refuse rather than create conflicting Info and XMP values.
-      const { PDFName } = await import('pdf-lib')
+      const lib = await import('pdf-lib')
+      const { PDFDocument, PDFDict, PDFName } = lib
       if (writer.catalog.has(PDFName.of('Metadata')) || writer.catalog.has(PDFName.of('Perms'))) {
         throw toolError('E-CONFIG-01', METADATA_INSPECT_ONLY, 'retry-file')
       }
+      const removed = removals.length ? removeInfoFields(writer, removals, lib, check) : []
       if (title !== undefined) writer.setTitle(title)
       if (author !== undefined) writer.setAuthor(author)
       check()
@@ -93,13 +165,24 @@ export function startDocumentMetadataEdit(input: MetadataEditInput, events: JobE
       const stem = readableOutputStem(file.displayName, 'document')
       const result = await verifyOutput({ name: `${stem}-metadata.pdf`, mimeType: 'application/pdf', bytes, expectedPages: source.pages })
       const roundtrip = await inspect(bytes, true)
+      const verificationError = () => toolError('E-OUT-01', 'The PDF copy did not pass metadata verification.', 'retry-job')
+      if (removals.length) {
+        try {
+          const output = await PDFDocument.load(bytes, { updateMetadata: false })
+          const info = output.context.lookup(output.context.trailerInfo.Info)
+          if (info && !(info instanceof PDFDict)) throw verificationError()
+          if (removals.some(key => info?.get(PDFName.of(key), true) !== undefined)
+            || removed.some(ref => output.context.lookup(ref) !== undefined)) throw verificationError()
+        } catch { throw verificationError() }
+      }
       if (
         roundtrip.pages !== source.pages
-        || roundtrip.info.Title !== (title ?? source.info.Title)
-        || roundtrip.info.Author !== (author ?? source.info.Author)
+        || roundtrip.info.Title !== (request.removeTitle ? undefined : title ?? source.info.Title)
+        || roundtrip.info.Author !== (request.removeAuthor ? undefined : author ?? source.info.Author)
+        || roundtrip.geometry.some((page, i) => page.some((value, j) => value !== source.geometry[i]?.[j]))
         || PRESERVED_FIELDS.some(key => roundtrip.info[key] !== source.info[key])
       ) {
-        throw toolError('E-OUT-01', 'The PDF copy did not pass metadata verification.', 'retry-job')
+        throw verificationError()
       }
       check()
       return result

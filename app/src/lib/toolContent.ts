@@ -202,7 +202,7 @@ export const TOOL_CONTENT = {
     "steps": [
       "Choose a PDF and select Inspect PDF.",
       "Review the summary, metadata and document indicators.",
-      "Browse the page-dimension table or enter a new title or author if the PDF is eligible."
+      "Browse the page-dimension table or change or remove the title or author on eligible PDFs."
     ],
     "formats": "One PDF in; an on-screen report and optional title/author edit in a new PDF copy. Editing is not full sanitization.",
     "limit": "Up to 50 MiB and 300 pages for normal inspection. Password-protected files show a limited report. Encrypted PDFs and documents with signature indicators or document-level XMP are inspection only. Password entry and certificate validation are not supported.",
@@ -211,6 +211,22 @@ export const TOOL_CONTENT = {
       "question": "Do metadata and signature indicators prove authenticity?",
       "answer": "No. Supplied metadata may be inaccurate or incomplete. A signature indicator is not cryptographic validation of identity, certificate trust or document integrity."
     }
+  },
+  'fill-forms': {
+    intro: 'Fill existing PDF fields locally. Save an interactive or flattened copy.',
+    steps: ['Open a PDF with supported form fields.', 'Choose an outlined preview widget or use the named field list. Edit the values you want to change.', 'Choose an output, download it and check the answers.'],
+    formats: 'Unsigned AcroForms in; interactive or flattened PDF out.',
+    limit: 'Up to 50 MiB and 300 pages, plus limits on field count, widget count and supported characters. Scans, XFA, scripts and locked or signed PDFs are not supported.',
+    example: 'Enter a fictitious name. Reopen the copy to check the result.',
+    faq: { question: 'Does flattening lock the PDF?', answer: 'No. It removes form controls but does not prevent PDF editing. The original is unchanged.' },
+  },
+  'resize-pages': {
+    intro: 'Change PDF page sizes, add space at the edges or insert a blank page in a new copy.',
+    steps: ['Open a PDF and choose Resize, Add margins or Insert blank page.', 'Enter dimensions in points, choose pages or an insertion position and check the preview.', 'Download the new PDF and reopen it to check the layout.'],
+    formats: 'PDF in, PDF out. Encrypted, tagged and digitally signed files are not supported.',
+    limit: 'Up to 50 MiB, 300 pages and 14,400 pt per output edge. Page resize rejects interactive objects on the pages being changed.',
+    example: 'To keep content size and add space above page 2, choose Add margins and Selected pages. Enter page 2 and a 24 pt top margin.',
+    faq: { question: 'Does resizing distort the contents?', answer: 'No. Scale to fit preserves the aspect ratio; Keep current size centers contents without changing their size and requires a large enough canvas.' },
   },
   crop: {
     intro: 'Crop PDF changes the visible edges of selected pages. It saves a new copy and leaves the original alone.',
