@@ -227,6 +227,13 @@ export default defineConfig({
   plugins: [react(), copyPdfjsAssets(), prerenderRoutes()],
   build: {
     manifest: true,
+    modulePreload: {
+      // The Print workspace is opt-in. Let its dependency imports load on
+      // demand rather than embedding their preload list in the shell. Keep CSS
+      // preloads so a future stylesheet does not flash unstyled.
+      resolveDependencies: (url, deps, { hostType }) =>
+        hostType === 'js' && /(?:^|\/)PrintTool-[^/]+\.js$/.test(url) ? deps.filter(dep => dep.endsWith('.css')) : deps,
+    },
     sourcemap: false,
   },
 })
