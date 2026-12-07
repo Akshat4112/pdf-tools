@@ -88,12 +88,26 @@ export const GERMAN_PDF_TO_JPG_COPY: GermanToolSeoCopy = {
 }
 
 export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
+  'print-layout': {
+    title: 'PDF-Seiten pro Blatt — PDF Tools',
+    heading: 'PDF-Seiten pro Druckblatt anordnen',
+    description: 'Ordne zwei oder vier PDF-Seiten pro Druckblatt an und erstelle eine neue Datei direkt im Browser.',
+    steps: ['Eine statische PDF von deinem Gerät öffnen.', 'Layout, Papiergröße und Ausrichtung wählen.', 'Die neue Datei herunterladen und prüfen.'],
+    limitation: 'Das Werkzeug ist auf Englisch verfügbar; Formularfelder, Links und Broschürendruck werden nicht unterstützt.',
+  },
   'fill-forms': {
     title: 'PDF-Formulare ausfüllen — PDF Tools',
     heading: 'PDF-Formulare direkt im Browser ausfüllen',
     description: 'Fülle vorhandene Formularfelder in deiner PDF-Datei aus und speichere eine bearbeitbare Kopie direkt im Browser.',
     steps: ['Öffne eine PDF mit unterstützten Formularfeldern.', 'Bearbeite die gewünschten Felder in der Liste.', 'Lade eine Kopie herunter und prüfe die Änderungen.'],
     limitation: 'Gesperrte und signierte Dateien sowie XFA- und Skriptformulare werden nicht unterstützt.',
+  },
+  'resize-pages': {
+    title: 'PDF-Seitengröße ändern — PDF Tools',
+    heading: 'PDF-Format und Seitenränder anpassen',
+    description: 'Ändere das PDF-Seitenformat, füge Ränder hinzu oder setze eine leere Seite ein und speichere eine neue Kopie.',
+    steps: ['PDF öffnen und die gewünschte Funktion auswählen.', 'Abmessungen, Seiten oder Position angeben und Vorschau prüfen.', 'Neue PDF-Kopie herunterladen.'],
+    limitation: 'Die Größenänderung unterstützt keine bearbeiteten Seiten mit Formularfeldern oder Anmerkungen.',
   },
   crop: {
     title: 'PDF-Seiten zuschneiden — PDF Tools',

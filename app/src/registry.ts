@@ -17,7 +17,7 @@
 export type ToolId =
   | 'merge' | 'split' | 'rotate' | 'delete-pages' | 'extract-pages'
   | 'organize' | 'images-to-pdf' | 'pdf-to-jpg' | 'pdf-to-png'
-  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'fill-forms'
+  | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'fill-forms' | 'resize-pages' | 'print-layout'
 
 export type EngineId = 'pdfjs' | 'pdflib' | 'zip' | 'fflate'
 
@@ -209,10 +209,23 @@ export const TOOLS: readonly ToolDefinition[] = [
     readOnly: false, route: '/fill-forms', category: 'markup', implemented: true,
   },
   {
+    id: 'resize-pages', featureId: 'PT-FT-022', title: 'Resize PDF Pages',
+    description: 'Resize pages, add margins or insert blanks in your browser.',
+    acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
+    readOnly: false, route: '/resize-pages', category: 'organize',
+    implemented: true,
+  },
+  {
     id: 'crop', featureId: 'PT-EDIT-009', title: 'Crop PDF',
     description: 'Trim visible margins on selected PDF pages.',
     acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
     readOnly: false, route: '/crop', category: 'organize', implemented: true,
+  },
+  {
+    id: 'print-layout', featureId: 'GH-337', title: 'Pages per Sheet',
+    description: 'Fit 2 or 4 PDF pages per sheet in your browser.',
+    acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
+    readOnly: false, route: '/print-layout', category: 'organize', implemented: true,
   },
 ] as const
 

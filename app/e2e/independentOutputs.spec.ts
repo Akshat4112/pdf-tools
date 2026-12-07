@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { TOOLS } from '../src/registry'
 
-const actions: Record<string,string> = {'fill-forms':'Save filled PDF',crop:'Crop PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
+const actions: Record<string,string> = {'fill-forms':'Save filled PDF',crop:'Crop PDF','resize-pages':'Create PDF','print-layout':'Create printable PDF',merge:'Merge PDFs',split:'Split PDF',rotate:'Create rotated copy',organize:'Create organized copy','extract-pages':'Extract pages','delete-pages':'Create copy without selected pages','images-to-pdf':'Create PDF','pdf-to-jpg':'Create images','pdf-to-png':'Create images','page-numbers':'Apply page numbers',watermark:'Apply watermark','pdf-to-text':'Export text'}
 async function source(form = false) {
   const doc=await PDFDocument.create(), font=await doc.embedFont(StandardFonts.Courier)
   doc.setTitle('Independent QA source')
@@ -103,6 +103,16 @@ for(const tool of TOOLS.filter(t=>t.implemented)) test(`independent output: ${to
     if(route==='fill-forms') {
       await page.getByRole('textbox',{name:'Name',exact:true}).fill('Mara Muster')
       output={file:'output.pdf',kind:'pdf',pages:3,rotations:[0,90,0],page_text_markers:['PAGE-1','PAGE-2','PAGE-3']}
+    }
+    if(route==='resize-pages') {
+      await page.getByRole('combobox',{name:'Operation',exact:true}).selectOption('blank')
+      await page.getByLabel('Width (pt)',{exact:true}).fill('300')
+      await page.getByLabel('Height (pt)',{exact:true}).fill('400')
+      output={file:'output.pdf',kind:'pdf',pages:4,page_sizes_pt:[[300,400],[400,300],[300,400],[300,400]],rotations:[0,90,0,0]}
+    }
+    if(route==='print-layout') {
+      await page.getByRole('combobox',{name:'Paper size',exact:true}).selectOption('letter')
+      output={file:'output.pdf',kind:'pdf',pages:2,page_sizes_pt:[[612,792],[612,792]],rotations:[0,0],page_required_text:[['PAGE-1','PAGE-2'],['PAGE-3']]}
     }
     if(route==='crop') {
       await page.getByLabel('Top margin (pt)',{exact:true}).fill('10')

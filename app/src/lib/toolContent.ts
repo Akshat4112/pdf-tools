@@ -202,7 +202,7 @@ export const TOOL_CONTENT = {
     "steps": [
       "Choose a PDF and select Inspect PDF.",
       "Review the summary, metadata and document indicators.",
-      "Browse the page-dimension table or enter a new title or author if the PDF is eligible."
+      "Browse the page-dimension table or change or remove the title or author on eligible PDFs."
     ],
     "formats": "One PDF in; an on-screen report and optional title/author edit in a new PDF copy. Editing is not full sanitization.",
     "limit": "Up to 50 MiB and 300 pages for normal inspection. Password-protected files show a limited report. Encrypted PDFs and documents with signature indicators or document-level XMP are inspection only. Password entry and certificate validation are not supported.",
@@ -219,6 +219,22 @@ export const TOOL_CONTENT = {
     limit: 'Up to 50 MiB and 300 pages, plus limits on field count, widget count and supported characters. Scans, XFA, scripts and locked or signed PDFs are not supported.',
     example: 'Enter a fictitious name. Reopen the copy to check the result.',
     faq: { question: 'Does flattening lock the PDF?', answer: 'No. It removes form controls but does not prevent PDF editing. The original is unchanged.' },
+  },
+  'resize-pages': {
+    intro: 'Change PDF page sizes, add space at the edges or insert a blank page in a new copy.',
+    steps: ['Open a PDF and choose Resize, Add margins or Insert blank page.', 'Enter dimensions in points, choose pages or an insertion position and check the preview.', 'Download the new PDF and reopen it to check the layout.'],
+    formats: 'PDF in, PDF out. Encrypted, tagged and digitally signed files are not supported.',
+    limit: 'Up to 50 MiB, 300 pages and 14,400 pt per output edge. Page resize rejects interactive objects on the pages being changed.',
+    example: 'To keep content size and add space above page 2, choose Add margins and Selected pages. Enter page 2 and a 24 pt top margin.',
+    faq: { question: 'Does resizing distort the contents?', answer: 'No. Scale to fit preserves the aspect ratio; Keep current size centers contents without changing their size and requires a large enough canvas.' },
+  },
+  'print-layout': {
+    intro: 'Arrange two or four PDF pages on one A4 or US Letter sheet for printing.',
+    steps: ['Choose a static PDF.', 'Select pages per sheet, stock, orientation and margin. Preview the page order and placement.', 'Create and download a printable PDF. Check the paper size and use actual size in your print dialog.'],
+    formats: 'A new PDF from static pages. Forms, annotations, layers, page transparency groups and detected digital signatures are unsupported. Bookmarks and metadata are not copied.',
+    limit: 'Up to 50 MiB and 300 pages. Paper margins can be from 0 to 144 points and the slot gap is 12 points.',
+    example: 'A five-page PDF at 4-up makes two sheets. Pages 1 to 4 fill the first sheet left to right, top to bottom. Page 5 occupies just the first slot on the last sheet.',
+    faq: { question: 'Does this make a folded booklet?', answer: 'No. The output follows the source page order; it does not rearrange pages for folding or apply any duplex settings.' },
   },
   crop: {
     intro: 'Crop PDF changes the visible edges of selected pages. It saves a new copy and leaves the original alone.',
