@@ -6,18 +6,19 @@ import { escapeHtml } from './pageMetadata.ts'
 export function germanSplitArticleHtml(): string {
   return germanToolLandingHtml({ id: 'split', route: '/split' }, GERMAN_SPLIT_COPY, { includeHeader: false }) + `
   <section aria-labelledby="split-modes-de">
-    <h2 id="split-modes-de">Drei Arten der Aufteilung</h2>
+    <h2 id="split-modes-de">Vier Arten der Aufteilung</h2>
     <ul>
       <li><strong>Eigene Seitenbereiche:</strong> Gib mindestens zwei durch Kommas getrennte Bereiche ein, zum Beispiel 3-4, 1-2. Jeder Bereich erzeugt eine PDF-Datei in der angegebenen Reihenfolge. Nicht gewählte Seiten werden nicht übernommen. Bereiche dürfen sich überschneiden; dieselbe Seite kann daher in mehreren Teilen vorkommen.</li>
       <li><strong>Alle N Seiten:</strong> Lege eine positive ganze Seitenzahl pro Datei fest. Das gesamte Dokument wird aufgeteilt; der letzte Teil kann kürzer sein.</li>
       <li><strong>Eine Datei pro Seite:</strong> Jede Seite wird zu einer eigenen PDF-Datei.</li>
+      <li><strong>Ungerade und gerade Seiten:</strong> Die physische Position ab Seite 1 bestimmt den Teil, unabhängig von gedruckten Seitenzahlen. Jede Gruppe behält ihre Reihenfolge. Bei einem einseitigen Dokument enthält die ZIP-Datei nur den Teil mit ungeraden Seiten.</li>
     </ul>
     <p>Prüfe die Vorschau und die Seiten jedes Teils vor dem Start. Für nur eine Seite oder einen einzelnen Bereich nutze <a href="/pdf-tools/de/extract-pages/">PDF-Seiten extrahieren</a>. Seitenzahlen beginnen bei 1. Rückwärtsbereiche und Seiten außerhalb des Dokuments sind ungültig.</p>
   </section>
   <section aria-labelledby="split-formats-de">
     <h2 id="split-formats-de">Formate, Download und Grenzen</h2>
     <p>Wähle eine PDF-Datei mit höchstens 50 MiB und 300 Seiten. Es entstehen höchstens 300 PDF-Teile. Passwortgeschützte oder verschlüsselte Dateien werden nicht entsperrt.</p>
-    <p>Die Teile werden in einer ZIP-Datei heruntergeladen. Entpacke sie auf deinem Gerät und prüfe jede PDF-Datei vor der weiteren Verwendung. Die Originaldatei bleibt unverändert. Nummerierte Dateinamen zeigen die Reihenfolge der Teile an.</p>
+    <p>Die Teile werden in einer ZIP-Datei heruntergeladen. Entpacke sie auf deinem Gerät und prüfe jede PDF-Datei vor der weiteren Verwendung. Die Originaldatei bleibt unverändert. Dateinamen zeigen die Reihenfolge der Teile oder die Gruppe mit geraden bzw. ungeraden Seiten an.</p>
   </section>
   <section aria-labelledby="split-example-de">
     <h2 id="split-example-de">Ein einfaches Beispiel</h2>
