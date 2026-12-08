@@ -20,9 +20,7 @@ Each inspection owns a cancellable PDF.js worker. The cancellation monitor start
 
 ## Optional title/author copy (partial PT-EDIT-013)
 
-The editor only updates the selected Info title/author values. Blank fields retain their old values; the original PDF is never rewritten. It requires a readable PDF with no reported encryption, digital signatures or document-level XMP; the writer also blocks a catalog metadata or permissions entry. Before download, PDF.js independently verifies page count, the updated title/author and the unchanged standard Info fields. Results and download URLs are scoped to the current browser session and cleared when settings or files change.
-
-This is not metadata removal or full sanitization. Attachments, hidden data, document content and other metadata are outside the edit scope. Do not use this feature to make a document safe for publication. Known Info/XMP removal with independent object and XMP inspection remains outstanding.
+The editor changes title/author or removes selected standard Info fields from a verified copy. With supported document-level XMP, an explicit action removes the entire catalog packet before preparing a copy. The original is unchanged. Dry inspection does not write or export. See [the metadata removal scope](PT-EDIT-013-remove-title-author.md) for precise support and refusal conditions.
 
 ## Evidence
 

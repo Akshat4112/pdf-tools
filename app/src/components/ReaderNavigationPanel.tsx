@@ -14,7 +14,9 @@ export interface ReaderNavigationPanelProps {
   navigate(page: number): void
   visualRect(page: number, x: number, y: number, w: number, h: number): Promise<LinkRect>
 }
-type Mode = NavigationEdit['kind']
+type Mode = Exclude<NavigationEdit['kind'], 'move-bookmark'> | 'move-bookmark-up' | 'move-bookmark-down'
+const selectsBookmark = (mode: Mode) => mode === 'edit-bookmark' || mode === 'remove-bookmark' || mode.startsWith('move-bookmark-')
+const selectsLink = (mode: Mode) => mode === 'retarget-link' || mode === 'remove-link'
 type TargetMode = 'keep' | 'page' | 'url'
 const LIMIT = 10
 const fullPage = (page: number): NavigationTarget => ({ kind: 'page', page, view: 'Fit', args: [] })
@@ -42,6 +44,7 @@ export function ReaderNavigationPanel({ file, readerPage, navigate, visualRect }
   const saving = useRef(false)
   const titleInput = useRef<HTMLInputElement>(null)
   const targetInput = useRef<HTMLSelectElement>(null)
+  const operationInput = useRef<HTMLSelectElement>(null)
   useEffect(() => {
     const current = new AbortController(); active.current = current
     void inspectPdfNavigation(file.bytes).then(nav => {
@@ -56,8 +59,8 @@ export function ReaderNavigationPanel({ file, readerPage, navigate, visualRect }
 
   const changeMode = (next: Mode, i = 0) => {
     setMode(next); setIndex(i); setError('')
-    const existing = next === 'edit-bookmark' ? snapshot?.bookmarks[i] : next === 'retarget-link' ? snapshot?.links[i] : undefined
-    setTargetMode(existing ? 'keep' : 'page')
+    const existing = selectsBookmark(next) ? snapshot?.bookmarks[i] : selectsLink(next) ? snapshot?.links[i] : undefined
+    setTargetMode(next === 'edit-bookmark' && existing ? 'keep' : existing?.target.kind ?? 'page')
     setTargetPage(existing?.target.kind === 'page' ? String(existing.target.page) : String(readerPage))
     setTargetUrl(existing?.target.kind === 'url' ? existing.target.url : '')
     setTitle(next === 'edit-bookmark' ? snapshot?.bookmarks[i]?.title ?? '' : '')
@@ -71,6 +74,21 @@ export function ReaderNavigationPanel({ file, readerPage, navigate, visualRect }
   const validArea = [left, top, width, height].every(x => x.trim()) && bounds.every(Number.isFinite) &&
     bounds[0] >= 0 && bounds[1] >= 0 && bounds[2] > 0 && bounds[3] > 0 &&
     bounds[0] + bounds[2] <= 100 && bounds[1] + bounds[3] <= 100
+  const moves = mode === 'move-bookmark-up' || mode === 'move-bookmark-down'
+  const removes = mode === 'remove-bookmark' || mode === 'remove-link'
+  const manages = moves || removes
+  const editing = selectsBookmark(mode) || selectsLink(mode)
+  const options = selectsBookmark(mode) ? snapshot?.bookmarks : snapshot?.links
+  const selected = editing ? options?.[index] : undefined
+  const direction = mode === 'move-bookmark-up' ? 'up' : 'down'
+  const canMove = () => {
+    const bookmarks = snapshot?.bookmarks
+    if (!bookmarks?.[index]) return false
+    const step = direction === 'up' ? -1 : 1, depth = bookmarks[index].depth
+    let i = index + step
+    while (bookmarks[i]?.depth > depth) i += step
+    return bookmarks[i]?.depth === depth
+  }
   async function apply(event: FormEvent) {
     event.preventDefault()
     const current = active.current
@@ -78,18 +96,22 @@ export function ReaderNavigationPanel({ file, readerPage, navigate, visualRect }
     saving.current = true
     setBusy(true); setError(''); setStatus('Preparing a verified PDF copy…')
     try {
-      const currentTarget = mode === 'edit-bookmark' ? snapshot.bookmarks[index]?.target : mode === 'retarget-link' ? snapshot.links[index]?.target : undefined
-      const target = targetMode === 'keep' ? currentTarget : targetMode === 'page' ? fullPage(Number(targetPage)) : { kind: 'url' as const, url: targetUrl }
-      if (!target) throw new Error('Choose an existing entry or a new destination.')
       let edit: NavigationEdit
-      if (mode === 'append-bookmark') edit = { kind: mode, title, target }
-      else if (mode === 'edit-bookmark') edit = { kind: mode, index, title, target: targetMode === 'keep' ? undefined : target }
-      else if (mode === 'retarget-link') edit = { kind: mode, index, target }
+      if (mode === 'remove-bookmark' || mode === 'remove-link') edit = { kind: mode, index }
+      else if (mode === 'move-bookmark-up' || mode === 'move-bookmark-down') edit = { kind: 'move-bookmark', index, direction }
       else {
-        const page = Number(sourcePage)
-        if (!validArea || !Number.isInteger(page) || page < 1 || page > snapshot.pageCount) throw new Error('Choose a page and a link area within it.')
-        const rect = await visualRect(page, ...bounds.map(n => n / 100) as [number, number, number, number])
-        edit = { kind: mode, link: { page, rect, target } }
+        const currentTarget = mode === 'edit-bookmark' ? snapshot.bookmarks[index]?.target : mode === 'retarget-link' ? snapshot.links[index]?.target : undefined
+        const target = targetMode === 'keep' ? currentTarget : targetMode === 'page' ? fullPage(Number(targetPage)) : { kind: 'url' as const, url: targetUrl }
+        if (!target) throw new Error('Choose an existing entry or a new destination.')
+        if (mode === 'append-bookmark') edit = { kind: mode, title, target }
+        else if (mode === 'edit-bookmark') edit = { kind: mode, index, title, target: targetMode === 'keep' ? undefined : target }
+        else if (mode === 'retarget-link') edit = { kind: mode, index, target }
+        else {
+          const page = Number(sourcePage)
+          if (!validArea || !Number.isInteger(page) || page < 1 || page > snapshot.pageCount) throw new Error('Choose a page and a link area within it.')
+          const rect = await visualRect(page, ...bounds.map(n => n / 100) as [number, number, number, number])
+          edit = { kind: mode, link: { page, rect, target } }
+        }
       }
       const result = await editPdfNavigation(working.current, edit)
       await verifyPdfPageCount(result.bytes, snapshot.pageCount)
@@ -99,6 +121,13 @@ export function ReaderNavigationPanel({ file, readerPage, navigate, visualRect }
       session.addOutput(checked.name, checked.mimeType, checked.bytes)
       working.current = result.bytes
       setSnapshot(result.navigation); setVersion(v => v + 1); setStatus('Updated copy ready. The original shown in the reader has not changed.')
+      if (manages) {
+        const changed = mode === 'remove-link' ? 'links' : 'bookmarks'
+        setTab(changed)
+        setFrom(n => Math.min(n, Math.max(0, Math.floor((result.navigation[changed].length - 1) / LIMIT) * LIMIT)))
+        changeMode('append-bookmark')
+        requestAnimationFrame(() => { if (!current.signal.aborted) operationInput.current?.focus() })
+      }
     } catch (failure) {
       if (!current.signal.aborted) {
         setStatus('')
@@ -114,11 +143,9 @@ export function ReaderNavigationPanel({ file, readerPage, navigate, visualRect }
   }
   const linked = snapshot?.[tab] ?? []
   const bookmarkMode = mode === 'append-bookmark' || mode === 'edit-bookmark'
-  const editMode = mode === 'edit-bookmark' || mode === 'retarget-link'
-  const options = mode === 'edit-bookmark' ? snapshot?.bookmarks : snapshot?.links
   return <section className="reader-nav" aria-label="PDF bookmarks and links" aria-busy={busy}>
     <h2 className="panel-title">Bookmarks and links</h2>
-    <p className="panel-hint">Read or edit supported explicit PDF navigation. Web addresses are shown as text and never opened by the reader. Changes apply only to the new copy.</p>
+    <p className="panel-hint">Read or edit supported bookmarks and links. Web addresses are shown as text and never opened by the reader. Changes apply only to the new copy.</p>
     {status ? <p role="status">{status}</p> : null}
     {error ? <p role="alert">{error}</p> : null}
     {!snapshot ? null : <>
@@ -148,13 +175,17 @@ export function ReaderNavigationPanel({ file, readerPage, navigate, visualRect }
         <fieldset disabled={busy}>
           <legend>Edit the copy</legend>
           <label htmlFor="reader-nav-operation">Change</label>
-          <select id="reader-nav-operation" value={mode} onChange={e => changeMode(e.target.value as Mode)}>
+          <select id="reader-nav-operation" ref={operationInput} value={mode} onChange={e => changeMode(e.target.value as Mode)}>
             <option value="append-bookmark">Add a bookmark</option>
             <option value="edit-bookmark" disabled={!snapshot.bookmarks.length}>Edit a bookmark</option>
+            <option value="move-bookmark-up" disabled={!snapshot.bookmarks.length}>Move a bookmark up</option>
+            <option value="move-bookmark-down" disabled={!snapshot.bookmarks.length}>Move a bookmark down</option>
+            <option value="remove-bookmark" disabled={!snapshot.bookmarks.length}>Remove a bookmark</option>
             <option value="append-link">Add a rectangular link</option>
             <option value="retarget-link" disabled={!snapshot.links.length}>Change a link destination</option>
+            <option value="remove-link" disabled={!snapshot.links.length}>Remove an embedded link</option>
           </select>
-          {editMode ? <>
+          {editing ? <>
             <label htmlFor="reader-nav-item">Entry</label>
             <select id="reader-nav-item" value={index} onChange={e => changeMode(mode, Number(e.target.value))}>
               {options?.map((row, i) => <option value={i} key={i}>{i + 1}. {'title' in row ? row.title : `Page ${row.page}: ${targetLabel(row.target)}`}</option>)}
@@ -176,14 +207,19 @@ export function ReaderNavigationPanel({ file, readerPage, navigate, visualRect }
               <rect x={0.5} y={0.5} width={99} height={99} fill="none" stroke="currentColor"/><rect x={bounds[0]} y={bounds[1]} width={bounds[2]} height={bounds[3]} fill="currentColor" opacity={0.55}/>
             </svg> : null}
           </fieldset> : null}
+          {manages ? <p className="panel-hint">
+            {moves ? (canMove() ? 'Moves this bookmark and its children together, within the same level.' : 'This bookmark has no sibling in that direction.') :
+              mode === 'remove-bookmark' ? 'Removes this bookmark and all its children from the copy.' : 'Removes the link area from the copy without changing the page content.'}
+          </p> : <>
           <label htmlFor="reader-nav-kind">Destination type</label>
           <select id="reader-nav-kind" ref={targetInput} value={targetMode} onChange={e => setTargetMode(e.target.value as TargetMode)}>
-            {editMode ? <option value="keep">Keep current destination</option> : null}
+            {mode === 'edit-bookmark' ? <option value="keep">Keep current destination</option> : null}
             <option value="page">Page in this PDF</option><option value="url">HTTP or HTTPS address</option>
           </select>
           {targetMode === 'page' ? <label>Destination page<input type="number" min={1} max={snapshot.pageCount} required value={targetPage} onChange={e => setTargetPage(e.target.value)} /></label> : null}
           {targetMode === 'url' ? <label>Web address<input type="url" required maxLength={2048} value={targetUrl} onChange={e => setTargetUrl(e.target.value)} /></label> : null}
-          <button className="btn-primary" type="submit">Apply to copy</button>
+          </>}
+          <button className="btn-primary" type="submit" disabled={(editing && !selected) || (moves && !canMove())}>Apply to copy</button>
         </fieldset>
       </form>
       {version ? <button type="button" className="btn-primary" onClick={download} disabled={busy}>Download navigation copy</button> : null}

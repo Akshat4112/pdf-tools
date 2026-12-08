@@ -37,7 +37,9 @@ describe('PT-REL-001 authored public help, privacy and limitations pages', () =>
     expect(help).toContain('puts separate PDFs in a ZIP')
     expect(help).toContain('at least two custom ranges')
     expect(help).toContain('Downloads in Files')
-    expect(help).toContain('change or remove the title or author in a new copy')
+    expect(help).toContain('change title or author, remove selected standard PDF Info fields')
+    expect(help).toContain('explicitly remove the document-level XMP packet in a new copy')
+    expect(help).toContain('imported highlights')
     expect(help).toContain('limited report for a locked PDF but cannot unlock it')
   })
   it('explains route-based language and states actual raster and metadata limitations', () => {
@@ -45,6 +47,7 @@ describe('PT-REL-001 authored public help, privacy and limitations pages', () =>
     const limitations = publicInfoHtml('/limitations')!
     expect(limitations).toContain('8,192 pixels per side and 16 million pixels')
     expect(limitations).toContain('combined encoded images to 50 MiB')
-    expect(limitations).toContain('not metadata sanitization')
+    expect(limitations).toContain('This is not full sanitization')
+    expect(limitations).toContain('Page and embedded metadata, attachments, and hidden data can remain')
   })
 })

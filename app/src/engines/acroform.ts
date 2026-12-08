@@ -178,7 +178,12 @@ async function embedAppearanceFont(doc: PDFDocument, acro: PDFDict, lib: PdfLib)
     // The distributed font is already small; keep its full shipped repertoire so
     // the resulting editable controls are not limited to today's typed glyphs.
     const bytes = Uint8Array.from(atob(OVERLAY_FONT_BASE64), char => char.charCodeAt(0))
-    const embedded = await doc.embedFont(bytes, { subset: false })
+    // The PDF encoder's ToUnicode table maps single characters. Optional
+    // shaping (for example fi -> one glyph) can make a correctly displayed
+    // answer extract as different text after its appearance is flattened.
+    const embedded = await doc.embedFont(bytes, {
+      subset: false, features: { liga: false },
+    })
     fonts.set(key(resource), embedded.ref)
     dr.set(key('Font'), fonts)
     acro.set(key('DR'), dr)

@@ -202,10 +202,10 @@ export const TOOL_CONTENT = {
     "steps": [
       "Choose a PDF and select Inspect PDF.",
       "Review the summary, metadata and document indicators.",
-      "Browse the page-dimension table or change or remove the title or author on eligible PDFs."
+      "Browse the page-dimension table. On eligible PDFs, change title or author and choose which supported metadata to remove."
     ],
-    "formats": "One PDF in; an on-screen report and optional title/author edit in a new PDF copy. Editing is not full sanitization.",
-    "limit": "Up to 50 MiB and 300 pages for normal inspection. Password-protected files show a limited report. Encrypted PDFs and documents with signature indicators or document-level XMP are inspection only. Password entry and certificate validation are not supported.",
+    "formats": "One PDF in; an on-screen report and an optional new copy with selected PDF Info fields or the document-level XMP packet removed. This is not full sanitization.",
+    "limit": "Up to 50 MiB and 300 pages for normal inspection. Password-protected files show a limited report. Encrypted PDFs and documents with digital signature indicators or unsupported metadata are inspection only. Password entry and certificate validation are not supported.",
     "example": "Inspect a synthetic 3-page PDF to compare each page’s visible size and rotation. Dimensions are shown in points and millimetres.",
     "faq": {
       "question": "Do metadata and signature indicators prove authenticity?",
@@ -213,12 +213,12 @@ export const TOOL_CONTENT = {
     }
   },
   'fill-forms': {
-    intro: 'Fill existing PDF fields locally. Save an interactive or flattened copy.',
-    steps: ['Open a PDF with supported form fields.', 'Choose an outlined preview widget or use the named field list. Edit the values you want to change.', 'Choose an output, download it and check the answers.'],
-    formats: 'Unsigned AcroForms in; interactive or flattened PDF out.',
-    limit: 'Up to 50 MiB and 300 pages, plus limits on field count, widget count and supported characters. Scans, XFA, scripts and locked or signed PDFs are not supported.',
+    intro: 'Fill existing PDF fields or flatten supported form fields and annotations in your browser.',
+    steps: ['Open a PDF with supported form fields or visible annotations.', 'Edit field values, or choose to flatten supported appearances into page content.', 'Download a new copy and reopen it to check the output.'],
+    formats: 'Unsigned PDF in; interactive form or flattened PDF copy out.',
+    limit: 'Up to 50 MiB and 300 pages. Flattening verifies up to 20 marked pages. Links, sticky notes, highlights, redactions, XFA, scripts, locked or signed PDFs are not supported for flattening.',
     example: 'Enter a fictitious name. Reopen the copy to check the result.',
-    faq: { question: 'Does flattening lock the PDF?', answer: 'No. It removes form controls but does not prevent PDF editing. The original is unchanged.' },
+    faq: { question: 'Does flattening lock the PDF?', answer: 'No. It removes form or markup controls but does not prevent PDF editing. The original is unchanged.' },
   },
   'resize-pages': {
     intro: 'Change PDF page sizes, add space at the edges or insert a blank page in a new copy.',

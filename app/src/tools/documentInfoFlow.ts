@@ -18,6 +18,7 @@ export interface DocumentInfo {
   signatureFlag?: boolean
   fields: InfoField[]
   xmp: InfoField[]
+  xmpReadable?: boolean
   pages: PageInfo[]
   warnings: string[]
 }
@@ -72,6 +73,7 @@ export function startDocumentInfo(input: DocumentInfoInput, events: JobEvents = 
         report.encryption = typeof info.EncryptFilterName === 'string' ? 'encrypted' : info.EncryptFilterName === null ? 'none-reported' : 'unknown'
         report.signatureFlag = typeof info.IsSignaturesPresent === 'boolean' ? info.IsSignaturesPresent : undefined
         report.fields = dictionaryFields.map(([key,label]) => field(label, info[key]))
+        report.xmpReadable = metadata.metadata ? !metadata.metadata[Symbol.iterator]().next().done : undefined
         report.xmp = metadata.metadata ? xmpFields.map(([key,label]) => field(label, metadata.metadata.get(key))) : []
       } catch { check(); report.warnings.push('Document metadata could not be inspected. Unavailable indicators remain unknown.') }
       try { const signatures = await wait(doc.getSignatures(), controller.signal); report.signatureEntries = signatures?.length ?? 0 }
