@@ -1,0 +1,32 @@
+# PT-ADV-012: review-state prototype (synthetic only)
+
+Open the standalone page at `app/prototypes/redaction-review/index.html`
+through a local static server. It is not in the app route registry or production
+build. The page has a fixed synthetic illustration, no file input, no attached
+removal engine, and no document export.
+
+- Numeric rectangle controls and a native keyboard-accessible review list add,
+  remove and undo pending marks. A dashed outline leaves the sample content
+  visible; the text explicitly says **Not redacted**. Coordinates are display
+  points from the top left of one fixed, unrotated sample page. This isn't a
+  coordinate implementation for arbitrary PDFs.
+- The separate confirmation dialog explains removal to a fresh copy, unchanged
+  original, on-device intent for a future approved workflow, content outside
+  marked areas, and image-only loss of selectable text, forms and structure.
+  A checkbox is mandatory, its state resets each time, and Escape or Back returns
+  to review without requesting a copy.
+- The current synthetic request always refuses. Cancellation leaves the marks
+  pending, announces that no copy was created, restores keyboard focus, and
+  ignores a late completion. Even an unexpected adapter result cannot enable a
+  download in this prototype.
+
+The separate #200 local test proved a narrow raster method on synthetic
+documents, not a release or an approved runtime engine. This demo neither
+invokes that proof nor accepts real documents. A shippable #198 workflow
+still requires an approved production engine, reviewable geometry, validated
+output, refusal policies, cancellation, accessibility and real-device QA.
+The default must remain no downloadable output until the new copy is
+independently verified.
+
+Playwright is exercised on desktop and mobile-emulated Chromium. These tests
+do not establish physical-device or screen-reader support.
