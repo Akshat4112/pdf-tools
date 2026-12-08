@@ -4,9 +4,10 @@ import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { addSquareMarkup } from './helpers/annotationFixtures'
 import { installPrivacyAudit } from './helpers/privacyAudit'
 
-async function formFixture(unsupported = false, annotated = false, initialName = 'Original') {
+async function formFixture(unsupported = false, annotated = false, initialName = 'Original', marked = false) {
   const pdf = await PDFDocument.create()
   const rotated = pdf.addPage([270, 320]), second = pdf.addPage([420, 400])
   rotated.setCropBox(30, 50, 180, 240)
@@ -39,6 +40,7 @@ async function formFixture(unsupported = false, annotated = false, initialName =
   if (annotated) second.node.addAnnot(pdf.context.register(pdf.context.obj({
     Type: 'Annot', Subtype: 'Text', Rect: [180, 95, 200, 115], Contents: PDFHexString.fromText('Synthetic note'),
   })))
+  if (marked) addSquareMarkup(pdf, 1)
   if (unsupported) form.acroForm.dict.set(PDFName.of('XFA'), PDFHexString.fromText('mock XFA marker'))
   return Buffer.from(await pdf.save({ updateFieldAppearances: false }))
 }
@@ -367,5 +369,120 @@ for a,b,c,d in zip(source,first,second,flat):
     await audit.assertPrivate(baseline)
     await page.getByRole('button', { name: 'Start over', exact: true }).click()
     await audit.assertClean()
+  } finally { await rm(directory, { recursive: true, force: true }) }
+})
+
+test('flatten existing markup from a PDF without fields and verify the actual download independently', async ({ page, context }) => {
+  const audit = await installPrivacyAudit(page, context, 'fill-forms')
+  await page.goto('fill-forms/')
+  const baseline = await audit.snapshot()
+  const pdf = await PDFDocument.create()
+  const first = pdf.addPage([340, 310]), second = pdf.addPage([400, 460])
+  first.setCropBox(15, 20, 310, 280)
+  first.setRotation(degrees(90))
+  first.drawText('Local original PDF', { x: 25, y: 170, size: 12 })
+  second.drawText('Keep the second page', { x: 30, y: 165, size: 12 })
+  addSquareMarkup(pdf, 0)
+  const original = Buffer.from(await pdf.save({ updateFieldAppearances: false }))
+  await page.locator('input[type=file]').setInputFiles({ name: 'synthetic-marks.pdf', mimeType: 'application/pdf', buffer: original })
+  await expect(page.getByRole('region', { name: 'Original PDF preview' }).getByText('Page preview ready.')).toBeVisible()
+  await page.getByRole('button', { name: 'Flatten annotations', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Results', exact: true })).toBeVisible()
+  const waiting = page.waitForEvent('download')
+  await page.getByRole('button', { name: /^Download / }).click()
+  const output = await waiting
+  expect(output.suggestedFilename()).toBe('synthetic-marks-flattened.pdf')
+  const directory = await mkdtemp(join(tmpdir(), 'pdf-tools-markup-'))
+  try {
+    const source = join(directory, 'source.pdf')
+    await writeFile(source, original)
+    const result = (await output.path())!
+    execFileSync('qpdf', ['--check', result], { stdio: 'pipe' })
+    execFileSync('python3', ['-c', `
+import pymupdf,sys
+before,after=(pymupdf.open(x) for x in sys.argv[1:])
+assert len(before)==len(after)==2
+assert [annot.type[1] for annot in before[0].annots()]==['Square']
+assert not any(list(p.annots()) for p in after)
+assert after.xref_get_key(after[0].xref,'Annots')[0]=='null'
+assert 'Local original PDF' in after[0].get_text()
+assert 'Keep the second page' in after[1].get_text()
+assert before[0].get_pixmap(annots=False).samples!=before[0].get_pixmap(annots=True).samples
+for a,b in zip(before,after):
+ assert a.mediabox==b.mediabox and a.cropbox==b.cropbox and a.rotation==b.rotation
+ assert a.get_pixmap(annots=True).samples==b.get_pixmap(annots=False).samples
+`, source, result], { stdio: 'pipe' })
+    await audit.assertPrivate(baseline)
+    await page.getByRole('button', { name: 'Start over', exact: true }).click()
+    await audit.assertClean()
+  } finally { await rm(directory, { recursive: true, force: true }) }
+})
+
+test('flatten a supported form with existing markup while retaining edited answers and exact appearance', async ({ page }) => {
+  await page.goto('fill-forms/')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'form-and-marks.pdf', mimeType: 'application/pdf', buffer: await formFixture(false, false, 'Original', true),
+  })
+  await expect(page.getByText('Page preview ready.')).toBeVisible()
+  await page.getByRole('textbox', { name: 'person.name', exact: true }).fill('Edited field')
+  async function save() {
+    await page.getByRole('button', { name: 'Prepare PDF', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Results', exact: true })).toBeVisible()
+    const waiting = page.waitForEvent('download')
+    await page.getByRole('button', { name: /^Download / }).click()
+    return waiting
+  }
+  const interactive = await save()
+  await page.getByRole('button', { name: 'Adjust fields' }).click()
+  await expect(page.getByText('Page preview ready.')).toBeVisible()
+  await page.getByRole('radio', { name: 'Flatten form fields', exact: true }).check()
+  const flattened = await save()
+  execFileSync('python3', ['-c', `
+import pymupdf,sys
+a,b=(pymupdf.open(p) for p in sys.argv[1:])
+assert [x.type[1] for x in a[1].annots()]==['Square'] and list(a[1].widgets())
+assert not any(list(p.annots()) or list(p.widgets()) for p in b)
+assert all('Edited field' in p.get_text() for p in b),[p.get_text() for p in b]
+assert all(x.get_pixmap(annots=True).samples==y.get_pixmap(annots=True).samples for x,y in zip(a,b))
+`, (await interactive.path())!, (await flattened.path())!], { stdio: 'pipe' })
+})
+
+test('flatten vector, ink, text markup and stamp appearances from another PDF engine', async ({ page }) => {
+  const directory = await mkdtemp(join(tmpdir(), 'pdf-tools-markup-types-'))
+  try {
+    const source = join(directory, 'source.pdf')
+    execFileSync('python3', ['-c', `
+import pymupdf as f,sys
+d=f.open()
+p=d.new_page(width=400,height=520)
+for y in [40,70,100,130]:
+ p.insert_text((50,y),'Markup target')
+words=p.search_for('target')
+p.add_underline_annot(words[1])
+p.add_squiggly_annot(words[2])
+p.add_strikeout_annot(words[3])
+p.add_rect_annot(f.Rect(50,165,150,185))
+p.add_circle_annot(f.Rect(50,200,150,220))
+p.add_line_annot((50,235),(150,245))
+p.add_polygon_annot([(50,260),(80,280),(100,260)])
+p.add_polyline_annot([(50,290),(80,315),(100,290)])
+p.add_ink_annot([[(50,330),(80,360),(100,330)]])
+p.add_stamp_annot(f.Rect(50,385,150,435))
+d.save(sys.argv[1])
+`, source], { stdio: 'pipe' })
+    await page.goto('fill-forms/')
+    await page.locator('input[type=file]').setInputFiles(source)
+    await expect(page.getByText('Page preview ready.')).toBeVisible()
+    await page.getByRole('button', { name: 'Flatten annotations', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Results', exact: true })).toBeVisible()
+    const waiting = page.waitForEvent('download')
+    await page.getByRole('button', { name: /^Download / }).click()
+    const actual = await waiting
+    execFileSync('python3', ['-c', `
+import pymupdf as f,sys
+d,e=(f.open(p) for p in sys.argv[1:])
+assert len(list(d[0].annots()))==10 and not list(e[0].annots())
+assert d[0].get_pixmap(annots=True).samples==e[0].get_pixmap(annots=False).samples
+`, source, (await actual.path())!], { stdio: 'pipe' })
   } finally { await rm(directory, { recursive: true, force: true }) }
 })

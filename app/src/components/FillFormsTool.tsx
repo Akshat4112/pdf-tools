@@ -14,15 +14,29 @@ import './FillFormsTool.css'
 
 type Supported = Exclude<AcroFormField, { kind: 'unsupported' }>
 type FieldValue = Supported['value']
-type OutputMode = 'interactive' | 'flattened'
+type FormMode = 'interactive' | 'flattened'
+type OutputMode = FormMode | 'markup'
 type PreviewPage = PdfjsPage & {
   getViewport(options: { scale: number }): FormViewport
   getAnnotations(options: { intent: 'display' }): Promise<Parameters<typeof previewWidgets>[0]>
 }
 const supported = new Set<number>(OVERLAY_SUPPORTED_CODEPOINTS)
 
-type InspectedSource = { id: number; fields?: AcroFormField[]; error?: string }
-type Replacement = { file: WorkspaceFile; fields: AcroFormField[] }
+type SupportedSource = { fields: AcroFormField[]; markupOnly?: never } | { fields?: never; markupOnly: true }
+type InspectedSource = { id: number } & (SupportedSource | { fields?: never; markupOnly?: never; error: string })
+type Replacement = { file: WorkspaceFile; inspection: SupportedSource }
+
+async function inspectInput(file: WorkspaceFile): Promise<SupportedSource> {
+  try {
+    return { fields: await inspectAcroForm(file) }
+  } catch (error) {
+    // Don't present a malformed AcroForm as an annotation-only PDF.
+    if ((error as ToolError)?.code !== 'E-CONFIG-01') throw error
+    const { hasStandaloneMarkup } = await import('../engines/flattenAcroForm')
+    if (await hasStandaloneMarkup(file)) return { markupOnly: true }
+    throw error
+  }
+}
 
 function supportsForm(fields: AcroFormField[]) {
   return fields.some(field => !field.readOnly && field.kind !== 'unsupported') ||
@@ -159,7 +173,7 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   const replacementGeneration = useRef(0)
   const dirty = useRef(false)
   const picker = useRef<HTMLButtonElement>(null)
-  const [mode, setMode] = useState<OutputMode>('interactive')
+  const [mode, setMode] = useState<FormMode>('interactive')
   const [values, setValues] = useState(new Map<string, FieldValue>())
   const [focused, setFocused] = useState('')
   const [page, setPage] = useState(1)
@@ -183,8 +197,8 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
     replacementGeneration.current++
     setCheckingReplacement(false); setReplacementError(''); setReplacement(undefined)
   }
-  function changeFiles(next: WorkspaceFile[], validated?: AcroFormField[]) {
-    clearReplacement(); adjust(); setFiles(next); setSource(validated ? { id: next[0].id, fields: validated } : undefined)
+  function changeFiles(next: WorkspaceFile[], validated?: SupportedSource) {
+    clearReplacement(); adjust(); setFiles(next); setSource(validated ? { id: next[0].id, ...validated } : undefined)
     setValues(new Map()); setPage(1); setPages(0); setFocused(''); setMode('interactive')
   }
   const reset = () => changeFiles([])
@@ -192,8 +206,8 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   useEffect(() => {
     if (!selected || inspectedId === selected.id) return
     let current = true
-    void inspectAcroForm(selected).then(fields => {
-      if (current) setSource({ id: selected.id, fields })
+    void inspectInput(selected).then(inspection => {
+      if (current) setSource({ id: selected.id, ...inspection })
     }).catch((error: ToolError) => {
       if (current) setSource({ id: selected.id, error: inspectionError(error) })
     })
@@ -210,14 +224,14 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
     }
     setCheckingReplacement(true)
     try {
-      const fields = await inspectAcroForm(candidate)
+      const inspection = await inspectInput(candidate)
       if (generation !== replacementGeneration.current) return
-      if (!supportsForm(fields)) {
+      if (inspection.fields && !supportsForm(inspection.fields)) {
         setReplacementError('This PDF has no supported editable form fields. Choose a different file.')
         return
       }
-      if (dirty.current) setReplacement({ file: candidate, fields })
-      else changeFiles([candidate], fields)
+      if (dirty.current) setReplacement({ file: candidate, inspection })
+      else changeFiles([candidate], inspection)
     } catch (error) {
       if (generation === replacementGeneration.current) setReplacementError(inspectionError(error as ToolError))
     } finally {
@@ -229,7 +243,10 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   const fields = inspected?.fields?.filter((field): field is Supported => !field.readOnly && field.kind !== 'unsupported') ?? []
   const flattenEligible = Boolean(inspected?.fields?.length) && inspected?.fields?.every(field => field.kind !== 'unsupported') === true
   const canShowForm = fields.length > 0 || flattenEligible
-  const flat = mode === 'flattened'
+  const markupOnly = inspected?.markupOnly === true
+  const canShowWorkspace = canShowForm || markupOnly
+  const outputMode: OutputMode = markupOnly ? 'markup' : mode
+  const flat = outputMode !== 'interactive'
   const fieldMap = new Map(fields.map(field => [field.name, field]))
   const errors = new Map<string, string>()
   const edits: AcroFormEdit[] = []
@@ -257,17 +274,17 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
     control?.focus()
   }
 
-  const canSave = !checkingReplacement && !previewPending && errors.size === 0 && (flat ? flattenEligible : edits.length > 0)
+  const canSave = !checkingReplacement && !previewPending && errors.size === 0 && (flat ? (flattenEligible || markupOnly) : edits.length > 0)
 
   function run() {
     if (!selected || !canSave) return
     adjust()
-    const next = runJob('fill-forms', { file: selected, edits, mode }, async ({ file, edits, mode }, ctx) => {
-      if (mode === 'flattened') {
-        ctx.reportProgress(0.25, 'Flattening and checking visible form contents…')
-        const { flattenAcroForm } = await import('../engines/flattenAcroForm')
+    const next = runJob('fill-forms', { file: selected, edits, mode: outputMode }, async ({ file, edits, mode }, ctx) => {
+      if (mode !== 'interactive') {
+        ctx.reportProgress(0.25, 'Flattening and checking visible appearances…')
+        const { flattenAcroForm, flattenStandaloneMarkup } = await import('../engines/flattenAcroForm')
         if (ctx.isCancelled()) throw new CancelledError()
-        return flattenAcroForm(file, edits)
+        return mode === 'markup' ? flattenStandaloneMarkup(file, ctx.isCancelled) : flattenAcroForm(file, edits, ctx.isCancelled)
       }
       ctx.reportProgress(0.25, 'Saving and checking form values…')
       const output = await fillAcroForm(file, edits)
@@ -294,21 +311,21 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   return <div className="tool-screen">
     <header className="tool-header">
       <h1 className="tool-heading">Fill PDF Forms</h1>
-      <p className="tool-subtitle">Fill supported form fields and save a new copy in your browser.</p>
+      <p className="tool-subtitle">Fill supported form fields or flatten existing PDF markup in your browser.</p>
     </header>
-    <p className="panel-hint" role="note">For existing PDF form fields only. Scans, signed or locked PDFs, XFA and scripted forms are not supported. This tool does not sign the output.</p>
+    <p className="panel-hint" role="note">Open an unsigned PDF with existing form fields or visible markup. Locked PDFs, XFA and scripted forms are not supported. This tool does not sign the output.</p>
     {phase === 'configure' ? <>
       <FileSelection expected="pdf" multiple={false} files={files} pickerButtonRef={picker}
         pdfNotice="Your PDF is processed on your device. Keep your original; Prepare PDF creates a new copy."
-        compactSingle={selected && canShowForm ? { file: selected, onSelectionStart: clearReplacement } : undefined}
-        onChange={selected && canShowForm ? next => void pickReplacement(next) : changeFiles}/>
-      {checkingReplacement ? <p role="status">Checking the replacement form…</p> : null}
-      {replacementError ? <p className="file-error" role="alert">{replacementError} Your current form is still open.</p> : null}
+        compactSingle={selected && canShowWorkspace ? { file: selected, onSelectionStart: clearReplacement } : undefined}
+        onChange={selected && canShowWorkspace ? next => void pickReplacement(next) : changeFiles}/>
+      {checkingReplacement ? <p role="status">Checking the replacement PDF…</p> : null}
+      {replacementError ? <p className="file-error" role="alert">{replacementError} Your current {markupOnly ? 'PDF' : 'form'} is still open.</p> : null}
       {replacement ? <ReplaceConfirmation filename={replacement.file.displayName}
         onKeep={() => { clearReplacement(); picker.current?.focus() }}
-        onReplace={() => { changeFiles([replacement.file], replacement.fields); picker.current?.focus() }}/> : null}
-      {selected && !inspected ? <p role="status">Reading form fields…</p> : null}
-      {inspected?.error ? <FailurePanel error={toolError('E-CONFIG-01', inspected.error, 'retry-file')} onRetry={reset} onReset={reset}/> : null}
+        onReplace={() => { changeFiles([replacement.file], replacement.inspection); picker.current?.focus() }}/> : null}
+      {selected && !inspected ? <p role="status">Reading form fields and annotations…</p> : null}
+      {inspected && 'error' in inspected ? <FailurePanel error={toolError('E-CONFIG-01', inspected.error, 'retry-file')} onRetry={reset} onReset={reset}/> : null}
       {inspected?.fields && !canShowForm ? <p role="alert">This PDF has no supported editable form fields. Choose a different file.</p> : null}
       <div className="forms-layout">
         <div className="forms-edit-column">
@@ -345,19 +362,24 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
             <label><input type="radio" name="form-output" checked={flat} disabled={!flattenEligible}
               onChange={() => setMode('flattened')}/> Flatten form fields</label>
             <p className="panel-hint" id="form-output-help">{flattenEligible
-              ? 'Flattening turns visible form answers into page content. The copy is not locked. Forms with other annotations or unverifiable appearances cannot be flattened.'
+              ? 'Flattening turns visible form answers and any supported markup into page content. The copy is not locked. Links, sticky notes, highlights, redactions and marks without a verifiable appearance are not supported.'
               : 'This form has a control that cannot be flattened. Supported fields can still be saved in an interactive copy.'}</p>
           </fieldset> : null}
-          <PreviewPanel title={flat ? 'Prepare a flattened copy' : 'Prepare an interactive copy'} summary={edits.length ? `${edits.length} changed field${edits.length === 1 ? '' : 's'}. The original is unchanged.` : flat ? 'Turn the existing form appearances into page content. The original is unchanged.' : 'Fill one or more fields before preparing a new copy.'}
-            actionLabel="Prepare PDF" onConfirm={run} onCancel={onExit} disabled={!canSave}
+          {markupOnly ? <section className="panel" aria-label="Flatten annotations">
+            <h2 className="panel-title">Flatten existing annotations</h2>
+            <p className="panel-hint">Turns supported visible marks, such as shapes, ink and stamps, into page content. The original stays unchanged. The copy no longer has the corresponding markup controls.</p>
+            <p className="panel-hint">Links, sticky notes, highlights, redactions and other unsupported marks prevent flattening. This is not a way to lock or sanitize a PDF.</p>
+          </section> : null}
+          <PreviewPanel title={flat ? 'Prepare a flattened copy' : 'Prepare an interactive copy'} summary={edits.length ? `${edits.length} changed field${edits.length === 1 ? '' : 's'}. The original is unchanged.` : flat ? 'Turn the supported visible appearances into page content. The original is unchanged.' : 'Fill one or more fields before preparing a new copy.'}
+            actionLabel={markupOnly ? "Flatten annotations" : "Prepare PDF"} onConfirm={run} onCancel={onExit} disabled={!canSave}
             disabledReason={errors.size ? 'Correct the highlighted fields before preparing the PDF.'
               : checkingReplacement ? 'Waiting for the replacement check.'
-              : canShowForm && previewPending ? 'Waiting for the preview to settle.'
+              : canShowWorkspace && previewPending ? 'Waiting for the preview to settle.'
               : flat ? 'Every form field must have a supported appearance.' : 'At least one changed field is required.'}/>
         </div>
-        {selected && canShowForm ? <section className="panel forms-preview" aria-label="Original form preview">
-          <h2 className="panel-title">Original form preview</h2>
-          <p className="panel-hint">Select an outlined field to jump to its control. Your edits appear in the field list and saved copy.</p>
+        {selected && canShowWorkspace ? <section className="panel forms-preview" aria-label={markupOnly ? "Original PDF preview" : "Original form preview"}>
+          <h2 className="panel-title">{markupOnly ? "Original PDF preview" : "Original form preview"}</h2>
+          {!markupOnly ? <p className="panel-hint">Select an outlined field to jump to its control. Your edits appear in the field list and saved copy.</p> : null}
           {pages > 1 ? <label>Preview page <select value={page} onChange={event => { setPreviewPending(true); setPage(Number(event.target.value)) }}>
             {Array.from({ length: pages }, (_, i) => <option key={i} value={i + 1}>Page {i + 1}</option>)}
           </select></label> : null}
@@ -365,8 +387,8 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
         </section> : null}
       </div>
     </> : null}
-    {phase === 'processing' ? <ProcessingPanel label={flat ? "Flattening PDF form" : "Filling PDF form"} progress={progress} onCancel={() => job.current?.cancel()}/> : null}
-    {phase === 'result' && result ? <ResultPanel singlePdf outputs={[result]} onDownload={download} onRetry={adjust} retryLabel="Adjust fields" onReset={reset} onContinue={onExit}/> : null}
+    {phase === 'processing' ? <ProcessingPanel label={flat ? "Flattening PDF appearances" : "Filling PDF form"} progress={progress} onCancel={() => job.current?.cancel()}/> : null}
+    {phase === 'result' && result ? <ResultPanel singlePdf outputs={[result]} onDownload={download} onRetry={adjust} retryLabel={markupOnly ? "Review source PDF" : "Adjust fields"} onReset={reset} onContinue={onExit}/> : null}
     {phase === 'failed' && failure ? <FailurePanel error={failure} onRetry={adjust} onReset={reset}/> : null}
     {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust}/> : null}
   </div>

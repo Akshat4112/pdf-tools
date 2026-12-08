@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
-import { PDFDict, PDFDocument, PDFHexString, PDFName, degrees } from 'pdf-lib'
+import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, degrees } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { startDocumentInfo } from '../tools/documentInfoFlow'
-import { canEditDocumentMetadata, startDocumentMetadataEdit } from '../tools/documentMetadataFlow'
+import { ADDITIONAL_INFO_FIELDS, canEditDocumentMetadata, startDocumentMetadataEdit, type MetadataEditInput } from '../tools/documentMetadataFlow'
 
 async function fixture(xmp?: string) {
   const pdf = await PDFDocument.create()
@@ -13,12 +13,12 @@ async function fixture(xmp?: string) {
   return pdf.save()
 }
 const xmp = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title><rdf:Alt><rdf:li xml:lang="x-default">Separate XMP title</rdf:li></rdf:Alt></dc:title></rdf:Description></rdf:RDF></x:xmpmeta>'
-async function edit(bytes: Uint8Array, title?: string, author?: string, removals: { removeTitle?: boolean; removeAuthor?: boolean } = {}) {
+async function edit(bytes: Uint8Array, title?: string, author?: string, removals: Omit<MetadataEditInput, 'file' | 'title' | 'author'> = {}) {
   const job = startDocumentMetadataEdit({ file: { bytes, displayName:'Report.2026.pdf' }, title, author, ...removals })
   await job.completion
   return job
 }
-describe('Document information title/author copy', () => {
+describe('Document information metadata copy', () => {
   it('edits Unicode Info values and preserves original bytes and other visible metadata', async () => {
     const input = await fixture(), before = input.slice()
     const job = await edit(input, ' Re\u0301sumé – 報告 ', 'नई लेखिका')
@@ -98,14 +98,88 @@ describe('Document information title/author copy', () => {
       source.catalog.delete(shared)
     }
   })
-  it('refuses unreadable catalog XMP as well as readable XMP and locked PDF', async () => {
-    for (const bytes of [await fixture(xmp), await fixture('not a metadata packet'), new Uint8Array(await readFile('../fixtures/pdf/F-010-encrypted-aes256.pdf'))]) {
-      const job = await edit(bytes, 'New title')
+  it('can remove every additional standard Info field without rewriting untouched Title or Author', async () => {
+    const source = await PDFDocument.load(await fixture(), { updateMetadata:false })
+    source.setKeywords(['remove this keyword'])
+    source.setCreator('remove this creator')
+    const info = source.context.lookup(source.context.trailerInfo.Info, PDFDict)
+    const creator = source.context.register(PDFHexString.fromText('Unique other creator'))
+    info.set(PDFName.of('Creator'), creator)
+    info.set(PDFName.of('CustomField'), PDFHexString.fromText('Keep custom field'))
+    const bytes = await source.save()
+    const keys = ADDITIONAL_INFO_FIELDS.map(([key]) => key)
+    const job = await edit(bytes, undefined, undefined, { removeInfo: keys })
+    expect(job.error).toBeUndefined()
+    const out = await PDFDocument.load(job.result!.bytes, { updateMetadata:false })
+    const after = out.context.lookup(out.context.trailerInfo.Info, PDFDict)
+    expect(after.keys().map(k => k.decodeText()).sort()).toEqual(['Author','CustomField','Title'])
+    expect(out.getTitle()).toBe('Original title')
+    expect(out.getAuthor()).toBe('Original author')
+    expect(after.lookup(PDFName.of('CustomField'), PDFHexString).decodeText()).toBe('Keep custom field')
+    expect(out.context.lookup(creator)).toBeUndefined()
+  })
+  it('removes a simple catalog XMP packet only when selected, preserving distinct page XMP', async () => {
+    for (const compress of [false, true]) {
+      const source = await PDFDocument.load(await fixture(), {updateMetadata:false})
+      const options = {Type:'Metadata', Subtype:'XML'}
+      const ref = source.context.register(compress ? source.context.flateStream(xmp, options) : source.context.stream(xmp, options))
+      const pageRef = source.context.register(source.context.stream(xmp.replace('Separate XMP title', 'Keep page XMP'), options))
+      source.catalog.set(PDFName.of('Metadata'), ref)
+      source.getPage(1).node.set(PDFName.of('Metadata'), pageRef)
+      const bytes = await source.save()
+      const denied = await edit(bytes, 'New title')
+      expect(denied.error?.message).toContain('Select Remove document-level XMP')
+      expect(denied.result).toBeUndefined()
+      const job = await edit(bytes, 'New title', undefined, { removeXmp:true, removeInfo:['Subject'] })
+      expect(job.error).toBeUndefined()
+      const out = await PDFDocument.load(job.result!.bytes, {updateMetadata:false})
+      expect(out.catalog.has(PDFName.of('Metadata'))).toBe(false)
+      expect(out.context.lookup(ref)).toBeUndefined()
+      expect(out.context.lookup(pageRef)).toBeDefined()
+      expect(out.getPage(1).node.get(PDFName.of('Metadata'))).toBe(pageRef)
+      expect(out.getTitle()).toBe('New title')
+      expect(out.getAuthor()).toBe('Original author')
+      expect(out.getSubject()).toBeUndefined()
+    }
+  })
+  it('refuses a shared XMP packet reference, unexpected stream entry, and unsupported Info value', async () => {
+    const source = await PDFDocument.load(await fixture(xmp), {updateMetadata:false})
+    const meta = PDFName.of('Metadata'), packet = source.catalog.get(meta)!
+    source.getPage(0).node.set(meta, packet)
+    let job = await edit(await source.save(), undefined, undefined, { removeXmp:true })
+    expect(job.result).toBeUndefined()
+    expect(job.error?.message).toContain('shared or unsupported')
+    source.getPage(0).node.delete(meta)
+    source.catalog.set(meta, source.context.register(source.context.stream(xmp, {Type:'Metadata', Subtype:'XML', SyntheticExtra:packet})))
+    job = await edit(await source.save(), undefined, undefined, { removeXmp:true })
+    expect(job.result).toBeUndefined()
+    expect(job.error?.message).toContain('shared or unsupported')
+    const malformedInfo = await PDFDocument.load(await fixture(), {updateMetadata:false})
+    const info = malformedInfo.context.lookup(malformedInfo.context.trailerInfo.Info, PDFDict)
+    info.set(PDFName.of('Subject'), PDFNumber.of(999))
+    job = await edit(await malformedInfo.save(), undefined, undefined, {removeInfo:['Subject']})
+    expect(job.result).toBeUndefined()
+    expect(job.error?.message).toContain('shared or unsupported')
+  })
+  it('refuses signature indicators even when XMP removal is explicit', async () => {
+    const source = await PDFDocument.load(await fixture(xmp), {updateMetadata:false})
+    const page = source.getPage(0)
+    const value = source.context.register(source.context.obj({Type:'Sig', Filter:'Adobe.PPKLite', SubFilter:'adbe.pkcs7.detached', ByteRange:[0,10,20,10], Contents:PDFHexString.of('010203')}))
+    const field = source.context.register(source.context.obj({Type:'Annot', Subtype:'Widget', FT:'Sig', T:PDFHexString.fromText('SyntheticSignature'), Rect:[0,0,0,0], V:value, P:page.ref}))
+    page.node.set(PDFName.of('Annots'), source.context.obj([field]))
+    source.catalog.set(PDFName.of('AcroForm'), source.context.obj({SigFlags:3, Fields:[field]}))
+    const job = await edit(await source.save(), undefined, undefined, {removeXmp:true, removeInfo:['Subject']})
+    expect(job.result).toBeUndefined()
+    expect(job.error?.message).toContain('inspection only')
+  })
+  it('refuses unreadable catalog XMP and locked PDF even with an explicit request', async () => {
+    for (const bytes of [await fixture('not a metadata packet'), new Uint8Array(await readFile('../fixtures/pdf/F-010-encrypted-aes256.pdf'))]) {
+      const job = await edit(bytes, 'New title', undefined, {removeXmp:true})
       expect(job.state).toBe('failed'); expect(job.result).toBeUndefined()
     }
     const inspection = startDocumentInfo({file:{bytes:await fixture(xmp),displayName:'with-xmp.pdf'}})
     await inspection.completion
-    expect(inspection.result).toBeDefined()
-    expect(canEditDocumentMetadata(inspection.result!)).toBe(false)
+    expect(inspection.result?.xmpReadable).toBe(true)
+    expect(canEditDocumentMetadata(inspection.result!)).toBe(true)
   })
 })

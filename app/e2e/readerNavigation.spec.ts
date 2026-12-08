@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString, StandardFonts, degrees } from 'pdf-lib'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { execFileSync } from 'node:child_process'
 
 const N = PDFName.of
@@ -86,4 +87,69 @@ test('unsupported navigation does not imply there are no links or stop the reade
   await expect(panel.getByRole('button', { name: 'Apply to copy', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Next page', exact: true }).click()
   await expect(page.getByLabel('Page', { exact: true })).toHaveValue('2')
+})
+
+test('named local target, bookmark reorder and removal, and link removal survive independent readback', async ({ page }, info) => {
+  const d = await PDFDocument.load(await fixture())
+  const p1 = d.getPage(0), p2 = d.getPage(1)
+  const root = d.catalog.lookup(N('Outlines'), PDFDict)
+  const firstRef = root.get(N('First'))!
+  const first = root.lookup(N('First'), PDFDict)
+  const parent = d.catalog.get(N('Outlines'))!
+  const named = PDFString.of('local-start')
+  d.catalog.set(N('Names'), d.context.obj({ Dests: { Names: [named, { D: [p2.ref, N('Fit')] }] } }))
+  first.set(N('Dest'), named)
+  const childRef = d.context.register(d.context.obj({
+    Title: PDFString.of('Nested bookmark'), Parent: firstRef, Dest: [p1.ref, N('Fit')],
+  }))
+  const secondRef = d.context.register(d.context.obj({
+    Title: PDFString.of('Other bookmark'), Parent: parent, Prev: firstRef, Dest: [p1.ref, N('Fit')],
+  }))
+  first.set(N('First'), childRef); first.set(N('Last'), childRef); first.set(N('Next'), secondRef)
+  first.set(N('Count'), d.context.obj(-1))
+  root.set(N('Last'), secondRef); root.set(N('Count'), d.context.obj(2))
+  p1.node.set(N('Annots'), d.context.obj([
+    d.context.register(d.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [10, 20, 100, 50], Dest: named })),
+    d.context.register(d.context.obj({ Type: 'Annot', Subtype: 'Text', Rect: [110, 110, 120, 120], Contents: PDFString.of('Keep this annotation') })),
+  ]))
+  const source = info.outputPath('navigation-original.pdf')
+  const original = Buffer.from(await d.save())
+  await mkdir(dirname(source), { recursive: true })
+  await writeFile(source, original)
+  await page.goto('reader/')
+  await page.locator('input[type=file]').setInputFiles({ name: 'named-navigation.pdf', mimeType: 'application/pdf', buffer: original })
+  await page.getByRole('button', { name: 'Bookmarks and links', exact: true }).click()
+  const panel = page.getByRole('region', { name: 'PDF bookmarks and links' })
+  await panel.getByRole('button', { name: 'Go to page 2', exact: true }).click()
+  await expect(page.getByLabel('Page', { exact: true })).toHaveValue('2')
+  const change = panel.getByRole('combobox', { name: 'Change', exact: true })
+  const entry = panel.getByRole('combobox', { name: 'Entry', exact: true })
+  const apply = panel.getByRole('button', { name: 'Apply to copy', exact: true })
+  await change.selectOption('move-bookmark-up')
+  await expect(apply).toBeDisabled()
+  await change.selectOption('move-bookmark-down')
+  await apply.click()
+  await expect(panel.locator('.reader-nav-row strong')).toHaveText(['Other bookmark', 'Original bookmark', 'Nested bookmark'])
+  await expect(change).toBeFocused()
+  await change.selectOption('remove-bookmark')
+  await entry.selectOption('2')
+  await apply.click()
+  await expect(panel.locator('.reader-nav-row strong')).toHaveText(['Other bookmark', 'Original bookmark'])
+  await change.selectOption('remove-link')
+  await apply.click()
+  await expect(panel.getByText('No embedded links in this PDF yet.')).toBeVisible()
+  const waiting = page.waitForEvent('download')
+  await panel.getByRole('button', { name: 'Download navigation copy', exact: true }).click()
+  const output = info.outputPath('navigation-managed.pdf')
+  await (await waiting).saveAs(output)
+  execFileSync('qpdf', ['--check', output])
+  execFileSync('python3', ['-c', [
+    'import pymupdf,sys',
+    'd=pymupdf.open(sys.argv[1]); original=pymupdf.open(sys.argv[2])',
+    "assert d.get_toc()==[[1,'Other bookmark',1],[1,'Original bookmark',2]],d.get_toc()",
+    "assert d.resolve_names()==original.resolve_names() and d.resolve_names()['local-start']['page']==1",
+    'assert original[0].get_links() and d[0].get_links()==[]',
+    "assert [a.info['content'] for a in d[0].annots()]==['Keep this annotation']",
+    'assert len(d)==len(original) and all((a.get_text(),a.cropbox,a.rotation)==(b.get_text(),b.cropbox,b.rotation) for a,b in zip(d,original))',
+  ].join('\n'), output, source])
 })

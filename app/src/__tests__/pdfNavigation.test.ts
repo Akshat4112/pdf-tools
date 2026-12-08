@@ -87,7 +87,95 @@ describe('PDF navigation', () => {
     await expect(editPdfNavigation(source, { kind: 'append-bookmark', title: 'Safe', target: pageTarget(1) }))
       .rejects.toMatchObject({ recovery: 'retry-file' })
   })
-  it('refuses named or broken destinations, cycles, action chains, and aliased link arrays', async () => {
+  it('moves a whole bookmark subtree, preserving collapsed state, and deletes that branch and a single explicit link', async () => {
+    const { d, parent } = await fixture(), original = await d.save()
+    const another = await editPdfNavigation(original, { kind: 'append-bookmark', title: 'After', target: pageTarget(3) })
+    const moved = await editPdfNavigation(another.bytes, { kind: 'move-bookmark', index: 0, direction: 'down' })
+    expect(moved.navigation.bookmarks.map(x => [x.title, x.depth, x.target.kind === 'page' && x.target.page]))
+      .toEqual([['After', 0, 3], ['Kapitel: Über', 0, 1], ['Nested bookmark', 1, 2]])
+    const readMoved = await PDFDocument.load(moved.bytes)
+    const outline = readMoved.catalog.lookup(N('Outlines'), PDFDict)
+    expect(outline.get(N('Count'))?.toString()).toBe('2')
+    const last = outline.lookup(N('Last'), PDFDict)
+    expect(last.get(N('Count'))?.toString()).toBe(parent.get(N('Count'))?.toString())
+    expect(last.lookup(N('First'), PDFDict).get(N('Title'))?.toString()).toBe('(Nested bookmark)')
+    const removed = await editPdfNavigation(moved.bytes, { kind: 'remove-bookmark', index: 1 })
+    expect(removed.navigation.bookmarks.map(x => x.title)).toEqual(['After'])
+    const empty = await editPdfNavigation(removed.bytes, { kind: 'remove-bookmark', index: 0 })
+    expect(empty.navigation.bookmarks).toEqual([])
+    expect((await PDFDocument.load(empty.bytes)).catalog.has(N('Outlines'))).toBe(false)
+    const unlinked = await editPdfNavigation(empty.bytes, { kind: 'remove-link', index: 0 })
+    const reader = await PDFDocument.load(unlinked.bytes)
+    expect(unlinked.navigation.links).toEqual([])
+    expect(reader.getPage(0).node.lookup(N('Annots'), PDFArray).size()).toBe(1)
+    expect(reader.getPage(0).node.lookup(N('Annots'), PDFArray).lookup(0, PDFDict).get(N('Contents'))?.toString())
+      .toBe('(Unrelated note)')
+    await expect(editPdfNavigation(original, { kind: 'move-bookmark', index: 1, direction: 'up' })).rejects.toMatchObject({ recovery: 'fix-field' })
+  })
+
+  it('updates signed visible counts when deleting a nested child from open and closed branches', async () => {
+    for (const expanded of [true, false]) {
+      const { d, root, parent } = await fixture()
+      root.set(N('Count'), d.context.obj(expanded ? 2 : 1))
+      parent.set(N('Count'), d.context.obj(expanded ? 1 : -1))
+      const removed = await editPdfNavigation(await d.save(), { kind: 'remove-bookmark', index: 1 })
+      const reread = await PDFDocument.load(removed.bytes)
+      const outline = reread.catalog.lookup(N('Outlines'), PDFDict)
+      expect(outline.get(N('Count'))?.toString()).toBe('1')
+      const remaining = outline.lookup(N('First'), PDFDict)
+      for (const k of ['Count', 'First', 'Last']) expect(remaining.has(N(k))).toBe(false)
+    }
+  })
+
+  it('resolves and preserves both supported encodings of local named targets', async () => {
+    for (const kind of ['tree', 'legacy'] as const) {
+      const { d, pg, parent, link } = await fixture()
+      const name = kind === 'legacy' ? N('Named Page') : PDFString.of('named-page')
+      const destination = d.context.obj([pg[2].ref, N('FitH'), 234])
+      if (kind === 'legacy') {
+        const destinations = d.context.obj({}); destinations.set(N('Named Page'), destination)
+        d.catalog.set(N('Dests'), destinations)
+      } else {
+        const leaf = d.context.register(d.context.obj({ Limits: [name, name], Names: [name, { D: destination }] }))
+        d.catalog.set(N('Names'), d.context.obj({ Dests: { Kids: [leaf] } }))
+      }
+      parent.set(N('Dest'), name)
+      link.delete(N('Dest'))
+      link.set(N('A'), d.context.obj({ S: 'GoTo', D: name }))
+      const original = await d.save()
+      const target = { kind: 'page', page: 3, view: 'FitH', args: [234] }
+      const edited = await editPdfNavigation(original, { kind: 'edit-bookmark', index: 0, title: 'Named destination' })
+      expect(edited.navigation.bookmarks[0].target).toEqual(target)
+      expect(edited.navigation.links[0].target).toEqual(target)
+      const reread = await PDFDocument.load(edited.bytes)
+      const root = reread.catalog.lookup(N('Outlines'), PDFDict)
+      const first = root.lookup(N('First'), PDFDict)
+      expect(first.get(N('Dest'))?.toString()).toBe(name.toString())
+      expect(reread.catalog.has(N(kind === 'legacy' ? 'Dests' : 'Names'))).toBe(true)
+      const out = process.env.PDF_NAVIGATION_EVIDENCE
+      if (out) {
+        mkdirSync(out, { recursive: true })
+        writeFileSync(join(out, `named-${kind}.pdf`), edited.bytes)
+      }
+    }
+  })
+
+  it('refuses invalid name-tree limits, remote destinations, and deleting structurally connected links', async () => {
+    const { d, pg, link } = await fixture()
+    const key = PDFString.of('p3')
+    const child = d.context.register(d.context.obj({ Names: [key, [pg[2].ref, N('Fit')]], Limits: [key, PDFString.of('p4')] }))
+    d.catalog.set(N('Names'), d.context.obj({ Dests: { Kids: [child] } }))
+    link.set(N('Dest'), key)
+    await expect(inspectPdfNavigation(await d.save())).rejects.toMatchObject({ recovery: 'retry-file' })
+    link.delete(N('Dest'))
+    link.set(N('A'), d.context.obj({ S: 'GoToR', D: [0, N('Fit')], F: PDFString.of('other.pdf') }))
+    await expect(inspectPdfNavigation(await d.save())).rejects.toMatchObject({ recovery: 'retry-file' })
+    link.delete(N('A')); link.set(N('Dest'), d.context.obj([pg[2].ref, N('Fit')]))
+    link.set(N('StructParent'), d.context.obj(0))
+    await expect(editPdfNavigation(await d.save(), { kind: 'remove-link', index: 0 })).rejects.toMatchObject({ recovery: 'retry-file' })
+  })
+
+  it('refuses unresolved or broken destinations, cycles, action chains, and aliased link arrays', async () => {
     const mutate = [
       ({ pg, link }: Awaited<ReturnType<typeof fixture>>) => { link.set(N('Dest'), N('NamedOnly')); return pg },
       ({ d, link }: Awaited<ReturnType<typeof fixture>>) => { link.set(N('Dest'), d.context.obj([d.context.nextRef(), N('Fit')])) },
