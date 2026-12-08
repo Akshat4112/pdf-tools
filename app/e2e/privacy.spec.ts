@@ -76,7 +76,7 @@ async function run(page: Page, route: string) {
     await page.getByLabel('Font size (pt)', { exact: true }).fill('12')
   }
   if (route === 'watermark' || route === 'page-numbers') await expect(page.getByText('Preview ready', { exact: true })).toBeVisible()
-  const actions: Record<string, string> = { merge: 'Merge PDFs', split: 'Split PDF', rotate: 'Create rotated copy', organize: 'Create organized copy',
+  const actions: Record<string, string> = { compress: 'Compress PDF', merge: 'Merge PDFs', split: 'Split PDF', rotate: 'Create rotated copy', organize: 'Create organized copy',
     'extract-pages': 'Extract pages', 'delete-pages': 'Create copy without selected pages', 'images-to-pdf': 'Create PDF',
     'extract-images': 'Extract images', 'fill-forms': 'Prepare PDF', crop: 'Crop PDF', 'edit-pdf': 'Review edited PDF', 'sign-pdf': 'Review signed copy', 'resize-pages': 'Create PDF', 'print-layout': 'Create printable PDF', 'pdf-to-jpg': 'Create images', 'pdf-to-png': 'Create images', 'pdf-to-text': 'Export text', 'page-numbers': 'Apply page numbers', watermark: 'Apply watermark' }
   await expect(page.getByRole('button', { name: actions[route], exact: true })).toBeEnabled()

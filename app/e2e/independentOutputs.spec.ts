@@ -33,7 +33,8 @@ function validate(dir:string) {
   execFileSync('python3',['../scripts/validate_outputs.py','--manifest',join(dir,'manifest.json')],{stdio:'pipe'})
 }
 // Compare PDFs has no downloadable output. comparePdf.spec.ts verifies its two input previews and results.
-for(const tool of TOOLS.filter(t=>t.implemented && t.id !== 'compare-pdfs')) test(`independent output: ${tool.id}`,async({page})=>{
+// Compress uses both modes and independent readers in compress.spec.ts.
+for(const tool of TOOLS.filter(t=>t.implemented && t.id !== 'compare-pdfs' && t.id !== 'compress')) test(`independent output: ${tool.id}`,async({page})=>{
   test.setTimeout(90_000)
   const route=tool.route.slice(1),dir=await mkdtemp(join(tmpdir(),'pdf-tools-output-'))
   try {

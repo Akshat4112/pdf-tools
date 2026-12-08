@@ -49,6 +49,7 @@ const pages: Record<string, { heading: string; body: string }> = {
       <li><a href="/pdf-tools/reader/">PDF Reader</a> reads, navigates, searches existing text and prints. <a href="/pdf-tools/pdf-to-text/">PDF to text</a> exports an existing selectable text layer; it does not perform OCR.</li>
       <li><a href="/pdf-tools/doc-info/">Document information</a> inspects page dimensions and metadata without changing the original. For eligible PDFs, you can change or remove the title or author in a new copy. This does not remove all metadata.</li>
       <li><a href="/pdf-tools/fill-forms/">Fill PDF Forms</a> fills existing supported fields. Prepare the copy and download either an interactive form or a flattened copy.</li>
+      <li><a href="/pdf-tools/compress/">Compress PDF</a> compares actual sizes. Preserve mode does not lower image quality; image-only mode discards selectable text and interactive features. The original is offered when the attempt is not smaller.</li>
       <li><a href="/pdf-tools/edit-pdf/">Edit PDF</a> adds text, images and flattened marks. <a href="/pdf-tools/sign-pdf/">Sign PDF visually</a> places visible signature images. Review the generated copy before downloading it.</li>
       <li><a href="/pdf-tools/page-numbers/">Page numbers</a> and <a href="/pdf-tools/watermark/">Watermark</a> add visible marks to a new PDF copy.</li>
     </ul></section>

@@ -18,7 +18,7 @@ export type ToolId =
   | 'merge' | 'split' | 'rotate' | 'delete-pages' | 'extract-pages'
   | 'organize' | 'images-to-pdf' | 'pdf-to-jpg' | 'pdf-to-png'
   | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'fill-forms' | 'resize-pages' | 'print-layout' | 'extract-images' | 'edit-pdf' | 'sign-pdf'
-  | 'compare-pdfs'
+  | 'compare-pdfs' | 'compress'
 
 export type EngineId = 'pdfjs' | 'pdflib' | 'zip' | 'fflate'
 
@@ -253,6 +253,12 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Compare two PDFs side by side and find visible page changes in your browser.',
     acceptedInputs: ['pdf'], outputKind: 'view', engines: ['pdfjs'],
     readOnly: true, route: '/compare-pdfs', category: 'view', implemented: true,
+  },
+  {
+    id: 'compress', featureId: 'PT-FT-027', title: 'Compress PDF',
+    description: 'Try a smaller PDF copy in your browser. Preserve supported content or choose an image-only copy and compare actual sizes.',
+    acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib', 'fflate'],
+    readOnly: false, route: '/compress', category: 'organize', implemented: true,
   },
 ] as const
 

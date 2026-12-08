@@ -2,6 +2,7 @@ import type { ToolDefinition, ToolId } from '../registry'
 
 // Search vocabulary describes shipped behavior; it does not add capabilities.
 const aliases: Partial<Record<ToolId, string>> = {
+  compress: 'shrink optimize reduce file size raster',
   merge: 'combine join documents', split: 'separate divide ranges',
   organize: 'rearrange reorder duplicate pages', rotate: 'turn orientation',
   'delete-pages': 'remove discard pages', 'extract-pages': 'save selected pages',
