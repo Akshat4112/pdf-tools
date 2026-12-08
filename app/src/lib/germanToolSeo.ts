@@ -88,6 +88,12 @@ export const GERMAN_PDF_TO_JPG_COPY: GermanToolSeoCopy = {
 }
 
 export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
+  compress: {
+    title: 'PDF komprimieren — PDF Tools', heading: 'Eine kleinere PDF-Kopie erstellen',
+    description: 'Versuche eine kleinere PDF-Kopie im Browser zu erstellen und vergleiche die tatsächliche Dateigröße.',
+    steps: ['Eine ungeschützte, nicht signierte PDF öffnen.', 'Komprimierungsmodus wählen.', 'Größen vergleichen und die Datei herunterladen.'],
+    limitation: 'Das Werkzeug ist auf Englisch verfügbar. Der Bildmodus entfernt durchsuchbaren Text und interaktive Elemente.',
+  },
   'compare-pdfs': {
     title: 'PDFs vergleichen — PDF Tools',
     heading: 'Zwei PDFs direkt im Browser vergleichen',

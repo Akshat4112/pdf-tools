@@ -1,0 +1,10 @@
+.compress-ack { display: flex; align-items: flex-start; gap: .6rem; }
+.compress-ack input { margin-top: .2rem; }
+.compress-settings label { min-width: 0; }
+.compress-settings select { max-width: 100%; }
+.compress-sizes { display: flex; gap: 1rem 2rem; flex-wrap: wrap; }
+.compress-sizes div { min-width: 0; }
+.compress-sizes dd { margin: .2rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.compress-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; margin-block: .75rem; }
+.compress-preview { margin: 0; padding: .5rem; border: 1px solid currentColor; text-align: center; }
+.compress-preview canvas { max-width: 100%; height: auto; }

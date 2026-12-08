@@ -2,6 +2,14 @@ import type { ToolId } from '../registry.ts'
 
 /** Public editorial copy only: never populated from a selected file. */
 export const TOOL_CONTENT = {
+  compress: {
+    intro: 'Try to make a smaller PDF copy locally. Compare the actual byte sizes before downloading.',
+    steps: ['Choose an unsigned, unlocked PDF.', 'Start with Preserve PDF content or deliberately choose Image-only and confirm the warning.', 'Compress, compare actual sizes, and optionally review the first-page quality before downloading.'],
+    formats: 'One PDF in; a smaller PDF copy if possible, otherwise the unchanged original.',
+    limit: 'Up to 50 MiB and 300 pages in Preserve mode. Image-only mode: up to 60 pages, 16 million pixels per page and 100 million pixels total.',
+    example: 'An uncompressed PDF with repetitive content may shrink in Preserve mode. An already optimized PDF can stay exactly the same size.',
+    faq: { question: 'Does image-only compression keep my PDF interactive?', answer: 'No. The new copy contains JPG page images, not selectable text, forms, links or bookmarks. Detected digitally signed PDFs are not eligible in either mode.' },
+  },
   "merge": {
     "intro": "Combine separate PDFs into one reading sequence, such as a cover letter followed by supporting documents. File order determines the order of the combined pages.",
     "steps": [

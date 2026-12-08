@@ -24,6 +24,7 @@ const PdfEditorTool = lazy(() => import('./PdfEditorTool'))
 const FillFormsTool = lazy(() => import('./FillFormsTool'))
 const ResizePagesTool = lazy(() => import('./ResizePagesTool'))
 const ExtractImagesTool = lazy(() => import('./ExtractImagesTool'))
+const CompressTool = lazy(() => import('./CompressTool'))
 const CropTool = lazy(() => import('./CropTool'))
 const MergeTool = named(() => import('./MergeTool'), module => module.MergeTool)
 const GermanMergeGuide = lazy(() => import('./GermanMergeGuide'))
@@ -47,6 +48,7 @@ const DocumentInfoTool = named(() => import('./DocumentInfoTool'), module => mod
 const OverlayTool = named(() => import('./OverlayTool'), module => module.OverlayTool)
 
 const basicTools = {
+  compress: CompressTool,
   'extract-images': ExtractImagesTool, 'edit-pdf': PdfEditorTool, 'fill-forms': FillFormsTool, crop: CropTool, 'resize-pages': ResizePagesTool, 'print-layout': lazy(() => import('./PrintTool')), 'doc-info': DocumentInfoTool, 'pdf-to-text': PdfToTextTool,
   'compare-pdfs': lazy(() => import('./ComparePdfTool')),
   reader: PdfReaderTool, merge: MergeTool, split: SplitTool, 'images-to-pdf': ImagesToPdfTool,

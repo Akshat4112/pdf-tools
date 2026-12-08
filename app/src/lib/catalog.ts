@@ -50,6 +50,7 @@ export const CATEGORIES: readonly Category[] = [
 
 const CATEGORY_BY_TOOL: Record<string, CategoryId> = {
   merge: 'organize',
+  compress: 'organize',
   split: 'organize',
   'delete-pages': 'organize',
   'extract-pages': 'organize',

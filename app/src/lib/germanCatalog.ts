@@ -32,6 +32,7 @@ const germanTitles: Record<ToolId, string> = {
   watermark: 'Wasserzeichen hinzufügen',
   'pdf-to-text': 'PDF-Text exportieren',
   'doc-info': 'PDF-Dokumentinformationen prüfen',
+  compress: 'PDF komprimieren',
 }
 
 /** All strings below are authored public copy; never insert document text. */
@@ -58,6 +59,7 @@ const descriptions: Record<ToolId, string> = {
   watermark: 'Ein sichtbares Textwasserzeichen in eine PDF-Kopie einfügen.',
   'pdf-to-text': 'Vorhandene Textebenen als TXT exportieren; ohne OCR.',
   'doc-info': 'Seitenzahl, Abmessungen und verfügbare Metadaten prüfen.',
+  compress: 'Die tatsächliche Größe einer neuen PDF-Kopie mit dem Original vergleichen.',
 }
 
 const escapeHtml = (value: string) =>
