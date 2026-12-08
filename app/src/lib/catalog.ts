@@ -59,6 +59,7 @@ const CATEGORY_BY_TOOL: Record<string, CategoryId> = {
   'pdf-to-jpg': 'from-pdf',
   'pdf-to-png': 'from-pdf',
   'pdf-to-text': 'from-pdf',
+  'compare-pdfs': 'view',
   reader: 'view',
   'doc-info': 'view',
   rotate: 'page-edits',

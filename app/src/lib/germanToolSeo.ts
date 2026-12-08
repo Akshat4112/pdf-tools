@@ -88,6 +88,13 @@ export const GERMAN_PDF_TO_JPG_COPY: GermanToolSeoCopy = {
 }
 
 export const GERMAN_TOOL_SEO: Readonly<Record<ToolId, GermanToolSeoCopy>> = {
+  'compare-pdfs': {
+    title: 'PDFs vergleichen — PDF Tools',
+    heading: 'Zwei PDFs direkt im Browser vergleichen',
+    description: 'Zeige zwei PDF-Versionen nebeneinander an und finde sichtbare Seitenänderungen direkt im Browser.',
+    steps: ['Original und überarbeitete PDF auswählen.', 'Vergleich starten und Unterschiede prüfen.', 'Zur nächsten Änderung springen oder Seiten einzeln öffnen.'],
+    limitation: 'Das Werkzeug vergleicht Seiten nach Position; Metadaten und unsichtbare Inhalte werden nicht geprüft.',
+  },
   'print-layout': {
     title: 'PDF-Seiten pro Blatt — PDF Tools',
     heading: 'PDF-Seiten pro Druckblatt anordnen',

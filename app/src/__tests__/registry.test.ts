@@ -80,7 +80,7 @@ describe('tool registry (PT-FND-002)', () => {
     }
     // PT-PD-001 §2: the enabled set must exactly match shipped tools.
     // PT-CORE-002/005/007 mount the four verified tool interfaces.
-    const SHIPPED: Array<(typeof TOOLS)[number]['id']> = ['merge', 'split', 'rotate', 'delete-pages', 'extract-pages', 'organize', 'images-to-pdf', 'extract-images', 'pdf-to-jpg', 'pdf-to-png', 'reader', 'page-numbers', 'watermark', 'pdf-to-text', 'doc-info', 'fill-forms', 'resize-pages', 'crop', 'edit-pdf', 'sign-pdf', 'print-layout']
+    const SHIPPED: Array<(typeof TOOLS)[number]['id']> = ['merge', 'split', 'rotate', 'delete-pages', 'extract-pages', 'organize', 'images-to-pdf', 'extract-images', 'pdf-to-jpg', 'pdf-to-png', 'reader', 'page-numbers', 'watermark', 'pdf-to-text', 'doc-info', 'fill-forms', 'resize-pages', 'crop', 'edit-pdf', 'sign-pdf', 'print-layout', 'compare-pdfs']
     expect(TOOLS.filter((t) => t.implemented).map((t) => t.id)).toEqual(SHIPPED)
   })
 

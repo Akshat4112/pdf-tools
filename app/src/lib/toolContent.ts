@@ -244,6 +244,14 @@ export const TOOL_CONTENT = {
     example: 'A JPEG used twice on one page and again on another is saved once when all placements reference the same PDF image object.',
     faq: { question: 'Does this return a screenshot of each page?', answer: 'No. The tool reads page and form resources. Inline and annotation images are not scanned. An original can contain metadata or content not shown on the page.' },
   },
+  'compare-pdfs': {
+    intro: 'Compare visible page content across two PDF versions without uploading or changing either file.',
+    steps: ['Choose an original PDF and a revised PDF, then select Compare PDFs.', 'Read the difference summary and browse pages or go straight to the next change.', 'Review each page preview. Start over clears both selected files and the comparison.'],
+    formats: 'Two unlocked PDFs in; a browser-only side-by-side preview. No output file.',
+    limit: 'Up to 25 MiB and 40 pages per PDF. Previews are rendered at up to 1,200 pixels on the long edge; small visible changes may be missed.',
+    example: 'If page 2 changed and a third page was appended, page 2 is marked changed and page 3 is marked added in the revised PDF.',
+    faq: { question: 'Does this find all changes in a PDF?', answer: 'No. It compares visible rendering at matching page numbers. Inserted or reordered pages may shift matches. It does not compare metadata, hidden content, link targets or interactive behavior.' },
+  },
   'sign-pdf': {
     intro: 'Place one or more visible signature images on a new local copy of an unsigned PDF.',
     steps: ['Open an unsigned, static PDF and select the target page.', 'Draw, type or upload your mark. Preview it, add it and position it on the page. Repeat as needed.', 'Review the generated copy, then download it. Use Start over to clear the working file and signature data.'],

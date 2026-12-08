@@ -48,6 +48,7 @@ const OverlayTool = named(() => import('./OverlayTool'), module => module.Overla
 
 const basicTools = {
   'extract-images': ExtractImagesTool, 'edit-pdf': PdfEditorTool, 'fill-forms': FillFormsTool, crop: CropTool, 'resize-pages': ResizePagesTool, 'print-layout': lazy(() => import('./PrintTool')), 'doc-info': DocumentInfoTool, 'pdf-to-text': PdfToTextTool,
+  'compare-pdfs': lazy(() => import('./ComparePdfTool')),
   reader: PdfReaderTool, merge: MergeTool, split: SplitTool, 'images-to-pdf': ImagesToPdfTool,
 } as const
 
