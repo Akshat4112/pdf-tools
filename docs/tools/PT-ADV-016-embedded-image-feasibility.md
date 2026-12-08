@@ -1,15 +1,15 @@
 # PT-ADV-016: byte-exact embedded JPEG feasibility
 
-This is an internal feasibility slice, not a shipped extractor or a release claim. The application route registry, site content, and existing PDF to JPG/PNG page rendering are unchanged. PDF-to-image rendering rasterizes full page appearances; this probe examines existing image resource streams and never renders pixels from page content.
+The initial probe was internal. The first public JPEG-only workflow is described below; neither scope changes the existing PDF to JPG/PNG page renderer. PDF-to-image rendering rasterizes full page appearances; this probe examines existing image resource streams and never renders pixels from page content.
 
-## Supported by the probe
+## Supported by the original probe
 
 - Existing in-app MIT-licensed pdf-lib parser and JPEG header reader; no new package, remote service, upload, WASM or MuPDF licensing change. The separate PT-SP-004 MuPDF/AGPL findings are not approval to add it to this application.
 - Direct 8-bit DeviceRGB or DeviceGray DCT JPEG Image XObjects reached through page or nested Form resources. Exact original compressed JPEG bytes are returned. Header dimensions and components must agree with the PDF declarations. The standard synthetic JPEG fixture has asymmetric corner colors so a rendered page, rotation, scaling or replacement stream cannot pass byte equality.
 - Repeat draws, repeated references in different pages, and nested reuse of an image object produce one output. Independent image objects remain independent even if their encoded bytes match. Names use the filename sanitizer and fixed-width deterministic image-object indices; the recorded first page means resource reachability, not confirmed paint or coordinates.
 - Input and result byte limits, page/image count, resource walk and form depth limits, and per-image pixel limits apply; explicit cancellation is checked before parsing and between traversed objects. pdf-lib still parses the input before walking resources. Its parser budget and worker/timebox requirements need separate browser validation before shipping.
 
-## Deliberate limits
+## Deliberate limits of the original probe
 
 Alpha and color-key masks, stencil masks, DeviceCMYK/ICC/indexed/custom colorspaces, PDF-level Decode/DecodeParms transforms, external references, non-DCT or chained filters, and invalid headers are not converted. Encountered Image XObjects in those classes are counted by reason, not silently flattened or replaced. Inline/annotation images are not inventoried. Unused resource entries can be encountered; this is not a paint-operation census. No ZIP or download flow is exposed. Header checks and byte equality are not a general entropy decode or antivirus guarantee.
 
@@ -38,3 +38,37 @@ reported as skipped. An encrypted or over-budget result is refused. No promise i
 made for other image types, mask composition, or preserving rendered page appearance.
 Use PDF to JPG/PNG for whole-page rendering. Broader format/mask acceptance remains
 tracked separately in #205.
+
+## Non-JPEG acceptance baseline
+
+The synthetic browser corpus in `app/e2e/embeddedImageScope.spec.ts` paints
+asymmetric 2×2 FlateDecode RGB and grayscale images, an RGB image with a real
+8-bit grayscale soft mask, and a DeviceCMYK image. It also draws a single image
+object repeatedly across both pages and uses two independent JPEG objects with
+identical bytes. The browser test requires separate skipped-reason counts:
+ordinary FlateDecode images are skipped as unsupported filters, the masked
+image as a mask, and DeviceCMYK as an unsupported color space. A non-JPEG-only
+document offers no download. In the mixed case only the two JPEGs appear in the
+ZIP; repeated references do not create more entries, skipped objects can leave
+numbering gaps, and contents match the original JPEG bytes.
+
+The narrow next candidate is **lossless PNG export of decoded samples**, not
+original PNG recovery, for direct 8-bit DeviceRGB and DeviceGray Image XObjects
+using one FlateDecode filter with no predictor, Decode override, mask or
+external stream. The synthetic expected samples are checked independently
+before proposing this scope. No non-JPEG exporter is enabled by this change.
+Before exposing one, prove browser bounds on decompressed byte length and
+memory, cancellation, correct PNG dimensions and pixel samples, mixed-format
+ZIP verification, and parity with the existing byte-exact JPEG path. A soft
+mask must remain skipped rather than returning misleading opaque pixels, and
+DeviceCMYK must remain skipped rather than receiving an unverified RGB
+conversion. Keep #205 open for those constraints and broader acceptance.
+
+To reproduce from the repository root, build the app, capture the browser
+fixtures, and run the independent readback with PyMuPDF and Pillow installed in
+a separate Python environment. Neither package is an application dependency.
+
+```sh
+(cd app && npm run build && npx playwright test e2e/embeddedImageScope.spec.ts --output ../browser-output)
+python scripts/verify-embedded-image-scope.py browser-output
+```
