@@ -16,12 +16,26 @@ async function documentBytes(unusualFont = false, form = false, embedJpeg = fals
   return Buffer.from(await pdf.save())
 }
 async function select(page: Page, route: string) {
+  if (route === 'compare-pdfs') {
+    const buffer = await documentBytes()
+    for (const role of ['original', 'revised']) {
+      await page.locator(`input[aria-label="Choose ${role} PDF"]`).setInputFiles({ name: `${NAME}_${role}.pdf`, mimeType: 'application/pdf', buffer })
+    }
+    await expect(page.getByText(/^Selected: /)).toHaveCount(2)
+    return
+  }
   const image = route === 'images-to-pdf'
   const payload = { name: `${NAME}.${image ? 'png' : 'pdf'}`, mimeType: image ? 'image/png' : 'application/pdf', buffer: image ? Buffer.from(png()) : await documentBytes(false, route === 'fill-forms', route === 'extract-images') }
   await page.locator('input[type=file]').setInputFiles(route === 'merge' ? [payload, { ...payload, name: `${NAME}_2.pdf` }] : payload)
   await expect(page.locator('.file-row')).toHaveCount(route === 'merge' ? 2 : 1)
 }
 async function run(page: Page, route: string) {
+  if (route === 'compare-pdfs') {
+    await page.getByRole('button', { name: 'Compare PDFs', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Comparison results' })).toBeVisible()
+    await expect(page.locator('.compare-pdf-page canvas')).toHaveCount(2)
+    return
+  }
   if (route === 'reader') {
     await expect(page.getByRole('button', { name: 'Go', exact: true })).toBeEnabled()
     await page.getByLabel('Search this PDF', { exact: true }).fill(TEXT)

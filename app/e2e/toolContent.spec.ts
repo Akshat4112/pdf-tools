@@ -18,7 +18,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) {
         const utility = page.locator('.tool-screen')
         expect((await utility.boundingBox())!.y).toBeLessThan((await article.boundingBox())!.y)
-        await expect(page.locator('input[type=file]')).toHaveCount(1)
+        await expect(page.locator('input[type=file]')).toHaveCount(tool.id === 'compare-pdfs' ? 2 : 1)
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       } else {
         await expect(page.getByRole('main'), tool.id).toContainText('JavaScript is required')

@@ -18,6 +18,7 @@ export type ToolId =
   | 'merge' | 'split' | 'rotate' | 'delete-pages' | 'extract-pages'
   | 'organize' | 'images-to-pdf' | 'pdf-to-jpg' | 'pdf-to-png'
   | 'reader' | 'page-numbers' | 'watermark' | 'pdf-to-text' | 'doc-info' | 'crop' | 'fill-forms' | 'resize-pages' | 'print-layout' | 'extract-images' | 'edit-pdf' | 'sign-pdf'
+  | 'compare-pdfs'
 
 export type EngineId = 'pdfjs' | 'pdflib' | 'zip' | 'fflate'
 
@@ -246,6 +247,12 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: 'Fit 2 or 4 PDF pages per sheet in your browser.',
     acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
     readOnly: false, route: '/print-layout', category: 'organize', implemented: true,
+  },
+  {
+    id: 'compare-pdfs', featureId: 'GH-357', title: 'Compare PDFs',
+    description: 'Compare two PDFs side by side and find visible page changes in your browser.',
+    acceptedInputs: ['pdf'], outputKind: 'view', engines: ['pdfjs'],
+    readOnly: true, route: '/compare-pdfs', category: 'view', implemented: true,
   },
 ] as const
 

@@ -86,7 +86,7 @@ test('all enabled result cards lead to working tool routes',async({page})=>{
     await catalog.getByRole('searchbox',{name:'Search tools'}).fill(tool.title)
     await catalog.getByRole('link',{name:`Open ${tool.title}`,exact:true}).click()
     await expect(page).toHaveURL(new RegExp(`/pdf-tools${tool.route}/?$`))
-    await expect(page.locator('input[type=file]')).toHaveCount(1)
+    await expect(page.locator('input[type=file]')).toHaveCount(tool.id === 'compare-pdfs' ? 2 : 1)
   }
 })
 
