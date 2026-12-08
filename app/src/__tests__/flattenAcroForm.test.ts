@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFNumber, PDFStream, degrees } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import type { AcroFormEdit } from '../engines/acroform'
-import { flattenAcroForm } from '../engines/flattenAcroForm'
+import { flattenAcroForm, flattenStandaloneMarkup, hasStandaloneMarkup } from '../engines/flattenAcroForm'
 import { openDocument } from '../engines/pdfjs'
 
 const n = PDFName.of
@@ -135,6 +135,71 @@ describe('browser-local visual form flatten foundation', () => {
       (pdf: PDFDocument) => pdf.catalog.set(n('Perms'), pdf.context.obj({})),
     ]) {
       await expect(flattenAcroForm(wrap(await fixture(mutate)))).rejects.toMatchObject({ code: 'E-CONFIG-01' })
+    }
+  })
+})
+
+describe('flattening existing standalone markup', () => {
+  function mark(doc: PDFDocument, subtype = 'Square') {
+    const page = doc.getPage(0)
+    const normal = doc.context.register(doc.context.flateStream('0 0 1 RG 2 w 1 1 28 18 re S\n', {
+      Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 30, 20], Matrix: [1, 0, 0, 1, 4, 8], Resources: {},
+    }))
+    const annotation = doc.context.obj({
+      Type: 'Annot', Subtype: subtype, Rect: [180, 95, 240, 135], F: 4, AP: { N: normal },
+    })
+    const ref = doc.context.register(annotation)
+    page.node.addAnnot(ref)
+    return { ref, annotation, normal }
+  }
+
+  it('flattens only marked pages and leaves shared content/resources untouched elsewhere', async () => {
+    const doc = await PDFDocument.create()
+    const first = doc.addPage([340, 310]), second = doc.addPage([340, 310])
+    first.drawText('Shared text', { x: 25, y: 170, size: 12 })
+    const { ref } = mark(doc)
+    const contents = doc.context.register(first.node.Contents()!)
+    const resources = doc.context.register(first.node.Resources()!)
+    for (const page of [first, second]) {
+      page.node.set(n('Contents'), contents)
+      page.node.set(n('Resources'), resources)
+    }
+    const input = await doc.save({ updateFieldAppearances: false }), original = input.slice()
+    const out = await flattenStandaloneMarkup(wrap(input))
+    expect(input).toEqual(original)
+    expect(out).toMatchObject({ verified: true, expectedPages: 2 })
+    const copy = await PDFDocument.load(out.bytes)
+    expect(copy.catalog.has(n('AcroForm'))).toBe(false)
+    expect(copy.getPage(0).node.has(n('Annots'))).toBe(false)
+    expect(copy.context.lookup(ref)).toBeUndefined()
+    const firstObjects = copy.getPage(0).node.normalizedEntries().XObject
+    const secondObjects = copy.getPage(1).node.normalizedEntries().XObject
+    expect(firstObjects.keys().some(key => key.decodeText().includes('FlattenedMarkup'))).toBe(true)
+    expect(secondObjects.keys()).toHaveLength(0)
+    expect(copy.getPage(0).node.Contents()).not.toBe(copy.getPage(1).node.Contents())
+  })
+
+  it('refuses partial, hidden, dynamic, linked and non-appearance markup instead of silently removing it', async () => {
+    const scenarios: Array<(doc: PDFDocument, d: PDFDict) => void> = [
+      (_, d) => d.set(n('Subtype'), n('Link')),
+      (_, d) => d.set(n('Subtype'), n('Redact')),
+      (_, d) => d.set(n('Subtype'), n('Highlight')),
+      (_, d) => d.set(n('F'), PDFNumber.of(32)),
+      (_, d) => d.delete(n('AP')),
+      (doc, d) => d.set(n('Rect'), doc.context.obj([-1, 20, 40, 40])),
+      (doc, d) => d.set(n('AA'), doc.context.obj({})),
+      (doc, d) => d.set(n('Popup'), doc.context.register(doc.context.obj({}))),
+      doc => doc.catalog.set(n('OtherReference'), doc.getPage(0).node.Annots()!.get(0)),
+    ]
+    for (const mutate of scenarios) {
+      const doc = await PDFDocument.create()
+      doc.addPage([340, 310])
+      const { annotation } = mark(doc)
+      mutate(doc, annotation)
+      const input = await doc.save({ updateFieldAppearances: false }), original = input.slice()
+      expect(await hasStandaloneMarkup(wrap(input))).toBe(true)
+      await expect(flattenStandaloneMarkup(wrap(input))).rejects.toMatchObject({ code: 'E-CONFIG-01' })
+      expect(input).toEqual(original)
     }
   })
 })

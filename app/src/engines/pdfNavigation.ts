@@ -17,6 +17,9 @@ export interface DocumentNavigation { pageCount: number; bookmarks: Bookmark[]; 
 export type NavigationEdit =
   | { kind: 'append-bookmark'; title: string; target: NavigationTarget }
   | { kind: 'edit-bookmark'; index: number; title: string; target?: NavigationTarget }
+  | { kind: 'remove-bookmark'; index: number }
+  | { kind: 'move-bookmark'; index: number; direction: 'up' | 'down' }
+  | { kind: 'remove-link'; index: number }
   | { kind: 'append-link'; link: EmbeddedLink }
   | { kind: 'retarget-link'; index: number; target: NavigationTarget }
 
@@ -53,10 +56,26 @@ function refEquals(a: unknown, b: unknown): boolean {
   return a instanceof PDFRef && b instanceof PDFRef && a.tag === b.tag
 }
 
+interface OutlineNode {
+  ref: PDFRef
+  node: PDFDict
+  entry: Bookmark
+  parent: OutlineNode | undefined
+  children: OutlineNode[]
+}
+
+interface LinkNode {
+  node: PDFDict
+  ref: unknown
+  annots: PDFArray
+  position: number
+}
+
 interface NavigationScan {
   snapshot: DocumentNavigation
-  bookmarkDicts: PDFDict[]
-  linkDicts: PDFDict[]
+  outlineEntries: OutlineNode[]
+  topLevel: OutlineNode[]
+  linkEntries: LinkNode[]
   outline: PDFDict | undefined
   outlineRef: PDFRef | undefined
 }
@@ -65,9 +84,67 @@ function scan(doc: PDFDocument): NavigationScan {
   if (!pages.length || pages.length > QUOTAS.maxPages) throw toolError('E-INPUT-04', 'This PDF must contain between 1 and 300 pages.', 'show-limits')
   const pageByRef = new Map(pages.map((p, i) => [p.ref.tag, i + 1]))
   const catalogUri = dict(doc.catalog, 'URI')
+  let nameTree: Map<string, unknown> | undefined
+  const destinationByName = (name: PDFName | PDFString | PDFHexString): unknown => {
+    const legacy = dict(doc.catalog, 'Dests')
+    const names = dict(doc.catalog, 'Names')
+    if (doc.catalog.has(N('Names')) && !(names instanceof PDFDict)) throw unsupported()
+    const tree = names instanceof PDFDict ? dict(names, 'Dests') : undefined
+    // Readers differ on precedence when documents define both collections.
+    if (legacy && tree) throw unsupported()
+    if (name instanceof PDFName) {
+      if (!(legacy instanceof PDFDict)) throw unsupported()
+      return legacy.lookup(name)
+    }
+    const key = (part: unknown): string => {
+      if (!(part instanceof PDFString || part instanceof PDFHexString)) throw unsupported()
+      const bytes = part.asBytes()
+      if (!bytes.length || bytes.length > 512) throw unsupported()
+      return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+    }
+    if (!nameTree) {
+      const found = new Map<string, unknown>()
+      const seen = new Set<PDFDict>()
+      const walkNames = (node: unknown, depth: number): [string, string] => {
+        if (!(node instanceof PDFDict) || seen.has(node)) throw unsupported()
+        if (depth >= MAX_DEPTH || seen.size >= MAX_ENTRIES) throw tooMany()
+        seen.add(node)
+        const kids = dict(node, 'Kids'), pairs = dict(node, 'Names')
+        if (node.has(N('Kids')) === node.has(N('Names'))) throw unsupported()
+        let first = '', last = ''
+        const append = (lo: string, hi: string) => {
+          if (last && last >= lo) throw unsupported()
+          if (!first) first = lo
+          last = hi
+        }
+        if (node.has(N('Kids'))) {
+          if (!(kids instanceof PDFArray) || !kids.size() || kids.size() > MAX_ENTRIES) throw unsupported()
+          for (let i = 0; i < kids.size(); i++) append(...walkNames(kids.lookup(i), depth + 1))
+        } else {
+          if (!(pairs instanceof PDFArray) || !pairs.size() || pairs.size() % 2 !== 0) throw unsupported()
+          for (let i = 0; i < pairs.size(); i += 2) {
+            if (found.size >= MAX_ENTRIES) throw tooMany()
+            const id = key(pairs.lookup(i))
+            append(id, id)
+            if (found.has(id)) throw unsupported()
+            found.set(id, pairs.lookup(i + 1))
+          }
+        }
+        if (depth || node.has(N('Limits'))) {
+          const limits = dict(node, 'Limits')
+          if (!(limits instanceof PDFArray) || limits.size() !== 2 ||
+              key(limits.lookup(0)) !== first || key(limits.lookup(1)) !== last) throw unsupported()
+        }
+        return [first, last]
+      }
+      walkNames(tree, 0)
+      nameTree = found
+    }
+    return nameTree.get(key(name))
+  }
   const parseTarget = (node: PDFDict): NavigationTarget => {
     if (node.has(N('AA'))) throw unsupported()
-    let destination = dict(node, 'Dest')
+    let destination: unknown = dict(node, 'Dest')
     if (node.has(N('Dest')) && !destination) throw unsupported()
     if (node.has(N('A'))) {
       if (destination) throw unsupported()
@@ -85,7 +162,12 @@ function scan(doc: PDFDocument): NavigationScan {
       if (kind !== N('GoTo') || !keys.every(k => [N('S'), N('Type'), N('D')].includes(k))) throw unsupported()
       destination = dict(action, 'D')
     }
-    if (!(destination instanceof PDFArray)) throw unsupported() // No named/remote destinations.
+    if (destination instanceof PDFName || destination instanceof PDFString || destination instanceof PDFHexString) {
+      const resolved = destinationByName(destination)
+      destination = resolved instanceof PDFDict ? dict(resolved, 'D') : resolved
+    }
+    // Remote, chained, missing and malformed destinations are not written.
+    if (!(destination instanceof PDFArray)) throw unsupported()
     const ref = destination.get(0)
     const page = ref instanceof PDFRef ? pageByRef.get(ref.tag) : undefined
     const name = destination.lookup(1)
@@ -103,12 +185,13 @@ function scan(doc: PDFDocument): NavigationScan {
   }
 
   const bookmarks: Bookmark[] = [], links: EmbeddedLink[] = []
-  const bookmarkDicts: PDFDict[] = [], linkDicts: PDFDict[] = []
+  const outlineEntries: OutlineNode[] = [], topLevel: OutlineNode[] = []
+  const linkEntries: LinkNode[] = []
   const visited = new Set<string>()
   const outlineRaw = doc.catalog.get(N('Outlines'))
   const outline = doc.context.lookup(outlineRaw)
   if (outlineRaw && (!(outlineRaw instanceof PDFRef) || !(outline instanceof PDFDict))) throw unsupported()
-  const walk = (parent: PDFDict, parentRef: PDFRef, depth: number) => {
+  const walk = (parent: PDFDict, parentRef: PDFRef, depth: number, owner?: OutlineNode) => {
     if (depth >= MAX_DEPTH) throw tooMany()
     let nodeRef = parent.get(N('First')), prev: PDFRef | undefined
     const last = parent.get(N('Last'))
@@ -122,8 +205,12 @@ function scan(doc: PDFDocument): NavigationScan {
           (prev ? !refEquals(node.get(N('Prev')), prev) : node.has(N('Prev')))) throw unsupported()
       const title = decode(dict(node, 'Title'))
       if (!titled(title)) throw unsupported()
-      bookmarks.push({ title, depth, target: parseTarget(node) }); bookmarkDicts.push(node)
-      if (node.has(N('First')) || node.has(N('Last'))) walk(node, nodeRef, depth + 1)
+      const entry = { title, depth, target: parseTarget(node) }
+      const branch: OutlineNode = { ref: nodeRef, node, entry, parent: owner, children: [] }
+      bookmarks.push(entry); outlineEntries.push(branch)
+      const siblings = owner?.children ?? topLevel
+      siblings.push(branch)
+      if (node.has(N('First')) || node.has(N('Last'))) walk(node, nodeRef, depth + 1, branch)
       prev = nodeRef; nodeRef = node.get(N('Next'))
     }
     if (last && !refEquals(last, prev)) throw unsupported()
@@ -162,11 +249,42 @@ function scan(doc: PDFDocument): NavigationScan {
         return val.asNumber()
       })
       if (!validRect(rect)) throw unsupported()
-      links.push({ page: i + 1, rect, target: parseTarget(annot) }); linkDicts.push(annot)
+      links.push({ page: i + 1, rect, target: parseTarget(annot) })
+      linkEntries.push({ node: annot, ref: annots.get(j), annots, position: j })
     }
   }
-  return { snapshot: { pageCount: pages.length, bookmarks, links }, bookmarkDicts, linkDicts,
+  return { snapshot: { pageCount: pages.length, bookmarks, links }, outlineEntries, topLevel, linkEntries,
     outline: outline instanceof PDFDict ? outline : undefined, outlineRef: outlineRaw instanceof PDFRef ? outlineRaw : undefined }
+}
+
+/** Keep existing open/closed state, and reconstruct counts for the remaining tree. */
+function rebuildOutline(doc: PDFDocument, scanResult: NavigationScan): void {
+  if (!scanResult.outline || !scanResult.outlineRef) throw invalidEdit()
+  const relink = (parent: PDFDict, children: OutlineNode[]): number => {
+    if (children.length) {
+      parent.set(N('First'), children[0].ref)
+      parent.set(N('Last'), children[children.length - 1].ref)
+    } else {
+      parent.delete(N('First')); parent.delete(N('Last'))
+    }
+    return children.reduce((count, child, i) => {
+      const prev = children[i - 1], next = children[i + 1]
+      if (prev) child.node.set(N('Prev'), prev.ref); else child.node.delete(N('Prev'))
+      if (next) child.node.set(N('Next'), next.ref); else child.node.delete(N('Next'))
+      const old = dict(child.node, 'Count')
+      if (child.node.has(N('Count')) && (!(old instanceof PDFNumber) || !Number.isInteger(old.asNumber()))) throw unsupported()
+      const open = !(old instanceof PDFNumber) || old.asNumber() >= 0
+      const visible = relink(child.node, child.children)
+      if (visible) child.node.set(N('Count'), PDFNumber.of(open ? visible : -visible))
+      else child.node.delete(N('Count'))
+      return count + 1 + (open ? visible : 0)
+    }, 0)
+  }
+  const visible = relink(scanResult.outline, scanResult.topLevel)
+  if (visible) scanResult.outline.set(N('Count'), PDFNumber.of(visible))
+  else doc.catalog.delete(N('Outlines'))
+  const list = (nodes: OutlineNode[]): Bookmark[] => nodes.flatMap(branch => [branch.entry, ...list(branch.children)])
+  scanResult.snapshot.bookmarks = list(scanResult.topLevel)
 }
 
 function ensureWritable(doc: PDFDocument): void {
@@ -229,7 +347,7 @@ export async function editPdfNavigation(bytes: Uint8Array, request: NavigationEd
   if (edit.kind === 'edit-bookmark') {
     const old = wanted.bookmarks[edit.index]
     if (!old || !titled(edit.title)) throw invalidEdit()
-    const node = initial.bookmarkDicts[edit.index]
+    const node = initial.outlineEntries[edit.index].node
     node.set(N('Title'), PDFHexString.fromText(edit.title))
     old.title = edit.title
     if (edit.target) { old.target = canonicalTarget(edit.target); writeTarget(node, doc, old.target) }
@@ -253,11 +371,44 @@ export async function editPdfNavigation(bytes: Uint8Array, request: NavigationEd
     doc.catalog.set(N('Outlines'), parentRef)
     writeTarget(contents, doc, target)
     wanted.bookmarks.push({ title: edit.title, depth: 0, target })
+  } else if (edit.kind === 'remove-bookmark' || edit.kind === 'move-bookmark') {
+    const entry = initial.outlineEntries[edit.index]
+    if (!entry || !Number.isInteger(edit.index)) throw invalidEdit()
+    const siblings = entry.parent?.children ?? initial.topLevel
+    const index = siblings.indexOf(entry)
+    if (edit.kind === 'remove-bookmark') siblings.splice(index, 1)
+    else {
+      if (edit.direction !== 'up' && edit.direction !== 'down') throw invalidEdit()
+      const to = index + (edit.direction === 'up' ? -1 : 1)
+      if (to < 0 || to >= siblings.length) {
+        throw toolError('E-CONFIG-01', 'This bookmark has no sibling in that direction.', 'fix-field')
+      }
+      siblings[index] = siblings[to]
+      siblings[to] = entry
+    }
+    rebuildOutline(doc, initial)
+  } else if (edit.kind === 'remove-link') {
+    const entry = initial.linkEntries[edit.index]
+    if (!entry || !Number.isInteger(edit.index)) throw invalidEdit()
+    // A structured or related annotation must not leave a dangling relationship.
+    if (doc.catalog.has(N('StructTreeRoot')) ||
+        ['StructParent', 'StructParents', 'Popup', 'Parent', 'IRT'].some(key => entry.node.has(N(key)))) throw unsupported()
+    for (const page of doc.getPages()) {
+      const all = page.node.lookupMaybe(N('Annots'), PDFArray)
+      if (!all) continue
+      for (let i = 0; i < all.size(); i++) {
+        const node = all.lookup(i, PDFDict)
+        if (node === entry.node) continue
+        if (['IRT', 'Parent', 'Popup'].some(key => dict(node, key) === entry.node || refEquals(node.get(N(key)), entry.ref))) throw unsupported()
+      }
+    }
+    entry.annots.remove(entry.position)
+    wanted.links.splice(edit.index, 1)
   } else if (edit.kind === 'retarget-link') {
     const old = wanted.links[edit.index]
     if (!old) throw invalidEdit()
     old.target = canonicalTarget(edit.target)
-    writeTarget(initial.linkDicts[edit.index], doc, old.target)
+    writeTarget(initial.linkEntries[edit.index].node, doc, old.target)
   } else if (edit.kind === 'append-link') {
     const { page, rect } = edit.link
     const target = canonicalTarget(edit.link.target)
