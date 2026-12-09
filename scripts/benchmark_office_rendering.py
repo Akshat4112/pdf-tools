@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from measure_office_layout import measure, measure_chart_bars
+from measure_office_layout import inspect_writer_columns, measure, measure_chart_bars
 from generate_office_probes import CHART_COLOR, CHART_FIXTURE, CHART_TITLE, CHART_VALUES, archive, common, xml
 from xml.etree.ElementTree import ParseError
 
@@ -139,6 +139,13 @@ def benchmark() -> dict:
                             raise ValueError("Poppler bbox extraction failed")
                         record["text_geometry"] = measure(bbox.stdout)
                         record["geometry_status"] = "measured"
+                        if name == DOCX_SLICE:
+                            record["writer_columns"] = inspect_writer_columns(record["text_geometry"])
+                            record["status"] = (
+                                "writer_columns_readback_pass" if record["status"] == "text_readback_pass"
+                                and all(record["writer_columns"]["checks"].values())
+                                else "writer_columns_readback_failed"
+                            )
                         if name == PRINT_AREA_SLICE:
                             pages = record["text_geometry"]["pages"]
                             record["expected_geometry_checks"] = {
@@ -183,6 +190,9 @@ if __name__ == "__main__":
     report = benchmark()
     REPORT.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(REPORT.read_text(encoding="utf-8"))
+    writer = next(result for result in report["results"] if result["fixture"] == DOCX_SLICE)
+    if writer["status"] != "writer_columns_readback_pass":
+        raise SystemExit("O-02 synthetic Writer table/column baseline failed; see renderer-report.json")
     spreadsheet = next(result for result in report["results"] if result["fixture"] == PRINT_AREA_SLICE)
     if spreadsheet["status"] != "print_area_readback_pass" or spreadsheet.get("geometry_status") != "measured":
         raise SystemExit("O-05 synthetic print-area baseline failed; see renderer-report.json")
