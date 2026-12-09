@@ -53,6 +53,7 @@ The tools listed here are implemented in the [tool registry](app/src/registry.ts
 | [Crop PDF](https://akshat4112.github.io/pdf-tools/crop/) | Hide visible page margins in a new copy. Hidden content remains recoverable. |
 | [Edit PDF](https://akshat4112.github.io/pdf-tools/edit-pdf/) | Add visible text, images and flattened marks, then review and download a local PDF copy. |
 | [Sign PDF visually](https://akshat4112.github.io/pdf-tools/sign-pdf/) | Place typed, drawn or uploaded signature images on an unsigned copy. No certificate signing. |
+| [Compress PDF](https://akshat4112.github.io/pdf-tools/compress/) | Compare actual sizes. Preserve mode returns the original if the candidate is not smaller; image-only mode can remove selectable text and interactive features. |
 | [Organize PDF](https://akshat4112.github.io/pdf-tools/organize/) | Reorder, duplicate, rotate and delete pages, with undo. |
 | [Pages per Sheet](https://akshat4112.github.io/pdf-tools/print-layout/) | Fit multiple input pages onto each printable output sheet. |
 
@@ -108,7 +109,7 @@ Automated compatibility checks cover Chromium, Firefox and Linux WebKit engines,
 - **Inputs and limits:** PDF, JPEG and PNG as supported by each tool. Baseline quotas are 50 MiB per file and 300 PDF pages; tool-specific limits also apply. Compare accepts up to 25 MiB and 40 pages per input.
 - **Text and images:** PDF-to-image renders pages rather than extracting embedded images; PDF-to-text uses existing text, not OCR. Complex reading order may vary.
 - **Document fidelity:** modified copies may lose forms, bookmarks, annotations, accessibility tags or signatures. Document indicators do not validate certificate chains or signatures. Deleting pages or covering content is not secure redaction.
-- **Not shipped:** password protection and unlocking, OCR, compression, redaction, Office conversion and certificate signing.
+- **Not shipped:** password protection and unlocking, OCR, redaction, Office conversion and certificate signing.
 
 See the [full limitations](https://akshat4112.github.io/pdf-tools/limitations/) and [help](https://akshat4112.github.io/pdf-tools/help/) before processing important documents.
 
