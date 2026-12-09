@@ -49,6 +49,12 @@ class WriterColumnsTest(unittest.TestCase):
     def test_explicit_column_break_and_table_cells(self):
         self.assertTrue(all(self.measure().values()))
 
+    def test_side_by_side_markers_at_the_same_height_pass(self):
+        # LibreOffice 26.2.7.3 placed the two markers on the same row.
+        self.assertTrue(all(self.measure(right_x=324, right_y=105).values()))
+        self.assertTrue(self.measure(right_x=324, right_y=106)["columns_separate"])
+        self.assertFalse(self.measure(right_x=324, right_y=110)["columns_separate"])
+
     def test_flattened_column_and_stacked_cells_fail(self):
         self.assertFalse(self.measure(right_x=72)["columns_separate"])
         self.assertFalse(self.measure(right_y=130)["columns_separate"])

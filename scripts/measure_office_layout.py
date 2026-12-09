@@ -62,7 +62,9 @@ def inspect_writer_columns(geometry: dict) -> dict:
     checks["table_cells_side_by_side"] = alpha[2] < beta[0] and abs(alpha[1] - beta[1]) <= 0.02
     checks["columns_separate"] = (
         left[0] < 0.45 and right[0] > 0.47 and right[0] - left[0] >= 0.25
-        and left[2] < right[0] and right[1] < left[1]
+        # Writer can start both marker paragraphs on the same row. The
+        # 2 pt allowance avoids making font rounding a column-layout failure.
+        and left[2] < right[0] and (right[1] - left[1]) * pages[0]["height_pt"] <= 2
     )
     return {"checks": checks, "markers_normalized": groups}
 
