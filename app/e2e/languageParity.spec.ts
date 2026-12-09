@@ -119,7 +119,11 @@ test('PT-IMP-002 published English and German no-JS copy remains readable and lo
           } else {
             await expect(article.getByText(de ? /Aktiviere JavaScript/ : /JavaScript is required/).first()).toBeVisible()
           }
-          if (de) await expect(article.getByText('JavaScript is required to process files locally.', { exact: true })).toHaveCount(0)
+          if (de) {
+            await expect(article.getByText('JavaScript is required to process files locally.', { exact: true })).toHaveCount(0)
+            await expect(article.getByRole('link', { name: 'English version', exact: true }))
+              .toHaveAttribute('href', '/pdf-tools/' + pair.path)
+          }
         })
       }
     }
@@ -154,13 +158,21 @@ for (const pair of publishedPairs) {
       await loadAndConfigure(page, pair.path, de)
       const run = exactButton(page, pair.run[de ? 1 : 0])
       await expect(run).toBeEnabled()
+      if (de) {
+        const name = images ? 'Vorschau des Seitenlayouts' : 'Vorschau'
+        const preview = page.getByRole('region', { name, exact: true })
+        await expect(preview).toBeVisible()
+        await expect(preview.getByRole('heading').first()).not.toHaveText(/^(Preview|Split preview|Organize preview|Rotation preview)$/)
+      }
       await run.click()
       const results = page.getByRole('region', { name: de ? 'Ergebnisse' : 'Results', exact: true })
       await expect(results).toBeVisible()
       const download = page.waitForEvent('download')
       if (pair.path === 'pdf-to-jpg/') {
+        if (de) await expect(exactButton(page, 'Download all as ZIP')).toHaveCount(0)
         await exactButton(page, de ? 'Alle als ZIP herunterladen' : 'Download all as ZIP').click()
       } else {
+        if (de) await expect(results.getByRole('button', { name: /^Download / })).toHaveCount(0)
         await results.getByRole('button', { name: de ? /^Herunterladen / : /^Download / }).click()
       }
       const path = await (await download).path()
@@ -227,4 +239,62 @@ test('PT-IMP-002 JPG progress and cancellation are localized and retain settings
   await expect(page.getByRole('textbox', { name: 'Umzuwandelnde Seiten', exact: true })).toHaveValue('3, 1')
   await expect(page.locator('.file-row .file-name')).toHaveText(sourceName)
   await expect(page.getByRole('region', { name: 'Ergebnisse', exact: true })).toHaveCount(0)
+  await control('pause')
+  try {
+    await run.click()
+    await expect.poll(() => control('pending')).toBeGreaterThan(0)
+    await exactButton(page, 'Abbrechen').press('Enter')
+    const cancelled = page.getByRole('status', { name: 'Abgebrochen', exact: true })
+    await expect(cancelled).toBeVisible()
+    await expect(cancelled.getByText(/kein Teilergebnis/i)).toBeVisible()
+    await expect(cancelled.getByRole('button', { name: /^(Download|Herunterladen)/ })).toHaveCount(0)
+    await exactButton(page, 'Neu beginnen').press('Enter')
+  } finally { await control('resume') }
+  await expect(page.locator('.file-row')).toHaveCount(0)
+  await expect(run).toBeDisabled()
+  await expect(page.getByRole('region', { name: 'Ergebnisse', exact: true })).toHaveCount(0)
+})
+
+test('PT-IMP-002 German Split reports invalid and single ranges before a successful recovered download', async ({ page }) => {
+  await page.goto('de/split/')
+  await choose(page).setInputFiles({ name: sourceName, mimeType: 'application/pdf', buffer: await pdfOfWidths([300, 310, 320]) })
+  const ranges = page.locator('#split-ranges')
+  const preview = page.getByRole('region', { name: 'Vorschau', exact: true })
+  const run = exactButton(page, 'PDF teilen')
+  for (const [value, expected] of [
+    ['keine-seite', "'keine-seite' ist keine gültige Seite oder kein gültiger Seitenbereich."],
+    ['8, 1', "Der Bereich '8' ist für ein Dokument mit 3 Seiten ungültig."],
+    ['3-1, 2', "Der Bereich '3-1' verläuft rückwärts."],
+    ['1-2', 'Ein Seitenbereich ergibt eine einzelne Datei – füge einen weiteren Bereich hinzu oder verwende „Seiten extrahieren“.'],
+  ]) {
+    await ranges.fill(value)
+    await expect(preview.getByText(expected, { exact: true })).toBeVisible()
+    await expect(run).toBeDisabled()
+    await expect(page.getByRole('button', { name: /^(Herunterladen|Download) / })).toHaveCount(0)
+  }
+  await ranges.fill('3, 1-2')
+  await expect(preview.getByText('Teile: 3, 1–2', { exact: true })).toBeVisible()
+  await run.press('Enter')
+  const result = page.getByRole('region', { name: 'Ergebnisse', exact: true })
+  await expect(result).toBeVisible()
+  const pending = page.waitForEvent('download')
+  await result.getByRole('button', { name: /^Herunterladen / }).click()
+  const output = await (await pending).path()
+  if (!output) throw new Error('No local readback for the synthetic export')
+  const zip = new ZipReader(new Uint8ArrayReader(await readFile(output)))
+  try {
+    const entries = await zip.getEntries()
+    expect(entries).toHaveLength(2)
+    const widths = []
+    for (const entry of entries) {
+      if (entry.directory) throw new Error('Unexpected directory in export')
+      const pdf = await PDFDocument.load(await entry.getData(new Uint8ArrayWriter(), { checkSignature: true }))
+      widths.push(pdf.getPages().map(p => p.getWidth()))
+    }
+    expect(widths).toEqual([[320], [300, 310]])
+  } finally { await zip.close() }
+  await exactButton(page, 'Neu beginnen').click()
+  await expect(page.locator('.file-row')).toHaveCount(0)
+  await expect(result).toHaveCount(0)
+  await expect(run).toBeDisabled()
 })

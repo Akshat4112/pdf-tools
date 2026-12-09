@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.app.json",
+  "include": ["candidates", "vite.converter-candidates.config.ts"],
+  "compilerOptions": { "types": ["node", "vite/client"] }
+}

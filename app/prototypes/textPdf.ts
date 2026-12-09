@@ -1,19 +1,20 @@
-/** PT-CONV-001 local prototype. Not imported by the application or any route. */
-import fontkit from '@pdf-lib/fontkit'
+/** PT-CONV-001 bounded local conversion. Only imported by the opt-in candidate. */
 import { PDFDocument } from 'pdf-lib'
-import { OVERLAY_FONT_BASE64 } from '../src/assets/overlayFont'
+import { embedTextFont, unsupportedGlyph, wrapMeasuredLine } from './textLayout'
 
-export const TEXT_PDF_LIMITS = { bytes: 256 * 1024, chars: 100_000, headingChars: 120, pages: 120 } as const
+import { TEXT_PDF_LIMITS } from './textLimits'
+export { TEXT_PDF_LIMITS } from './textLimits'
 const sizes = { a4: [595.28, 841.89], letter: [612, 792] } as const
 const margin = 42
-const supportedText = /^[\x20-\x7e\xa0-\xac\xae-\u017f\u2010-\u2015\u2018-\u201d\u2022\u2026\u20ac]$/u
 export interface TextPdfOptions {
   paper?: keyof typeof sizes
   heading?: string
 }
 export class TextPdfError extends Error {
-  constructor(public readonly code: 'input' | 'limit' | 'glyph' | 'layout', message: string) {
+  readonly code: 'input' | 'limit' | 'glyph' | 'layout'
+  constructor(code: TextPdfError['code'], message: string) {
     super(message)
+    this.code = code
     this.name = 'TextPdfError'
   }
 }
@@ -32,36 +33,6 @@ export function readBoundedUtf8(bytes: Uint8Array): string {
   return text.replace(/\t/g, '    ')
 }
 
-function assertGlyphs(text: string, coverage: Set<number>) {
-  for (const char of text) {
-    if (char === '\n') continue
-    const code = char.codePointAt(0)!
-    if (!supportedText.test(char) || !coverage.has(code)) {
-      throw new TextPdfError('glyph', `The prototype font cannot preserve U+${code.toString(16).toUpperCase().padStart(4, '0')}.`)
-    }
-  }
-}
-
-function* wrapLine(line: string, maxWidth: number, advance: (char: string) => number) {
-  if (!line) { yield ''; return }
-  // Prefer words at ASCII spaces, but preserve every character. A long word
-  // is split at glyph boundaries; input was checked to be uncombined Latin.
-  for (let from = 0; from < line.length;) {
-    let end = from, lastSpace = from, used = 0
-    while (end < line.length) {
-      const next = used + advance(line[end])
-      if (next > maxWidth) break
-      used = next
-      end++
-      if (line[end - 1] === ' ') lastSpace = end
-    }
-    if (end === from) throw new TextPdfError('layout', 'A character does not fit the available page width.')
-    if (end < line.length && lastSpace > from) end = lastSpace
-    yield line.slice(from, end)
-    from = end
-  }
-}
-
 export async function makeTextPdf(bytes: Uint8Array, options: TextPdfOptions = {}) {
   const text = readBoundedUtf8(bytes)
   const paper = options.paper ?? 'a4'
@@ -71,15 +42,11 @@ export async function makeTextPdf(bytes: Uint8Array, options: TextPdfOptions = {
     throw new TextPdfError('input', 'Use a single-line heading of at most 120 characters.')
   }
   const doc = await PDFDocument.create()
-  doc.registerFontkit(fontkit)
-  // Use the existing OFL-1.1 project font; no download or new asset. Turn off
-  // Latin ligatures and kerning to keep PDF placement and ToUnicode predictable.
-  const font = await doc.embedFont(Uint8Array.from(atob(OVERLAY_FONT_BASE64), ch => ch.charCodeAt(0)), {
-    subset: false, features: { liga: false, clig: false, dlig: false, kern: false },
-  })
+  const font = await embedTextFont(doc)
   const coverage = new Set(font.getCharacterSet())
-  assertGlyphs(text, coverage)
-  assertGlyphs(heading, coverage)
+  const missing = unsupportedGlyph(text, coverage) ?? unsupportedGlyph(heading, coverage)
+  if (missing) throw new TextPdfError('glyph', 'The font cannot preserve ' + missing + '.')
+  const tooWide = () => new TextPdfError('layout', 'A character does not fit the available page width.')
   const [width, height] = sizes[paper]
   const lineWidth = width - 2 * margin - 2 // leave a small ink overhang allowance
   let page = doc.addPage([width, height]), y = height - margin
@@ -108,12 +75,12 @@ export async function makeTextPdf(bytes: Uint8Array, options: TextPdfOptions = {
     return measured
   }
   if (heading.trim()) {
-    for (const line of wrapLine(heading, lineWidth, advance(16))) draw(line, 16, 23)
+    for (const line of wrapMeasuredLine(heading, lineWidth, advance(16), tooWide)) draw(line, 16, 23)
     y -= 10
   }
   const bodyAdvance = advance(11)
   for (const physicalLine of text.split('\n')) {
-    for (const line of wrapLine(physicalLine, lineWidth, bodyAdvance)) draw(line, 11, 16)
+    for (const line of wrapMeasuredLine(physicalLine, lineWidth, bodyAdvance, tooWide)) draw(line, 11, 16)
   }
   return { bytes: await doc.save({ addDefaultPage: false }), pageCount }
 }

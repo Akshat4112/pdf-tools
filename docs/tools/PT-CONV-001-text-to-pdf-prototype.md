@@ -37,3 +37,28 @@ export PDF_TOOLS_TEXT_PROOF_DIR="$PWD/proof-output"
 (cd app && npx vitest run src/__tests__/textPdfPrototype.test.ts)
 python scripts/verify-text-pdf-prototype.py proof-output
 ```
+
+## Local release candidate
+
+`app/candidates/txt-to-pdf.html` is a standalone candidate entry. It uses
+a cancellable local worker, bounded UTF-8 parsing and measured Latin-font layout,
+an independent PDF.js page-count check and a separate verified download. The
+selected source is never written or uploaded. An unsupported selection, glyph,
+layout, failed readback or cancellation has no download. Source bytes and PDF
+bytes use the same local-only boundary; no external font or model is required.
+
+From `app/`, with locked dependencies installed:
+
+```sh
+npx tsc -p tsconfig.converter-candidates.json
+npx vite build --config vite.converter-candidates.config.ts
+npx playwright test -c playwright.converter-candidates.config.ts
+```
+
+The tests use PyMuPDF on actual browser downloads (install it into the
+`python3` environment) and Chromium desktop + Pixel emulation. The candidate
+build writes only `dist-converter-candidates`; GitHub Pages serves the normal
+`dist` instead. Neither the registry nor the sitemap advertises this candidate.
+Native mobile and assistive-technology testing and the preceding R4 release
+dependency remain open. No OCR, RTL, combining marks, emoji, or arbitrary
+Unicode shaping is supported. Input tabs display as four spaces.
