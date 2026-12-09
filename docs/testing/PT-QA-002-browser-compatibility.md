@@ -35,6 +35,17 @@ Record dated browser/OS/device version, display and DPR, language, tested URL an
 5. Exercise worst published quotas (50 MiB per file and 300 pages where supported) **without promising support for every file structure**; capture responsiveness, failures, memory pressure and recovery. Publish conservative, measured browser support and limitations.
 6. Compare any failures with `docs/testing/PT-QA-001-independent-output-matrix.md` and the privacy audit. No claim of automatic secure memory erasure. Record known limitations and fixes before promoting task to Done.
 
+
+### Focused native desktop pass: populated Images to PDF (EN and DE)
+
+1. Record OS, browser and screen-reader versions; record deployment commit from the [release receipt](https://akshat4112.github.io/pdf-tools/release-canary.json).
+2. In Safari + VoiceOver or Edge/Firefox + NVDA, set **browser page zoom to 200%**, not OS magnification or CSS zoom. Check [English](https://akshat4112.github.io/pdf-tools/images-to-pdf/) and [German](https://akshat4112.github.io/pdf-tools/de/images-to-pdf/) with the public [landscape](https://akshat4112.github.io/pdf-tools/examples/landscape.png) and [portrait](https://akshat4112.github.io/pdf-tools/examples/portrait.png) PNGs. No personal files.
+3. With the keyboard, choose both images, reorder once, then restore landscape first. Blank the margin field and record whether the localized error is spoken without moving focus; restore 0 and confirm Create becomes available. Select Original size, 96 DPI, Fit.
+4. Activate Create by keyboard. Record whether the result heading is announced and focus is visible. Tab to Download; confirm it is not clipped or covered. Save and reopen the output: two pages, 480 × 300 then 300 × 480 points, with all four colored corners retained. Activate Start over; verify keyboard navigation returns to the picker area.
+5. Separately test reflow with a **measured 320 CSS-pixel viewport**, not as a substitute for 200% browser zoom. Check horizontal clipping in selection, error, and result states. Record each row separately as pass, fail or not run; neither one representative workflow nor a browser accessibility tree is native screen-reader sign-off.
+
+On the December 9 Pages deployment (`936b0ed6`), Chrome on Linux at default zoom verified keyboard reorder and recovery, localized alert semantics, result focus, visible next-Tab Download and return to the picker area in both languages. Poppler independently read the actual downloaded PDFs and confirmed both expected page sizes. No native screen reader, physical device, or browser zoom result is claimed by this check.
+
 Run locally after building:
 
 ```sh
