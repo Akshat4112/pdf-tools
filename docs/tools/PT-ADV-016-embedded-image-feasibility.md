@@ -72,3 +72,9 @@ a separate Python environment. Neither package is an application dependency.
 (cd app && npm run build && npx playwright test e2e/embeddedImageScope.spec.ts --output ../browser-output)
 python scripts/verify-embedded-image-scope.py browser-output
 ```
+
+## Unwired Flate PNG feasibility
+
+The isolated helper accepts only a single FlateDecode image stream with 8-bit DeviceRGB or DeviceGray samples and a minimal image dictionary. It rejects masks, filters declared as arrays, decode parameters (including predictors), color transforms, external sources and extra dictionary entries. It checks declared dimensions before allocation (2 million pixels, 8 MiB compressed input per object), bounds retained decompressed bytes to the declared sample length, and requires that exact length before producing a lossless PNG. It returns new PNG bytes, not original bytes or page-rendered pixels. It does not change the public JPEG-only extractor.
+
+Node tests read PNG scanlines independently via zlib from both RGB and grayscale synthetic PDFs saved and reparsed through pdf-lib. A local Chromium harness also downloaded the RGB PNG, and Pillow independently checked the dimensions, CRCs and every pixel. Future integration still needs aggregate document/ZIP budgets, worker and cancellation acceptance, capability gating, mixed-format naming and parity, and native browser/device verification.
