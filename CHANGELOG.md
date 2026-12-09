@@ -12,6 +12,7 @@ Merged since the current tagged release; this section is not a deployment receip
 - [#361](https://github.com/Akshat4112/pdf-tools/pull/361): Flatten supported forms and markup appearances into a new copy. Unsupported appearances, including imported highlights, sticky notes, links and redactions, are not flattened.
 - [#361](https://github.com/Akshat4112/pdf-tools/pull/361): Remove selected PDF Info fields or explicitly remove a supported document-level XMP packet. This does not sanitize a file or remove every kind of metadata.
 - [#361](https://github.com/Akshat4112/pdf-tools/pull/361): Reorder bookmarks among siblings or remove bookmark subtrees and supported links. Supported local destinations are preserved; remote actions and reparenting are out of scope.
+- [#360](https://github.com/Akshat4112/pdf-tools/pull/360): Compress PDF compares actual before-and-after sizes. Preserve mode keeps the original when the candidate is not smaller. Image-only mode rasterizes pages and can remove selectable text, forms and other interactive features.
 
 ## v1.0.0
 
