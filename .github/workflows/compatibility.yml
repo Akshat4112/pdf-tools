@@ -41,3 +41,13 @@ jobs:
         run: npm run build
       - name: Compatibility smoke — no private fixtures/artifacts
         run: npx playwright test --config playwright.compat.config.ts --max-failures=1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install independent PDF reader for R2 outputs
+        run: python3 -m pip install pymupdf==1.28.0
+
+      - name: Firefox and WebKit R2 output matrix — synthetic downloads only
+        run: npx playwright test --config playwright.r2-outputs.config.ts
