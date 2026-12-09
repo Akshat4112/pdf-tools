@@ -17,6 +17,6 @@ export default defineConfig({
   }],
   build: {
     outDir: output,
-    rollupOptions: { input: { txt: resolve('candidates/txt-to-pdf.html') } },
+    rollupOptions: { input: { txt: resolve('candidates/txt-to-pdf.html'), csv: resolve('candidates/csv-to-pdf.html') } },
   },
 })

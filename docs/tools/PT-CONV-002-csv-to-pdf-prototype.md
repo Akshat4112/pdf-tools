@@ -1,0 +1,61 @@
+# PT-CONV-002: CSV to PDF (nonproduction prototype)
+
+The isolated writer parses local synthetic fixtures and draws a selectable-text
+table. There is no registry entry, UI, route, upload, new dependency or public
+feature. The separately tested TXT prototype (#367) established the font and
+wrapping feasibility; this draft stays independent of that unmerged branch.
+Consolidate the common pieces after both are reviewed and before enabling either
+workflow in the app.
+
+- Strict UTF-8, optional initial BOM, explicit comma, semicolon or tab; no
+  delimiter guessing. Standard double-quoted fields, doubled quote escaping,
+  embedded newlines and trailing empty cells. Normalize CRLF/lone CR to LF,
+  including quoted line breaks. Refuse ambiguous quoting and records with
+  column counts not matching the header. Require a non-empty first header row
+  and at least one data record.
+- Limit 256 KiB, 100,000 normalized text units before and after tab expansion,
+  1,000 records including the header, 12 columns, 4,000 text units per cell,
+  120 generated pages. Embedded tabs become four spaces for the PDF only, not
+  before delimiter/quote parsing. Unsupported glyphs generate an error with
+  code point and cell coordinates, not substituted text. Same compact OFL-1.1
+  PDFToolsSans font as the TXT prototype, limited to supported simple Latin.
+- Give wider columns more space while maintaining a minimum width, measure
+  each line, preserve long tokens by wrapping, and repeat headers across A4
+  portrait or landscape pages. Keep an ordinary row together; split an
+  overheight row at line boundaries without dropping text. Oversized headers
+  that leave no body space and over-page-limit tables are refused.
+- Treat all cell contents as data. Formula-looking text is not evaluated,
+  formatted as a spreadsheet, turned into links, or added as document actions.
+  No XLS/XLSX, automatic type conversion, custom fonts, RTL/complex scripts,
+  tagged-table, or semantic-layout claim.
+
+Independent PyMuPDF extraction and raster checks verify the headings on each
+page, dimensions, clipping bounds, exact long-cell content, all 76 ordered data
+rows and accented/literal formula-like fixtures. A production workflow still
+needs accessible controls, explicit delimiter/preview decisions, cancellation,
+real-device checks and return-file verification.
+
+```sh
+export PDF_TOOLS_CSV_PROOF_DIR="$PWD/proof-output"
+(cd app && npx vitest run src/__tests__/csvPdfPrototype.test.ts)
+python scripts/verify-csv-pdf-prototype.py proof-output  # PyMuPDF and Pillow
+```
+
+## Local release candidate
+
+This stacks on TXT candidate #367 for the bounded font and line layout,
+worker lifecycle, local PDF.js page-count check and verified download controls.
+Use the same commands in the TXT candidate documentation, then open
+`/pdf-tools/candidates/csv-to-pdf.html` in the candidate preview. The candidate
+supports UTF-8 CSV or TSV with a header, explicit comma/semicolon/tab, and A4
+portrait or landscape. Field delimiters inside quotes and escaped quotes stay
+as data, and formula-like cells are printed literally. The original source
+never changes. Input tabs inside parsed cells are shown as four spaces.
+
+Browser tests exercise a real twelve-column landscape download over multiple
+pages and independently check the ordered cells, repeated headings, dimensions
+and text bounds in PyMuPDF. A second check covers malformed quoting, unsupported
+glyphs and recovery with a TSV download. These are synthetic desktop and mobile
+Chromium emulation tests, not native device or screen-reader sign-off. The app
+registry, deploy build and sitemap contain no CSV route. Keep #211 open pending
+#208, the normal R4 release gates and native browser/AT verification.
