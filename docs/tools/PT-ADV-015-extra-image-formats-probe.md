@@ -43,3 +43,39 @@ bytes (highly compressible synthetic input); median decode was 16.9 ms / 3.0
 ms for desktop and mobile-emulated profiles. The 960 × 640 24-bit BMP was
 1,843,254 bytes; medians were 8.4 ms / 11.4 ms. Do not compare these profiles
 as separate hardware or extrapolate these figures to uploads of photos.
+
+## Bounded static WebP candidate (separate local check)
+
+The candidate checks source bytes before native decoding and is not imported
+by the live app. Its conservative **qualification limits**, not advertised
+product limits, are 12 WebPs, 8 MiB each, 16 MiB encoded total, 4,096 pixels on
+either side, 4 million pixels per image, 8 million pixels in total, and 36 MiB
+total normalized PNGs. File sizes are checked before reading, RIFF length,
+chunk sizes, padding, frame count and dimensions before decoding, and decoded
+dimensions before giving the canvas pixels. Only a small static VP8/VP8L
+profile is admitted. Animation, ICC/EXIF/XMP, unknown chunks and ambiguous
+containers are refused; convert to a static PNG before retrying. This is not a
+full entropy-stream validator, and it does not promise source-byte preservation.
+Normalization is sequential, preserves alpha in the PNG, and closes the bitmap
+and clears each canvas. Native bitmap/PNG work already underway cannot be
+forced to stop; on cancellation its result is discarded and subsequent images
+are not decoded. No partial batch is returned.
+
+The opt-in test injects the unshipped candidate module into a local build and
+hands its PNGs to the existing public Images-to-PDF workflow. It tests lossless
+and lossy WebP with opaque and transparent pixels, checks animation and EXIF
+refusal before decode, interrupts a pending decode, and checks for unexpected
+requests. The actual downloaded PDFs are read independently. The local browser
+matrix is not physical-device acceptance, a support advertisement, or a route
+change. Before any release, complete #185, verify native Safari/Android and
+memory behavior with representative images, decide EXIF/ICC and mixed-batch
+policy, scope the picker/locale and product copy, and test the actual integrated
+picker and reset/cancellation. BMP, GIF, TIFF and HEIC remain separate.
+
+```sh
+python3 scripts/check-static-webp-candidate.py generate /tmp/webp-input
+export PDF_TOOLS_WEBP_CANDIDATE_DIR=/tmp/webp-input
+(cd app && npm run build && npx playwright install chromium firefox webkit && \
+  npx playwright test -c playwright.webp-candidate.config.ts --output /tmp/webp-output)
+python3 scripts/check-static-webp-candidate.py verify /tmp/webp-output
+```
