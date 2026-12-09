@@ -59,6 +59,19 @@ PDF_TOOLS_WEBKIT_IMAGE_STAMP_PREVIEW_PROBE=1 npx playwright test \
 Record what the canvas visibly showed and what the independent download reader
 showed separately. An intermittent passing run does not close the gap.
 
+A separate local lifecycle probe sampled before page cleanup, immediately after
+cleanup, after document destruction, and on the next animation frame. Linux
+WebKit omitted the PNG stamp colors in one of five runs even though source
+text was still present and a canvas draw of a nonempty ImageBitmap had been
+recorded. It also omitted source text on the unstamped control in four of
+five runs. The sampled pixels were already missing before cleanup; the four
+sampling stages agreed. Firefox's samples were present in all five runs per
+fixture. The independent downloads passed. This does not isolate a cause and
+does not reproduce native Safari. The opt-in check includes the unstamped
+text control. A later uninstrumented rerun passed, so it remains opt-in for
+Linux WebKit. When native Safari is available, check selected and unselected
+pages in the same session and reopen the saved PDF in a separate reader.
+
 Signature fixtures contain structural indicators, not verified cryptographic
 signatures. The matrix does not cover all editor, form, annotation, font or
 signature combinations; it is not the final #187 sign-off.

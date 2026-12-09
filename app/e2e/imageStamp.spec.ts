@@ -106,6 +106,20 @@ test('image watermark uses the same local verified copy for preview and download
   await page.getByLabel('Preview page').selectOption('5')
   await expect(page.getByText('Stamped 4 of 5 pages. This page is not stamped.')).toBeVisible()
   await expect(page.getByText('Preview ready')).toBeVisible()
+  if (shouldVerifyCanvasPixels(browserName)) {
+    // The preview should still paint source text on a page without a stamp.
+    await expect.poll(async () => page.getByRole('img', { name: 'Modified PDF page preview' }).evaluate(node => {
+      const c = node as HTMLCanvasElement
+      const x = Math.floor(67 * c.width / 200), y = Math.floor(116 * c.height / 270)
+      const w = Math.ceil(80 * c.width / 200), h = Math.ceil(17 * c.height / 270)
+      const data = c.getContext('2d')!.getImageData(x, y, w, h).data
+      let ink = 0
+      for (let j = 0; j < data.length; j += 4) {
+        if (data[j] < 150 && data[j + 1] < 150 && data[j + 2] < 150 && data[j + 3] !== 0) ink++
+      }
+      return ink
+    }), { message: 'unselected preview still paints original text' }).toBeGreaterThan(50)
+  }
   const waiting = page.waitForEvent('download')
   await page.getByRole('button', { name: /^Download / }).click()
   const download = await waiting
