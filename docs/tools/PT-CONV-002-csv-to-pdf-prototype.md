@@ -40,3 +40,22 @@ export PDF_TOOLS_CSV_PROOF_DIR="$PWD/proof-output"
 (cd app && npx vitest run src/__tests__/csvPdfPrototype.test.ts)
 python scripts/verify-csv-pdf-prototype.py proof-output  # PyMuPDF and Pillow
 ```
+
+## Local release candidate
+
+This stacks on TXT candidate #367 for the bounded font and line layout,
+worker lifecycle, local PDF.js page-count check and verified download controls.
+Use the same commands in the TXT candidate documentation, then open
+`/pdf-tools/candidates/csv-to-pdf.html` in the candidate preview. The candidate
+supports UTF-8 CSV or TSV with a header, explicit comma/semicolon/tab, and A4
+portrait or landscape. Field delimiters inside quotes and escaped quotes stay
+as data, and formula-like cells are printed literally. The original source
+never changes. Input tabs inside parsed cells are shown as four spaces.
+
+Browser tests exercise a real twelve-column landscape download over multiple
+pages and independently check the ordered cells, repeated headings, dimensions
+and text bounds in PyMuPDF. A second check covers malformed quoting, unsupported
+glyphs and recovery with a TSV download. These are synthetic desktop and mobile
+Chromium emulation tests, not native device or screen-reader sign-off. The app
+registry, deploy build and sitemap contain no CSV route. Keep #211 open pending
+#208, the normal R4 release gates and native browser/AT verification.

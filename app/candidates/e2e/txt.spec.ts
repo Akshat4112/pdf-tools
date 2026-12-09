@@ -1,0 +1,97 @@
+import { test, expect } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const fixture = { name: 'Café notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Grüße, café and €.') }
+const route = 'candidates/txt-to-pdf.html'
+
+test('actual local download retains heading, UTF-8 Latin, long text and page bounds', async ({ page, context }) => {
+  const unexpected: string[] = []
+  context.on('request', request => {
+    const url = new URL(request.url())
+    if (url.protocol === 'http:' && url.hostname === '127.0.0.1' && request.method() === 'GET') return
+    if (url.protocol !== 'blob:' && url.protocol !== 'data:') unexpected.push(request.method() + ' ' + request.url())
+  })
+  const marker = 'LongABC0123456789'
+  const source = '\ufeffGrüße, café and €.\r\n' + marker.repeat(60) + '\r\n' +
+    Array.from({ length: 70 }, (_, i) => 'Audit row ' + String(i + 1).padStart(3, '0')).join('\r\n')
+  await page.goto(route)
+  await page.getByLabel('Choose a .txt file').setInputFiles({ ...fixture, buffer: Buffer.from(source) })
+  await page.getByLabel('Paper').selectOption('letter')
+  await page.getByLabel('Optional heading').fill('Résumé – Gespräch')
+  await page.getByRole('button', { name: 'Create PDF' }).press('Enter')
+  await expect(page.getByRole('heading', { name: 'Verified PDF' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toBeFocused()
+  const pending = page.waitForEvent('download')
+  await page.keyboard.press('Enter')
+  const download = await pending
+  expect(download.suggestedFilename()).toBe('Café notes.pdf')
+  const dir = await mkdtemp(join(tmpdir(), 'txt-candidate-'))
+  try {
+    const file = join(dir, 'out.pdf')
+    await download.saveAs(file)
+    execFileSync('python3', ['-c', `
+import pymupdf, sys
+doc = pymupdf.open(sys.argv[1])
+assert len(doc) == 2, len(doc)
+chunks = []
+for page in doc:
+    assert page.rect.width == 612 and page.rect.height == 792
+    assert not list(page.widgets()) and not list(page.annots()) and not page.get_links()
+    assert any("ToUnicode" in doc.xref_object(f[0]) for f in page.get_fonts())
+    for block in page.get_text("dict")["blocks"]:
+        for line in block.get("lines", []):
+            for span in line["spans"]:
+                x0,y0,x1,y1 = span["bbox"]
+                assert 40 <= x0 < x1 <= 572 and 39 <= y0 < y1 <= 752, span
+    chunks.append(page.get_text())
+text="".join(chunks)
+assert "Résumé – Gespräch" in text and "Grüße, café and €." in text
+assert [f"Audit row {i:03d}" for i in range(1,71)] == [x for x in text.splitlines() if x.startswith("Audit row ")]
+assert "LongABC0123456789" * 60 in text.replace("\\n", "")
+`, file], { stdio: 'pipe' })
+  } finally { await rm(dir, { recursive: true, force: true }) }
+  expect(unexpected).toEqual([])
+})
+
+test('rejects invalid selections and glyphs; changing settings clears the previous download', async ({ page }) => {
+  await page.goto(route)
+  const picker = page.getByLabel('Choose a .txt file')
+  await picker.setInputFiles({ ...fixture, name: 'wrong.csv' })
+  await expect(page.getByRole('alert')).toHaveText(/Choose a non-empty .txt/)
+  await expect(page.getByRole('button', { name: 'Create PDF' })).toBeDisabled()
+  await picker.setInputFiles({ ...fixture, buffer: Buffer.from('No emoji 😀') })
+  await page.getByRole('button', { name: 'Create PDF' }).click()
+  await expect(page.getByRole('alert')).toHaveText(/U\+1F600/)
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveCount(0)
+  await picker.setInputFiles(fixture)
+  await page.getByRole('button', { name: 'Create PDF' }).click()
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible()
+  await page.getByLabel('Paper').selectOption('letter')
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveCount(0)
+})
+
+test('cancellation stops a pending worker and keeps the selected file for retry', async ({ page, context }) => {
+  let release!: () => void
+  const pause = new Promise<void>(resolve => { release = resolve })
+  await context.route('**/assets/txtWorker-*.js', async route => {
+    await pause
+    await route.continue().catch(() => undefined)
+  }, { times: 1 })
+  await page.goto(route)
+  await page.getByLabel('Choose a .txt file').setInputFiles(fixture)
+  await page.getByRole('button', { name: 'Create PDF' }).click()
+  const cancel = page.getByRole('button', { name: 'Cancel conversion' })
+  try {
+    await expect(cancel).toBeFocused()
+    await cancel.press('Enter')
+    await expect(page.getByRole('status')).toContainText('cancelled')
+    await expect(page.getByRole('button', { name: 'Create PDF' })).toBeFocused()
+    await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveCount(0)
+  } finally { release() }
+  await page.getByRole('button', { name: 'Create PDF' }).click()
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible()
+})

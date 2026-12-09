@@ -1,13 +1,16 @@
-/** PT-CONV-002 testable local prototype. Not registered or imported by the application. */
-import fontkit from '@pdf-lib/fontkit'
+/** PT-CONV-002 bounded local conversion. Only imported by the opt-in candidate. */
 import { PDFDocument, rgb } from 'pdf-lib'
-import { OVERLAY_FONT_BASE64 } from '../src/assets/overlayFont'
+import { embedTextFont, unsupportedGlyph, wrapMeasuredLine } from './textLayout'
+import { CSV_PDF_LIMITS } from './csvLimits'
+import type { CsvDelimiter } from './csvLimits'
 
-export const CSV_PDF_LIMITS = { bytes: 256 * 1024, chars: 100_000, records: 1000, columns: 12, cellChars: 4000, pages: 120 } as const
-export type CsvDelimiter = ',' | ';' | '\t'
+export { CSV_PDF_LIMITS } from './csvLimits'
+export type { CsvDelimiter } from './csvLimits'
 export class CsvPdfError extends Error {
-  constructor(public readonly code: 'input' | 'quote' | 'columns' | 'limit' | 'glyph' | 'layout', message: string) {
+  readonly code: 'input' | 'quote' | 'columns' | 'limit' | 'glyph' | 'layout'
+  constructor(code: CsvPdfError['code'], message: string) {
     super(message)
+    this.code = code
     this.name = 'CsvPdfError'
   }
 }
@@ -73,7 +76,6 @@ export function parseBoundedCsv(bytes: Uint8Array, delimiter: CsvDelimiter = ','
 }
 
 const top = 36, left = 36, padding = 6, size = 10, step = 14
-const simpleLatin = /^[\x20-\x7e\xa0-\xac\xae-\u017f\u2010-\u2015\u2018-\u201d\u2022\u2026\u20ac]$/u
 
 export async function makeCsvPdf(bytes: Uint8Array, options: { delimiter?: CsvDelimiter; orientation?: 'portrait' | 'landscape' } = {}) {
   const rows = parseBoundedCsv(bytes, options.delimiter)
@@ -81,10 +83,7 @@ export async function makeCsvPdf(bytes: Uint8Array, options: { delimiter?: CsvDe
   if (orientation !== 'portrait' && orientation !== 'landscape') throw new CsvPdfError('input', 'Choose portrait or landscape.')
   const [width, height] = orientation === 'portrait' ? [595.28, 841.89] : [841.89, 595.28]
   const doc = await PDFDocument.create()
-  doc.registerFontkit(fontkit)
-  const font = await doc.embedFont(Uint8Array.from(atob(OVERLAY_FONT_BASE64), ch => ch.charCodeAt(0)), {
-    subset: false, features: { liga: false, clig: false, dlig: false, kern: false },
-  })
+  const font = await embedTextFont(doc)
   const coverage = new Set(font.getCharacterSet())
   const advances = new Map<string, number>()
   let renderUnits = 0
@@ -94,13 +93,10 @@ export async function makeCsvPdf(bytes: Uint8Array, options: { delimiter?: CsvDe
       const display = raw.replace(/\t/g, '    ')
       renderUnits += display.length
       if (renderUnits > CSV_PDF_LIMITS.chars) throw new CsvPdfError('limit', 'Expanded table text exceeds 100,000 text units.')
+      const missing = unsupportedGlyph(display, coverage)
+      if (missing) throw new CsvPdfError('glyph', 'Record ' + (i + 1) + ', column ' + (col + 1) + ': cannot preserve ' + missing + '.')
       for (const char of display) {
-        if (char === '\n') continue
-        const cp = char.codePointAt(0)!
-        if (!simpleLatin.test(char) || !coverage.has(cp)) {
-          throw new CsvPdfError('glyph', `Record ${i + 1}, column ${col + 1}: cannot preserve U+${cp.toString(16).toUpperCase().padStart(4, '0')}.`)
-        }
-        if (!advances.has(char)) advances.set(char, font.widthOfTextAtSize(char, size))
+        if (char !== '\n' && !advances.has(char)) advances.set(char, font.widthOfTextAtSize(char, size))
       }
       row[col] = display
     }
@@ -119,20 +115,10 @@ export async function makeCsvPdf(bytes: Uint8Array, options: { delimiter?: CsvDe
     const max = widths[col] - 2 * padding - 1
     const lines: string[] = []
     for (const physical of value.split('\n')) {
-      if (!physical) { lines.push(''); continue }
-      for (let from = 0; from < physical.length;) {
-        let end = from, lastSpace = from, used = 0
-        while (end < physical.length && used + advances.get(physical[end])! <= max) {
-          used += advances.get(physical[end])!
-          end++
-          if (physical[end - 1] === ' ') lastSpace = end
-        }
-        if (end === from) throw new CsvPdfError('layout', 'A cell character does not fit its column.')
-        if (end < physical.length && lastSpace > from) end = lastSpace
-        const line = physical.slice(from, end)
+      const tooWide = () => new CsvPdfError('layout', 'A cell character does not fit its column.')
+      for (const line of wrapMeasuredLine(physical, max, char => advances.get(char)!, tooWide)) {
         if (font.widthOfTextAtSize(line, size) > max + 0.0001) throw new CsvPdfError('layout', 'A measured line does not fit its column.')
         lines.push(line)
-        from = end
       }
     }
     return lines
