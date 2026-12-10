@@ -390,10 +390,15 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
           <button type="button" className="btn-ghost" aria-pressed={drawing} onClick={() => setDrawing(!drawing)}>Draw freehand</button></> : null}
         </div>
         {drawing ? <p className="panel-hint" role="status">Draw on the page. Select Draw freehand again to cancel.</p> : null}
-        {!signOnly ? <><form className="editor-add-text" onSubmit={addText}><label>Add text<textarea value={label} name="newText" maxLength={500} onChange={e => setLabel(e.currentTarget.value)} /></label>
-          <button className="btn-ghost" type="submit">Add text box</button></form>
-        <label className="editor-image-picker">Add image (JPG/PNG)<input type="file" disabled={readingImage} accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={e => { void addImage(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /></label></> : null}
-        {readingImage ? <p className="panel-hint" role="status">Reading image before review…</p> : null}
+        {!signOnly ? <div className="editor-add-content" role="group" aria-labelledby="editor-add-content-heading">
+          <h3 id="editor-add-content-heading">Add content</h3>
+          <form className="editor-add-text" onSubmit={addText}>
+            <label>Add text<textarea value={label} name="newText" maxLength={500} onChange={e => setLabel(e.currentTarget.value)} /></label>
+            <button className="btn-ghost" type="submit">Add text box</button>
+          </form>
+          <label className="editor-image-picker">Add image (JPG/PNG)<input type="file" disabled={readingImage} accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={e => { void addImage(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /></label>
+          {readingImage ? <p className="panel-hint" role="status">Reading image before review…</p> : null}
+        </div> : null}
         <button ref={signatureButton} type="button" className="btn-ghost" aria-expanded={signatureOpen}
           onClick={() => { if (signatureOpen) closeSignature(); else { setDrawing(false); setSignatureOpen(true) } }}>Add visual signature</button>
         {signatureOpen ? <div ref={signaturePanel} tabIndex={-1} aria-label="Signature creator">
