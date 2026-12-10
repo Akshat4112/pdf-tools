@@ -16,7 +16,9 @@ async function fixture(values: number[], options: Record<string, unknown> = {}, 
   doc.addPage([180, 90]).node.newXObject('Sample', doc.context.register(stream))
   const parsed = await PDFDocument.load(await doc.save())
   const objects = parsed.getPage(0).node.Resources()!.lookup(PDFName.of('XObject'), PDFDict)
-  return objects.lookup(objects.keys()[0], PDFRawStream)
+  const decoded = objects.lookup(objects.keys()[0])
+  if (!(decoded instanceof PDFRawStream)) throw new Error('Expected a raw image stream in the reloaded fixture')
+  return decoded
 }
 
 describe('isolated embedded Flate to PNG feasibility', () => {
