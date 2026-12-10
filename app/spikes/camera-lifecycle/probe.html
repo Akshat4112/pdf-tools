@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Synthetic camera lifecycle probe</title>
+<button id="start" type="button">Start camera</button>
+<button id="stop" type="button">Exit camera</button>
+<output id="state">idle</output>
+<video id="preview" autoplay muted playsinline></video>
+<script type="module">
+import { makeCameraSession } from './session.mjs'
+const video = document.querySelector('#preview')
+const state = document.querySelector('#state')
+const session = makeCameraSession(video, constraints => window.openTestCamera(constraints),
+  value => { state.textContent = value })
+document.querySelector('#start').addEventListener('click', () => void session.start())
+document.querySelector('#stop').addEventListener('click', session.stop)
+addEventListener('pagehide', session.stop)
+window.probeReady = true
+</script>
+</html>
