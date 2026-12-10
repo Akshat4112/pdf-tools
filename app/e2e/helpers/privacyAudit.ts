@@ -42,7 +42,18 @@ export async function installPrivacyAudit(page: Page, context: BrowserContext, r
     requests.push(url.pathname)
     return request.continue()
   })
-  page.on('console', message => logs.push(message.text()))
+  page.on('console', message => {
+    const text = message.text()
+    // WebKit can emit this browser-originated advisory for the static module
+    // entrypoint. Keep script logs, unexpected asset URLs and all network
+    // checks fatal; the only exception is this exact warning/signature.
+    const preload = /^The resource (https?:\/\/[^ ]+) was preloaded using link preload but not used within a few seconds from the window's load event\. Please make sure it wasn't preloaded for nothing\.$/.exec(text)
+    if (context.browser()?.browserType().name() === 'webkit' && message.type() === 'warning' && message.location().url === '' && preload) {
+      const url = new URL(preload[1])
+      if (url.origin === origin && !url.search && !url.hash && assets.has(url.pathname) && /^\/pdf-tools\/assets\/index-[\w-]+\.js$/.test(url.pathname)) return
+    }
+    logs.push(text)
+  })
   page.on('pageerror', () => violations.push('page-error'))
   page.on('dialog', dialog => { violations.push('unexpected-dialog'); void dialog.dismiss() })
   await page.addInitScript((expectedStaticWorkerHash: string) => {

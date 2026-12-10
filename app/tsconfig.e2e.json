@@ -5,6 +5,7 @@
     "e2e",
     "playwright.images.config.ts",
     "playwright.compat.config.ts",
+    "playwright.r2-outputs.config.ts",
     "vite.images.config.ts"
   ]
 }
