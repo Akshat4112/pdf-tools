@@ -4,12 +4,12 @@ Use only synthetic fixtures. Record test date, deployed commit or Pages run, dev
 
 ## Physical-device checklist
 
-Repeat on iOS Safari and Android Chrome:
+Run this once on a physical Android with Chrome to close the remaining Android checks. Repeat on physical iOS Safari only for a separate iOS regression pass; keep previous iPhone evidence separate.
 
-1. On the deployed app, open Merge PDF and select two synthetic PDFs. Generate a result and tap **Download**. Open the result from the browser's downloads or device Files app and verify the new PDF opens and contains both pages.
-2. Repeat using PDF to PNG or PDF to JPG. Save an individual image and the ZIP. Confirm the image opens and the ZIP contains the expected image with the matching name.
-3. Verify that the save guidance is visible beside the results, including with the German PDF-to-JPG route. Check the saved file can be shared from the browser's downloads or Files app if the OS offers that action. Do not send the fixture to anyone.
-4. Confirm no native share UI or upload occurs during generation or Download. Record any prompts or browser limitations without claiming broader platform coverage.
+1. Download the [one-page synthetic cover](https://akshat4112.github.io/pdf-tools/examples/cover.pdf) and [two-page synthetic appendix](https://akshat4112.github.io/pdf-tools/examples/appendix.pdf). In [Merge PDF](https://akshat4112.github.io/pdf-tools/merge/), put the cover first. Tap **Download**, go to Chrome Downloads or the device Files app, and reopen the saved PDF. Expect exactly three pages: `SYNTHETIC_COVER`, `SYNTHETIC_APPENDIX_1`, `SYNTHETIC_APPENDIX_2`.
+2. In [PDF to PNG](https://akshat4112.github.io/pdf-tools/pdf-to-png/), export all three pages of that saved PDF. Download page 1 individually and also use **Download all as ZIP**. From device Downloads, open the PNG and unzip the ZIP. Confirm it contains three readable PNGs in page order, with the same cover and appendix markers. If the file manager cannot unzip, record that separately from a missing or invalid app download.
+3. Check save guidance is visible beside results, including the [German PDF-to-JPG route](https://akshat4112.github.io/pdf-tools/de/pdf-to-jpg/). If the device Downloads or Files app offers Share, open its system share sheet and cancel without choosing a destination. Confirm the saved file still opens. If no Share action is available, mark it Not available and confirm direct Download still works.
+4. App generation and Download should not open a share sheet or transfer a document. Report the browser/OS versions and results for PDF, individual PNG, ZIP, localized guidance and OS share/cancel separately. Do not copy document paths or screenshots with personal details into the issue.
 
 ## Native sharing gate
 
