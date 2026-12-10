@@ -1,7 +1,10 @@
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
+import { Uint8ArrayReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js'
+import { probeEmbeddedJpegs } from '../engines/embeddedJpeg'
+import { buildZip, verifyOutput, zipEntryName } from '../outputs/verify'
 import { decodeEmbeddedFlatePng, FLATE_PNG_BATCH_LIMITS, FLATE_PNG_LIMITS, probeEmbeddedFlateBatch } from '../engines/embeddedFlatePng'
 
 const sample = [244, 4, 33, 5, 230, 41, 12, 52, 251, 243, 206, 11]
@@ -91,4 +94,47 @@ describe('isolated Flate PNG batch limits', () => {
     controller.abort()
     await expect(active).rejects.toMatchObject({ name: 'AbortError' })
   })
+})
+
+it('reopens one mixed synthetic ZIP with original JPEG bytes and decoded PNG samples', async () => {
+  const name = 'Mixed samples.pdf'
+  const original = Uint8Array.from(readFileSync('e2e/images-engine/corners.jpg'))
+  const doc = await PDFDocument.create()
+  const page = doc.addPage([180, 90])
+  page.drawImage(await doc.embedJpg(original), { x: 10, y: 10, width: 80, height: 40 })
+  const raw = doc.context.flateStream(Uint8Array.from(sample), {
+    Type: 'XObject', Subtype: 'Image', ColorSpace: 'DeviceRGB', Width: 2, Height: 2, BitsPerComponent: 8,
+  })
+  page.node.newXObject('Sample', doc.context.register(raw))
+  const bytes = await doc.save()
+  const jpeg = await probeEmbeddedJpegs({ displayName: name, bytes })
+  expect(jpeg.skipped).toEqual({ filter: 1 })
+  expect(jpeg.images.map(image => image.name)).toEqual(['Mixed_samples-001.jpg'])
+  expect(jpeg.images[0].bytes).toEqual(original)
+
+  const parsed = await PDFDocument.load(bytes)
+  const resources = parsed.getPage(0).node.Resources()!.lookup(PDFName.of('XObject'), PDFDict)
+  const flate = resources.keys().map(key => resources.lookup(key)).find(object =>
+    object instanceof PDFRawStream &&
+    object.dict.lookup(PDFName.of('Filter'))?.toString() === '/FlateDecode')
+  if (!(flate instanceof PDFRawStream)) throw new Error('Expected the serialized RGB image resource')
+  const png = await probeEmbeddedFlateBatch([flate])
+  if (png.kind !== 'complete' || png.images.length !== 1) throw new Error('Expected one decoded PNG resource')
+  const pngOutput = await verifyOutput({
+    bytes: png.images[0].bytes, mimeType: 'image/png', name: zipEntryName(name, 2, 300, 'png'),
+  })
+  const expected = [jpeg.images[0], pngOutput]
+  const zipped = await buildZip(expected)
+  const reader = new ZipReader(new Uint8ArrayReader(zipped))
+  try {
+    const entries = await reader.getEntries()
+    expect(entries.map(entry => entry.filename)).toEqual(['Mixed_samples-001.jpg', 'Mixed_samples-002.png'])
+    for (const [index, entry] of entries.entries()) {
+      if (entry.directory || !entry.getData) throw new Error('Expected a stored file entry')
+      expect(entry.compressionMethod).toBe(0)
+      const reopened = await entry.getData(new Uint8ArrayWriter(), { checkSignature: true, useWebWorkers: false })
+      expect(reopened).toEqual(expected[index].bytes)
+    }
+  } finally { await reader.close() }
+  if (process.env.PDF_FLATE_RECEIPT_DIR) writeFileSync(`${process.env.PDF_FLATE_RECEIPT_DIR}/mixed-images.zip`, zipped)
 })
