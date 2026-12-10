@@ -99,7 +99,7 @@ const pages: Record<string, { heading: string; body: string }> = {
       <li>JPG and PNG exports render PDF page appearance as pixels; they do not preserve selectable text or necessarily extract original embedded images. PDF-to-text exports existing text only; it does not recognize scanned text or preserve original layout.</li>
       <li>PDF to JPG and PDF to PNG limit each rendered image to 8,192 pixels per side and 16 million pixels total, and limit the combined encoded images to 50 MiB. Check the workspace for the selected tool’s limits.</li>
       <li>Compare PDFs accepts up to 25 MiB and 40 pages per input. It compares rendered pages by page number, not document text or metadata.</li>
-      <li>Compress PDF accepts up to 50 MiB. Preserve mode supports up to 300 pages; image-only mode is limited to 60 pages, 8,192 pixels per side, 16 million pixels per page and 100 million pixels total. Both modes require a supported, unsigned and unlocked PDF.</li>
+      <li>Compress PDF accepts up to 50 MiB. Preserve mode supports up to 300 pages; image-only mode is limited to 60 pages, 8,192 pixels per side, 16 million pixels per page and 100 million pixels total, and 50 MiB of combined encoded page images before PDF packaging. Both modes require a supported, unsigned and unlocked PDF.</li>
     </ul></section>
     <section><h2>PDF fidelity and signatures</h2>
       <p>A modified PDF copy can invalidate cryptographic signatures and can omit or change interactive forms, annotations, bookmarks, JavaScript actions and some metadata. Output verification checks supported properties; it does not prove every object or interactive feature has been preserved. The document-information inspector reports indicators rather than validating a signature certificate.</p>

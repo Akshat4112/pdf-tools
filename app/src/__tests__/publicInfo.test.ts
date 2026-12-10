@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { INFO_PAGE_META, PUBLIC_PAGES, infoPageMeta } from '../lib/pageMetadata'
 import { publicInfoHtml } from '../lib/publicInfo'
+import { QUOTAS } from '../registry'
+import { COMPARE_LIMITS } from '../tools/compareFlow'
+import { RASTER_COMPRESS_LIMITS } from '../tools/compressFlow'
+import { PDF_IMAGE_LIMITS } from '../tools/pdfImagePlan'
+
+const asMiB = (bytes: number) => `${bytes / (1024 * 1024)} MiB`
+const asMillions = (pixels: number) => `${pixels / 1_000_000} million pixels`
+const groupDigits = (count: number) => new Intl.NumberFormat('en-US').format(count)
 
 describe('PT-REL-001 authored public help, privacy and limitations pages', () => {
   it('generates unique canonical public information pages with document-independent text', () => {
@@ -45,17 +53,26 @@ describe('PT-REL-001 authored public help, privacy and limitations pages', () =>
     expect(help).toContain('imported highlights')
     expect(help).toContain('limited report for a locked PDF but cannot unlock it')
   })
+  it('keeps Help and published limits aligned with the runtime budgets', () => {
+    const help = publicInfoHtml('/help')!
+    const limitations = publicInfoHtml('/limitations')!
+    const quota = asMiB(QUOTAS.maxInputBytes)
+    const edge = groupDigits(PDF_IMAGE_LIMITS.maxDimensionPx)
+    const pixels = asMillions(PDF_IMAGE_LIMITS.maxPixels)
+    expect(help).toContain(`common limits are ${quota} per file and ${QUOTAS.maxPages} PDF pages`)
+    expect(limitations).toContain(`<strong>${quota}</strong> (${groupDigits(QUOTAS.maxInputBytes)} bytes)`)
+    expect(limitations).toContain(`<strong>${QUOTAS.maxPages} pages</strong>`)
+    expect(limitations).toContain(`${edge} pixels per side and ${pixels} total`)
+    expect(limitations).toContain(`combined encoded images to ${asMiB(PDF_IMAGE_LIMITS.maxEncodedBytes)}`)
+    expect(limitations).toContain(`Compare PDFs accepts up to ${asMiB(COMPARE_LIMITS.maxBytes)} and ${COMPARE_LIMITS.maxPages} pages per input`)
+    expect(limitations).toContain(`Compress PDF accepts up to ${quota}. Preserve mode supports up to ${QUOTAS.maxPages} pages; image-only mode is limited to ${RASTER_COMPRESS_LIMITS.pages} pages, ${edge} pixels per side, ${pixels} per page and ${asMillions(RASTER_COMPRESS_LIMITS.totalPixels)} total, and ${quota} of combined encoded page images before PDF packaging.`)
+  })
   it('explains route-based language and states actual raster and metadata limitations', () => {
     const privacy = publicInfoHtml('/privacy')!
     expect(privacy).toContain('the page URL determines the initial language')
     expect(privacy).toContain('<code>/pdf-tools/de/</code> and <code>/pdf-tools/es/</code>')
     expect(privacy).toContain('other routes default to English')
     const limitations = publicInfoHtml('/limitations')!
-    expect(limitations).toContain('8,192 pixels per side and 16 million pixels')
-    expect(limitations).toContain('combined encoded images to 50 MiB')
-    expect(limitations).toContain('25 MiB and 40 pages per input')
-    expect(limitations).toContain('image-only mode is limited to 60 pages')
-    expect(limitations).toContain('100 million pixels total')
     expect(limitations).toContain('Some form values and annotation appearances may not be visible')
     expect(limitations).toContain('password protection or unlocking, permanent redaction, certificate signing')
     expect(limitations).toContain('This is not full sanitization')
