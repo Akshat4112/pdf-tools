@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { decodeEmbeddedFlatePng, FLATE_PNG_LIMITS } from '../engines/embeddedFlatePng'
+import { decodeEmbeddedFlatePng, FLATE_PNG_BATCH_LIMITS, FLATE_PNG_LIMITS, probeEmbeddedFlateBatch } from '../engines/embeddedFlatePng'
 
 const sample = [244, 4, 33, 5, 230, 41, 12, 52, 251, 243, 206, 11]
 async function fixture(values: number[], options: Record<string, unknown> = {}, roundTrip = false) {
@@ -54,5 +54,41 @@ describe('isolated embedded Flate to PNG feasibility', () => {
   })
   it('honors an already aborted job', async () => {
     await expect(decodeEmbeddedFlatePng(await fixture(sample), AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' })
+  })
+})
+
+
+describe('isolated Flate PNG batch limits', () => {
+  it('deduplicates identity, not bytes, and keeps stable candidate positions', async () => {
+    const first = await fixture(sample)
+    const unsupported = await fixture(sample, { Decode: [1, 0] })
+    const last = await fixture(sample)
+    const result = await probeEmbeddedFlateBatch([first, unsupported, first, last])
+    expect(result.kind).toBe('complete')
+    if (result.kind !== 'complete') return
+    expect(result.images.map(image => image.candidateIndex)).toEqual([1, 4])
+    expect(result.images[0].bytes).toEqual(result.images[1].bytes)
+    expect(result.skipped).toEqual({ unsupported: 1 })
+  })
+  it('refuses too many candidates before any decoding', async () => {
+    const valid = await fixture(sample)
+    expect(await probeEmbeddedFlateBatch(Array(FLATE_PNG_BATCH_LIMITS.candidates + 1).fill(valid)))
+      .toEqual({ kind: 'over-limit' })
+  })
+  it('charges attempted rows before decoding, and returns no partial results over budget', async () => {
+    const valid = await fixture(sample)
+    // Each synthetic stub is deliberately incomplete, so no large output is read.
+    const short = await Promise.all(Array.from({ length: 3 }, () =>
+      fixture([0, 0, 0], { Width: 2000, Height: 1000 })))
+    expect(await probeEmbeddedFlateBatch([valid, ...short.slice(0, 2)]))
+      .toMatchObject({ kind: 'complete', skipped: { invalid: 2 } })
+    expect(await probeEmbeddedFlateBatch([valid, ...short])).toEqual({ kind: 'over-limit' })
+  })
+  it('propagates cancellation and never returns a partial batch', async () => {
+    const valid = await fixture(sample)
+    const controller = new AbortController()
+    const active = probeEmbeddedFlateBatch([valid], controller.signal)
+    controller.abort()
+    await expect(active).rejects.toMatchObject({ name: 'AbortError' })
   })
 })

@@ -3,6 +3,12 @@ import { PDFName, PDFNumber, type PDFRawStream } from 'pdf-lib'
 
 // Experimental single-object conversion. Not wired to the public extractor.
 export const FLATE_PNG_LIMITS = { encodedBytes: 8 * 1024 * 1024, pixels: 2_000_000 } as const
+export const FLATE_PNG_BATCH_LIMITS = {
+  candidates: 64,
+  encodedBytes: 16 * 1024 * 1024,
+  decodedBytes: 16 * 1024 * 1024,
+  retainedBytes: 12 * 1024 * 1024,
+} as const
 const allowedKeys = new Set(['Type', 'Subtype', 'Length', 'Filter', 'Width', 'Height', 'ColorSpace', 'BitsPerComponent'])
 const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
   for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0)
@@ -41,7 +47,12 @@ function png(rows: Uint8Array, width: number, height: number, channels: number) 
 }
 
 /** Exports sample pixels, not original PNG bytes or a rendered PDF page. */
-export async function decodeEmbeddedFlatePng(object: PDFRawStream, signal?: AbortSignal): Promise<Result> {
+export function decodeEmbeddedFlatePng(object: PDFRawStream, signal?: AbortSignal): Promise<Result> {
+  return decode(object, signal)
+}
+
+type Cost = { encoded: number; rows: number }
+async function decode(object: PDFRawStream, signal?: AbortSignal, reserve?: (cost: Cost) => boolean): Promise<Result> {
   signal?.throwIfAborted()
   const lookup = (key: string) => object.dict.context.lookup(object.dict.get(PDFName.of(key)))
   const name = (key: string) => { const v = lookup(key); return v instanceof PDFName ? v.decodeText() : undefined }
@@ -60,6 +71,7 @@ export async function decodeEmbeddedFlatePng(object: PDFRawStream, signal?: Abor
   if (typeof DecompressionStream !== 'function') return { kind: 'unavailable' }
 
   const stride = width * channels, expected = stride * height
+  if (reserve && !reserve({ encoded: encoded.length, rows: expected + height })) return { kind: 'over-limit' }
   const rows = new Uint8Array(expected + height) // each row starts with PNG filter 0
   const reader = new Blob([Uint8Array.from(encoded).buffer]).stream()
     .pipeThrough(new DecompressionStream('deflate')).getReader()
@@ -92,4 +104,47 @@ export async function decodeEmbeddedFlatePng(object: PDFRawStream, signal?: Abor
   }
   signal?.throwIfAborted()
   return { kind: 'png', bytes: png(rows, width, height, channels), width, height }
+}
+
+type Png = Extract<Result, { kind: 'png' }>
+type Skipped = 'unsupported' | 'invalid' | 'unavailable'
+type BatchResult =
+  | { kind: 'complete'; images: Array<Png & { candidateIndex: number }>; skipped: Partial<Record<Skipped, number>> }
+  | { kind: 'over-limit' }
+
+/**
+ * Unwired batch experiment. The caller supplies already-enumerated objects;
+ * this neither bounds PDF parsing nor replaces the public JPEG scanner.
+ */
+export async function probeEmbeddedFlateBatch(objects: readonly PDFRawStream[], signal?: AbortSignal): Promise<BatchResult> {
+  signal?.throwIfAborted()
+  if (objects.length > FLATE_PNG_BATCH_LIMITS.candidates) return { kind: 'over-limit' }
+  const images: Array<Png & { candidateIndex: number }> = []
+  const skipped: Partial<Record<Skipped, number>> = {}
+  const seen = new WeakSet<PDFRawStream>()
+  let encoded = 0, decoded = 0, retained = 0
+  const reserve = (cost: Cost) => {
+    if (cost.encoded > FLATE_PNG_BATCH_LIMITS.encodedBytes - encoded ||
+        cost.rows > FLATE_PNG_BATCH_LIMITS.decodedBytes - decoded) return false
+    // Charge accepted attempts before allocation, even if the decoder rejects them.
+    encoded += cost.encoded
+    decoded += cost.rows
+    return true
+  }
+  for (const [index, object] of objects.entries()) {
+    signal?.throwIfAborted()
+    if (seen.has(object)) continue
+    seen.add(object)
+    const result = await decode(object, signal, reserve)
+    signal?.throwIfAborted()
+    if (result.kind === 'over-limit') return { kind: 'over-limit' }
+    if (result.kind === 'png') {
+      if (result.bytes.length > FLATE_PNG_BATCH_LIMITS.retainedBytes - retained) return { kind: 'over-limit' }
+      retained += result.bytes.length
+      images.push({ ...result, candidateIndex: index + 1 })
+    } else {
+      skipped[result.kind] = (skipped[result.kind] ?? 0) + 1
+    }
+  }
+  return { kind: 'complete', images, skipped }
 }
