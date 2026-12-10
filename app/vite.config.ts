@@ -231,8 +231,13 @@ export default defineConfig({
       // The Print workspace is opt-in. Let its dependency imports load on
       // demand rather than embedding their preload list in the shell. Keep CSS
       // preloads so a future stylesheet does not flash unstyled.
-      resolveDependencies: (url, deps, { hostType }) =>
-        hostType === 'js' && /(?:^|\/)PrintTool-[^/]+\.js$/.test(url) ? deps.filter(dep => dep.endsWith('.css')) : deps,
+      resolveDependencies: (url, deps, { hostType }) => {
+        if (hostType !== 'js') return deps
+        if (/(?:^|\/)PrintTool-[^/]+\.js$/.test(url)) return deps.filter(dep => dep.endsWith('.css'))
+        // The single HTML entry has already executed before these lazy imports.
+        // Do not request it again as a preload from one of its descendants.
+        return deps.filter(dep => !/^assets\/index-[^/]+\.js$/.test(dep))
+      },
     },
     sourcemap: false,
   },
