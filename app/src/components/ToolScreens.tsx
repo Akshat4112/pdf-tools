@@ -86,10 +86,12 @@ export function PreviewPanel({
 export function ProcessingPanel({
   label,
   progress,
+  formatDetail,
   onCancel,
 }: {
   label: string
   progress: JobProgress
+  formatDetail?: (message: string) => string
   onCancel(): void
 }) {
   const { t } = useLocale()
@@ -98,6 +100,7 @@ export function ProcessingPanel({
   // Unknown startup work and final checks are indeterminate; do not invent progress.
   const determinate = pct > 0 && pct < 100
   const detail = pct === 100 ? 'Finishing checks…' : progress.detail || 'Preparing and checking your files…'
+  const detailText = t(formatDetail?.(detail) ?? detail)
   return (
     <section className="panel state-panel is-processing" aria-label={t("Processing")}>
       <h2 ref={heading} tabIndex={-1} className="panel-title">{t(label)}</h2>
@@ -105,7 +108,7 @@ export function ProcessingPanel({
         className="progress-track"
         role="progressbar"
         aria-label={t(label)}
-        aria-valuetext={determinate ? `${pct}% — ${t(detail)}` : t(detail)}
+        aria-valuetext={determinate ? `${pct}% — ${detailText}` : detailText}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={determinate ? pct : undefined}
@@ -113,7 +116,7 @@ export function ProcessingPanel({
         <div className={`progress-fill${determinate ? '' : ' is-indeterminate'}`} style={{ width: determinate ? `${pct}%` : '35%' }} />
       </div>
       <p className="panel-summary">
-        {t(detail)}{determinate ? ` · ${pct}%` : ''}
+        {detailText}{determinate ? ` · ${pct}%` : ''}
       </p>
       <p className="panel-hint">{t("Processing on your device. Downloads appear after the result passes verification.")}</p>
       <div className="panel-actions">
