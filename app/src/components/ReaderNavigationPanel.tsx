@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { editPdfNavigation, inspectPdfNavigation } from '../engines/pdfNavigation'
 import type { DocumentNavigation, LinkRect, NavigationEdit, NavigationTarget } from '../engines/pdfNavigation'
@@ -45,6 +45,13 @@ export function ReaderNavigationPanel({ file, readerPage, navigate, visualRect }
   const titleInput = useRef<HTMLInputElement>(null)
   const targetInput = useRef<HTMLSelectElement>(null)
   const operationInput = useRef<HTMLSelectElement>(null)
+  const restoreOperationFocus = useRef<AbortSignal | null>(null)
+  useLayoutEffect(() => {
+    if (busy) return
+    const signal = restoreOperationFocus.current
+    restoreOperationFocus.current = null
+    if (signal && !signal.aborted && active.current?.signal === signal) operationInput.current?.focus()
+  }, [busy, version])
   useEffect(() => {
     const current = new AbortController(); active.current = current
     void inspectPdfNavigation(file.bytes).then(nav => {
@@ -126,7 +133,7 @@ export function ReaderNavigationPanel({ file, readerPage, navigate, visualRect }
         setTab(changed)
         setFrom(n => Math.min(n, Math.max(0, Math.floor((result.navigation[changed].length - 1) / LIMIT) * LIMIT)))
         changeMode('append-bookmark')
-        requestAnimationFrame(() => { if (!current.signal.aborted) operationInput.current?.focus() })
+        restoreOperationFocus.current = current.signal
       }
     } catch (failure) {
       if (!current.signal.aborted) {
