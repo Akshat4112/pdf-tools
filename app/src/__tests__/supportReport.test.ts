@@ -37,3 +37,19 @@ describe('opt-in public support report scaffold', () => {
       .toEqual(['Tool: Not available', 'Public version: Not available', 'Error code: Not available'])
   })
 })
+
+describe('localized, allowlisted support report text', () => {
+  it.each([
+    ['de', 'Werkzeug: merge', 'Öffentliche GitHub-Berichte', 'Nicht verfügbar', 'Schritte zum Nachstellen'],
+    ['es', 'Herramienta: merge', 'Los informes públicos de GitHub', 'No disponible', 'Pasos para reproducir el problema'],
+  ] as const)('uses the %s report locale without localizing tool IDs or error codes', (locale, title, warning, unavailable, steps) => {
+    const report = createSupportReport({ toolId: 'merge', errorCode: 'E-OUT-01', publicVersion: 'personal.pdf' }, locale)
+    expect(report.split('\n')[0]).toBe(title)
+    expect(report).toContain(warning)
+    expect(report).toContain(unavailable)
+    expect(report).toContain('E-OUT-01')
+    expect(report).toContain(steps)
+    expect(report).toContain('\n1. \n')
+    expect(report).not.toContain('personal.pdf')
+  })
+})

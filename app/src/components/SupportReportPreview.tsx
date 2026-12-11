@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { createSupportReport, PUBLIC_REPORT_WARNING, type SupportReportFields } from '../lib/supportReport'
+import { createSupportReport, publicReportWarning, type SupportReportFields, type SupportReportLocale } from '../lib/supportReport'
 
 const copy = {
   en: {
@@ -7,22 +7,26 @@ const copy = {
     help: 'Nothing is copied or sent automatically. Edit the text before copying.',
     label: 'Report text', copy: 'Copy report text', copied: 'Report text copied. Nothing was sent.',
     failed: 'Copy was unavailable. Select the reviewed text and copy it manually.',
-    warning: PUBLIC_REPORT_WARNING,
   },
   de: {
     title: 'Angaben zum Fehlerbericht prüfen',
     help: 'Es wird nichts automatisch kopiert oder gesendet. Bearbeite den Text vor dem Kopieren.',
     label: 'Berichtstext', copy: 'Berichtstext kopieren', copied: 'Berichtstext kopiert. Es wurde nichts gesendet.',
     failed: 'Kopieren war nicht möglich. Markiere den geprüften Text und kopiere ihn manuell.',
-    warning: 'Öffentliche GitHub-Berichte sind für alle sichtbar. Verwende nur künstliche Beispiele und teile keine privaten Dateien, Dateinamen, Inhalte, Passwörter, Bildschirmfotos oder unbearbeiteten Protokolle.',
+  },
+  es: {
+    title: 'Revisar los datos del informe de error',
+    help: 'No se copia ni se envía nada automáticamente. Edita el texto antes de copiarlo.',
+    label: 'Texto del informe', copy: 'Copiar el texto del informe', copied: 'Texto copiado. No se ha enviado nada.',
+    failed: 'No se pudo copiar. Selecciona y copia manualmente el texto revisado.',
   },
 } as const
 
-/** Draft UI: mount a fresh instance when the reviewed tool/error context changes. */
-export function SupportReportPreview({ fields, locale }: { fields: SupportReportFields; locale: keyof typeof copy }) {
+/** Draft UI: mount a fresh instance when the reviewed tool, error or locale changes. */
+export function SupportReportPreview({ fields, locale }: { fields: SupportReportFields; locale: SupportReportLocale }) {
   const id = useId()
   const labels = copy[locale]
-  const [report, setReport] = useState(() => createSupportReport(fields))
+  const [report, setReport] = useState(() => createSupportReport(fields, locale))
   const [status, setStatus] = useState<'copied' | 'failed' | null>(null)
   const [busy, setBusy] = useState(false)
   const copying = useRef(false)
@@ -47,12 +51,12 @@ export function SupportReportPreview({ fields, locale }: { fields: SupportReport
   }
 
   return (
-    <section aria-labelledby={id + '-title'}>
+    <section lang={locale} aria-labelledby={id + '-title'}>
       <h2 id={id + '-title'}>{labels.title}</h2>
-      <p id={id + '-warning'}>{labels.warning}</p>
+      <p id={id + '-warning'}>{publicReportWarning(locale)}</p>
       <p id={id + '-help'}>{labels.help}</p>
       <label htmlFor={id + '-text'}>{labels.label}</label>
-      <textarea id={id + '-text'} ref={box} lang="en" rows={10} value={report} readOnly={busy}
+      <textarea id={id + '-text'} ref={box} rows={10} value={report} readOnly={busy}
         aria-describedby={id + '-warning ' + id + '-help'}
         onChange={event => { setReport(event.target.value); setStatus(null) }} />
       <button type="button" disabled={busy || report.trim().length === 0} onClick={() => void copyReviewed()}>
