@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review redaction marks: synthetic demo</title>
+  <style>
+    * { box-sizing: border-box }
+    body { font: 1rem/1.5 system-ui, sans-serif; color: #17233a; background: #eef3f8; margin: 0 }
+    main { max-width: 62rem; padding: 1.5rem; margin: auto }
+    header, section, form { padding: 1.1rem; border-radius: .75rem; background: white; margin-bottom: 1rem }
+    h1, h2 { line-height: 1.15; margin-block: .2rem .65rem }
+    p { margin-block: .4rem .8rem }
+    button, input { font: inherit; margin: .2rem }
+    :focus-visible { outline: 3px solid #244caa; outline-offset: 3px }
+    button { color: #152742; background: #e7eefb; border: 1px solid #536985; border-radius: .35rem; padding: .42rem .65rem }
+    button:disabled { opacity: .6 }
+    .layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 1rem }
+    .coords { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem }
+    label input[type=number] { width: 100%; max-width: 10rem }
+    svg { display: block; width: 100%; background: #fcfcfc; border: 1px solid #adbdd2 }
+    .pending { padding: .35rem .6rem; border-left: 4px solid #935100; background: #fff3d6 }
+    .actions { display: flex; flex-wrap: wrap; gap: .3rem }
+    dialog { border: 2px solid #354969; border-radius: .75rem; max-width: min(calc(100vw - 2rem), 32rem); padding: 1rem }
+    dialog::backdrop { background: #16263eaa }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p>Synthetic demo · no file input or export</p>
+    <h1>Review redaction marks</h1>
+    <p class="pending" id="pending">Not redacted. Pending marks are guides only.</p>
+    <p>Use the fields and review list with a keyboard. This preview shows sample data, not a document you can save.</p>
+  </header>
+  <div class="layout">
+    <section aria-labelledby="sample-heading">
+      <h2 id="sample-heading">Sample page</h2>
+      <svg viewBox="0 0 400 300" role="img" aria-label="Synthetic page. Dashed rectangles show pending marks, not removed content.">
+        <rect x="15" y="12" width="370" height="276" fill="white" stroke="#b3bfce"/>
+        <text x="26" y="34" fill="#17233a" font-size="18">Sample intake form</text>
+        <text x="42" y="76" fill="#17233a" font-size="14">Example name: Casey Test</text>
+        <text x="42" y="111" fill="#17233a" font-size="14">Reference: TEST-5921</text>
+        <path d="M37 134H358 M37 158H358 M37 182H358 M37 206H358" stroke="#c2ccd9"/>
+        <g id="marks" aria-hidden="true"></g>
+      </svg>
+    </section>
+    <div>
+      <form id="place">
+        <fieldset>
+          <legend>Add a pending rectangle</legend>
+          <p>Positions in points from the top left. Sample page: 400 × 300.</p>
+          <div class="coords">
+            <label>Left <input id="left" type="number" min="0" max="399" value="34" required></label>
+            <label>Top <input id="top" type="number" min="0" max="299" value="58" required></label>
+            <label>Width <input id="width" type="number" min="1" max="400" value="190" required></label>
+            <label>Height <input id="height" type="number" min="1" max="300" value="26" required></label>
+          </div>
+          <button type="submit">Add pending mark</button>
+        </fieldset>
+      </form>
+      <section aria-labelledby="review">
+        <h2 id="review" tabindex="-1">Pending marks</h2>
+        <ol id="list"></ol>
+        <div class="actions">
+          <button type="button" id="undo" disabled>Undo last change</button>
+          <button type="button" id="apply" disabled>Review and apply to a copy</button>
+          <button type="button" id="stop" hidden>Cancel request</button>
+        </div>
+        <p id="status" role="status">No pending marks.</p>
+      </section>
+    </div>
+  </div>
+  <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-limits">
+    <h2 id="confirm-title">Apply removal to a new copy?</h2>
+    <p id="confirm-limits">In a future approved workflow, the selected areas would be removed from a new copy on this device. The original would stay unchanged. A raster-only copy would lose selectable text, forms, and document structure. Content outside the marks would still be visible.</p>
+    <p>This synthetic demo has no approved removal engine and cannot create or download a copy.</p>
+    <label><input id="ack" type="checkbox"> I reviewed the marks and understand these limits.</label>
+    <div class="actions">
+      <button type="button" id="back" autofocus>Back to review</button>
+      <button type="button" id="confirm-apply" disabled>Confirm request for a new copy</button>
+    </div>
+  </dialog>
+</main>
+<script type="module" src="./start.js"></script>
+</body>
+</html>
