@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import { applyEditorAction, createEditorState, type EditorObject } from '../editor/model'
 import { pagePointToViewport, pageSize, viewportPointToPage, type PageGeometry, type Point, type Rect } from '../editor/geometry'
 import { compileEditorMark, markPathData } from '../editor/marks'
@@ -216,6 +216,8 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
   const ingesting = useRef(false)
   const [readingImage, setReadingImage] = useState(false)
   const reviewHeading = useRef<HTMLHeadingElement>(null)
+  const editingHeading = useRef<HTMLHeadingElement>(null)
+  const returnToEditing = useRef(false)
   useUnsavedWarning(dirty)
   useEffect(() => () => { generation.current++; activeJob.current = null; session.resetSession() }, [session])
   useEffect(() => {
@@ -229,6 +231,12 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
     return () => controller.abort()
   }, [source])
   useEffect(() => { if (review) reviewHeading.current?.focus() }, [review])
+  useLayoutEffect(() => {
+    if (!review && returnToEditing.current) {
+      returnToEditing.current = false
+      editingHeading.current?.focus()
+    }
+  }, [review])
 
   function leave() { if (!dirty || window.confirm(UNSAVED)) onExit() }
   function filesChanged(next: WorkspaceFile[]) {
@@ -367,6 +375,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
     setSaved(objects)
   }
   function backToEdits() {
+    returnToEditing.current = true
     session.resetSession(); setReview(undefined); setReviewReady(false); setPreviewSettled(false); setIssue('')
   }
   const viewKey = `${source?.id ?? 0}-${page}-${zoom}`
@@ -382,7 +391,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
     {working ? <ProcessingPanel label="Preparing the reviewed PDF copy" progress={progress} onCancel={() => activeJob.current?.cancel()} /> : null}
     {source && state && geometry && !working && !review ? <>
       <section className="panel editor-tools" aria-label={signOnly ? 'Signature tools' : 'Editing tools'}>
-        <h2 className="panel-title">{signOnly ? 'Signature tools' : 'Editing tools'}</h2>
+        <h2 className="panel-title" ref={editingHeading} tabIndex={-1}>{signOnly ? 'Signature tools' : 'Editing tools'}</h2>
         <div className="editor-buttons">
           <button type="button" className="btn-ghost" disabled={!state.past.length} onClick={() => dispatch({type:'undo'})}>Undo</button>
           <button type="button" className="btn-ghost" disabled={!state.future.length} onClick={() => dispatch({type:'redo'})}>Redo</button>
