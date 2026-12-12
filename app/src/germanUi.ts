@@ -302,6 +302,7 @@ const german: Readonly<Record<string, string>> = {
   "Select at least two PDFs to merge. Files merge in the order shown — use the arrows to reorder.": "Wähle mindestens zwei PDFs aus. Sie werden in der angezeigten Reihenfolge zusammengefügt – mit den Pfeilen änderst du die Reihenfolge.",
   "Select at least two PDFs to merge.": "Wähle mindestens zwei PDFs zum Zusammenfügen aus.",
   "Add at least one more PDF to merge.": "Füge mindestens ein weiteres PDF zum Zusammenfügen hinzu.",
+  "Both scan stacks must contain at least one page.": "Beide Stapel müssen mindestens eine Seite enthalten.",
   "A new file is created; your originals are untouched.": "Es wird eine neue Datei erstellt; deine Originale bleiben unverändert.",
   "counting pages…": "Seiten werden gezählt …",
   "Select at least one file to continue.": "Wähle mindestens eine Datei aus, um fortzufahren.",
