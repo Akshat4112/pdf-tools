@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
 import type { JobProgress, JobState } from '../jobs/orchestrator'
 import type { VerifiedOutput } from '../outputs/verify'
@@ -106,6 +106,18 @@ export default function PrintTool({ onExit }: { onExit(): void }) {
   const current = selected && selected.id === source?.id ? source : null
   const pages = current?.pages
   const phase = phaseFromJobState(state)
+  const pickerRef = useRef<HTMLButtonElement>(null)
+  const settingsRef = useRef<HTMLSelectElement>(null)
+  const returnFocus = useRef<'picker' | 'settings' | null>(null)
+
+  // Only restore focus after the user returns from a job outcome.
+  useLayoutEffect(() => {
+    const target = returnFocus.current
+    if (phase !== 'configure' || !target) return
+    returnFocus.current = null
+    if (target === 'settings' && settingsRef.current) settingsRef.current.focus()
+    else pickerRef.current?.focus()
+  }, [phase])
 
   useEffect(() => () => { job.current = null; session.resetSession() }, [session])
   useEffect(() => {
@@ -136,7 +148,14 @@ export default function PrintTool({ onExit }: { onExit(): void }) {
     adjust(); setFiles(next); setSource(null); setSheet(0)
     if (!next.length) setOptions(DEFAULT)
   }
-  const reset = () => changeFiles([])
+  function returnToSettings() {
+    returnFocus.current = 'settings'
+    adjust()
+  }
+  function reset() {
+    returnFocus.current = 'picker'
+    changeFiles([])
+  }
   function run() {
     if (!selected || !plan) return
     adjust()
@@ -164,13 +183,13 @@ export default function PrintTool({ onExit }: { onExit(): void }) {
     </header>
     <p className="panel-hint">For static PDFs only. Files with forms, annotations (including links), layers, page-level transparency groups, or detected digital signatures are not supported. Bookmarks and document metadata are not copied.</p>
     {phase === 'configure' ? <>
-      <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles}/>
+      <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} pickerButtonRef={pickerRef}/>
       {selected && !current ? <p role="status">Reading PDF pages…</p> : null}
       {current?.error ? <p role="alert">{current.error.message}</p> : null}
       {selected && pages ? <section className="panel" aria-label="Print layout settings">
         <h2 className="panel-title">Set the print layout</h2>
         <div className="overlay-settings">
-          <label>Pages per sheet <select value={options.perSheet} onChange={event => { update({perSheet: event.target.value === '4' ? 4 : 2}); setSheet(0) }}>
+          <label>Pages per sheet <select ref={settingsRef} value={options.perSheet} onChange={event => { update({perSheet: event.target.value === '4' ? 4 : 2}); setSheet(0) }}>
             <option value="2">2 pages</option><option value="4">4 pages</option>
           </select></label>
           <label>Paper size <select value={options.paper} onChange={event => update({paper: event.target.value === 'letter' ? 'letter' : 'a4'})}>
@@ -195,8 +214,8 @@ export default function PrintTool({ onExit }: { onExit(): void }) {
         actionLabel="Create printable PDF" onConfirm={run} onCancel={onExit} disabled={!plan} disabledReason="A PDF and valid print settings are required."/>
     </> : null}
     {phase === 'processing' ? <ProcessingPanel label="Arranging and verifying sheets" progress={progress} onCancel={() => job.current?.cancel()}/> : null}
-    {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={adjust} retryLabel="Adjust settings" onReset={reset} onContinue={onExit}/> : null}
-    {phase === 'failed' && failure ? <FailurePanel error={failure} onRetry={adjust} onReset={reset}/> : null}
-    {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust}/> : null}
+    {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={returnToSettings} retryLabel="Adjust settings" onReset={reset} onContinue={onExit}/> : null}
+    {phase === 'failed' && failure ? <FailurePanel error={failure} onRetry={returnToSettings} onReset={reset}/> : null}
+    {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={returnToSettings}/> : null}
   </div>
 }
