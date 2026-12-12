@@ -23,7 +23,7 @@ import { guideHtml } from './src/lib/guideContent.ts'
 import { guideDirectoryHtml, relatedGuidesHtml } from './src/lib/guideCatalog.ts'
 import { createGuideExamples } from './src/lib/guideExamples.ts'
 import { hubByPath, categoryHubHtml, hubDirectoryHtml, breadcrumbHtml, hubForTool, relatedToolsHtml } from './src/lib/categoryHubs.ts'
-import { hasGermanPage, localizedPath, PUBLISHED_LOCALIZED_PATHS, publishedLocalizedUrl } from './src/lib/localizedRoutes.ts'
+import { hasGermanPage, hasPublishedLocale, localizedPath, PUBLISHED_LOCALIZED_PATHS, publishedLocalizedUrl } from './src/lib/localizedRoutes.ts'
 import { TOOLS } from './src/registry.ts'
 import { toolArticleHtml } from './src/lib/toolContent.ts'
 import { CATALOG_META, NOT_FOUND_META, PUBLIC_PAGES, SITE_URL, withPageMetadata, type PageMeta } from './src/lib/pageMetadata.ts'
@@ -115,7 +115,10 @@ function prerenderRoutes(): Plugin {
         const germanLink = hasGermanPage(englishPath)
           ? `<p><a href="${localizedPath(englishPath, 'de')}" lang="de" hreflang="de">Deutsche Version</a></p>`
           : ''
-        html = html.replace('<div id="root"></div>', `<div id="root"></div><noscript><main id="main-content" tabindex="-1"${guide || info ? ' class="tool-workspace guide-page"' : ''}>${noJs}${germanLink}${article}</main></noscript>`)
+        const spanishLink = hasPublishedLocale(englishPath, 'es')
+          ? `<p><a href="${localizedPath(englishPath, 'es')}" lang="es" hreflang="es">Versión en español</a></p>`
+          : ''
+        html = html.replace('<div id="root"></div>', `<div id="root"></div><noscript><main id="main-content" tabindex="-1"${guide || info ? ' class="tool-workspace guide-page"' : ''}>${noJs}${germanLink}${spanishLink}${article}</main></noscript>`)
         return html
       }
 
