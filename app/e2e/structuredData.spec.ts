@@ -1,7 +1,41 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { PUBLIC_PAGES, NOT_FOUND_META } from '../src/lib/pageMetadata'
-import { pageStructuredData, STRUCTURED_DATA_ID } from '../src/lib/structuredData'
+import { PUBLIC_PAGES, NOT_FOUND_META, SITE_URL } from '../src/lib/pageMetadata'
+import { pageStructuredData, STRUCTURED_DATA_ID, type SchemaNode } from '../src/lib/structuredData'
+import { TOOLS } from '../src/registry'
+
+function expectPublicPageNode(graph: { '@graph': SchemaNode[] }, dir: string, canonical: string) {
+  const pageNodes = graph['@graph'].filter(node => node['@type'] === 'WebPage' || node['@type'] === 'CollectionPage')
+  if (dir === '.') {
+    expect(pageNodes).toHaveLength(0)
+    return
+  }
+
+  expect(pageNodes).toHaveLength(1)
+  const [node] = pageNodes
+  const isCollection = dir.startsWith('tools/') || dir === 'guides'
+  const isTool = TOOLS.some(tool => tool.implemented && tool.route === `/${dir}`)
+  expect(node).toMatchObject({
+    '@type': isCollection ? 'CollectionPage' : 'WebPage',
+    '@id': `${canonical}#webpage`,
+    url: canonical,
+    inLanguage: 'en',
+    isPartOf: { '@id': `${SITE_URL}#website` },
+    breadcrumb: { '@id': `${canonical}#breadcrumb` },
+  })
+  const breadcrumb = graph['@graph'].find(item => item['@id'] === `${canonical}#breadcrumb`)
+  expect(breadcrumb?.['@type']).toBe('BreadcrumbList')
+  const crumbs = breadcrumb?.itemListElement as Array<{ item: string }> | undefined
+  expect(crumbs?.at(-1)?.item).toBe(canonical)
+  if (isTool) {
+    expect(node.mainEntity).toEqual({ '@id': `${canonical}#application` })
+    expect(graph['@graph'].find(item => item['@id'] === `${canonical}#application`)).toMatchObject({
+      '@type': 'WebApplication', url: canonical,
+    })
+  } else {
+    expect(node).not.toHaveProperty('mainEntity')
+  }
+}
 
 test('PT-SEO-006 schema: static and client graphs match all visible public routes', async ({ request, page }) => {
   test.setTimeout(120_000)
@@ -11,12 +45,19 @@ test('PT-SEO-006 schema: static and client graphs match all visible public route
     const blocks = [...html.matchAll(/<script id="public-structured-data" type="application\/ld\+json">(.*?)<\/script>/g)]
     const expected = pageStructuredData(meta.canonical)
     expect(blocks).toHaveLength(expected ? 1 : 0)
-    if (expected) expect(JSON.parse(blocks[0][1])).toEqual(expected)
+    if (expected) {
+      const built = JSON.parse(blocks[0][1])
+      expectPublicPageNode(built, meta.dir, meta.canonical)
+      expect(built).toEqual(expected)
+    }
     await page.goto(path)
     const script = page.locator(`#${STRUCTURED_DATA_ID}`)
     await expect(script).toHaveCount(expected ? 1 : 0)
     if (!expected) continue
-    expect(JSON.parse((await script.textContent())!)).toEqual(expected)
+    const client = JSON.parse((await script.textContent())!)
+    await expect(page.locator('head link[rel=canonical]')).toHaveAttribute('href', meta.canonical)
+    expectPublicPageNode(client, meta.dir, meta.canonical)
+    expect(client).toEqual(expected)
     const crumb = expected['@graph'].find(n => n['@type'] === 'BreadcrumbList')
     if (crumb) {
       const items = crumb.itemListElement as { name: string; item: string }[]
