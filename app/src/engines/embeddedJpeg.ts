@@ -10,13 +10,20 @@ const refsLimit = 10_000
 const formDepthLimit = 24
 export const EMBEDDED_JPEG_LIMITS = { encodedBytes: 25 * 1024 * 1024, archiveBytes: 26 * 1024 * 1024, decodedPixels: 64_000_000 } as const
 
-type ProbeOptions = { check?: () => void; decode?: boolean; onPage?: (page: number, total: number) => void }
+type ProbeOptions = {
+  check?: () => void
+  decode?: boolean
+  onPage?: (page: number, total: number) => void
+  /** Optional probe consumer. A true return keeps the object out of the JPEG path. */
+  onImageObject?: (object: PDFRawStream, imageObjectIndex: number) => boolean
+}
 
 type Unsupported = 'masked' | 'colorspace' | 'external' | 'filter' | 'decode-override' | 'invalid-jpeg' | 'image-limit'
 
 export interface EmbeddedJpeg extends VerifiedOutput {
   width: number
   height: number
+  imageObjectIndex: number
   /** First page whose resource dictionary reaches this object, not a paint-location claim. */
   firstResourcePage: number
 }
@@ -109,6 +116,7 @@ export async function probeEmbeddedJpegs(input: { displayName: string; bytes: Ui
       }
       if (subtype !== 'Image') continue
       if (++imageObjects > QUOTAS.maxPages) throw limit()
+      if (options.onImageObject?.(object, imageObjects)) continue
       const reason = unsupported(object.dict)
       if (reason) { omit(reason); continue }
       const bytes = object.getContents()
@@ -145,7 +153,7 @@ export async function probeEmbeddedJpegs(input: { displayName: string; bytes: Ui
         name: zipEntryName(file.displayName, imageObjects, QUOTAS.maxPages, 'jpg'),
         mimeType: 'image/jpeg', bytes: Uint8Array.from(bytes),
       })
-      images.push({ ...output, width: width!, height: height!, firstResourcePage: page })
+      images.push({ ...output, width: width!, height: height!, imageObjectIndex: imageObjects, firstResourcePage: page })
     }
   }
 

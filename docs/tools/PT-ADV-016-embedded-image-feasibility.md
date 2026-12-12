@@ -82,3 +82,29 @@ Node tests read PNG scanlines independently via zlib from both RGB and grayscale
 The draft also exercises a separate batch helper for already enumerated candidate objects. It refuses more than 64 candidates before decoding, charges at most 16 MiB each of encoded input and declared PNG scanline bytes across attempts (including failed decodes), and retains at most 12 MiB of completed PNG bytes. Budget refusal or cancellation does not return a partial batch. Repeated references to the same parsed stream are decoded once; independent streams with identical bytes remain separate. This does not bound the PDF parser, cap a final ZIP, or measure actual browser memory. The public workflow remains unchanged.
 
 One mixed synthetic PDF now provides a byte-exact JPEG and decoded RGB PNG to the existing ZIP writer in tests. It checks stable names, order, uncompressed storage and CRC validation when reopened. Independent Python ZIP/Pillow readback checks every PNG pixel and compares the JPEG with the original fixture bytes. This is packaging evidence, not a released mixed scanner, aggregate ZIP-limit proof, or a native device test.
+
+## Combined mixed archive candidate
+
+The opt-in module `mixedEmbeddedImageCandidate.ts` reuses one existing resource walk.
+It counts unique Image XObjects (up to 64), dispatches only declared single
+FlateDecode streams to the bounded PNG batch, and preserves the exact JPEG
+validation path for other candidates. Neither the public JPEG-only workflow
+nor any route imports the combined module. In the combined ZIP, the
+extensions identify copied JPEG bytes versus newly encoded lossless RGB or
+grayscale sample pixels. The names and order retain the original encounter
+index; repeated references collapse, independent identical objects do not,
+and refused objects can leave gaps.
+
+The final stored ZIP has a 16 MiB ceiling including headers and directory.
+Dimension, count or output budget overflow returns no partial archive, and a
+cancelled operation does not expose a late result. These are candidate and
+output bounds, not a pre-parse memory or decompressor guarantee. Masked,
+transformed and other unsupported Flate sources remain skipped. Native
+browser/device validation and release approval remain separate.
+
+In `app/`, set `PDF_FLATE_RECEIPT_DIR` to an existing directory and run
+`npx vitest run src/__tests__/mixedEmbeddedImageCandidate.test.ts` to retain
+the synthetic input and mixed ZIP for an independent readback. The four-entry
+archive has an exact copied JPEG, an RGB PNG, a distinct duplicate RGB image,
+and a grayscale PNG. The test verifies per-entry CRC and every PNG sample,
+then forces a one-byte-below refusal and retries at the exact limit.
