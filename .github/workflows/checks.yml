@@ -79,12 +79,13 @@ jobs:
       - name: Install independent output readers
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates python3-venv qpdf
+          apt-get install -y --no-install-recommends ca-certificates python3-venv qpdf unzip
           /usr/bin/python3 -m venv "$RUNNER_TEMP/r1-pdf-reader"
           "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -c 'import ssl'
           "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
           "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -c 'import pymupdf'
           qpdf --version
+          command -v unzip
           printf '%s\n' "$RUNNER_TEMP/r1-pdf-reader/bin" >> "$GITHUB_PATH"
 
       - name: Exercise the exact-build canary against the local Pages artifact
