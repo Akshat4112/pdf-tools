@@ -254,7 +254,8 @@ async function pixels(page: PDFPageProxy, scale: number): Promise<Uint8ClampedAr
   if (!Number.isFinite(w * h) || w * h > MAX_PIXELS) throw invalidOutput()
   const canvas = typeof document === 'undefined' ? new OffscreenCanvas(w, h) : document.createElement('canvas')
   canvas.width = w; canvas.height = h
-  const context = canvas.getContext('2d')
+  // This canvas is used only for verification readback, not for the on-screen preview.
+  const context = canvas.getContext('2d', { willReadFrequently: true })
   if (!context || !('getImageData' in context)) throw invalidOutput()
   try {
     await page.render({ canvas, canvasContext: context, viewport, background: '#ffffff' } as unknown as Parameters<PDFPageProxy['render']>[0]).promise
