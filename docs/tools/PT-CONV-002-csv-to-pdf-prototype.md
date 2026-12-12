@@ -1,11 +1,9 @@
 # PT-CONV-002: CSV to PDF (nonproduction prototype)
 
 The isolated writer parses local synthetic fixtures and draws a selectable-text
-table. There is no registry entry, UI, route, upload, new dependency or public
-feature. The separately tested TXT prototype (#367) established the font and
-wrapping feasibility; this draft stays independent of that unmerged branch.
-Consolidate the common pieces after both are reviewed and before enabling either
-workflow in the app.
+table. There is no public registry entry, UI, route, upload or new dependency.
+This draft builds on the unmerged TXT candidate (#367) for shared font layout,
+worker lifecycle and verified download controls.
 
 - Strict UTF-8, optional initial BOM, explicit comma, semicolon or tab; no
   delimiter guessing. Standard double-quoted fields, doubled quote escaping,
@@ -59,3 +57,11 @@ glyphs and recovery with a TSV download. These are synthetic desktop and mobile
 Chromium emulation tests, not native device or screen-reader sign-off. The app
 registry, deploy build and sitemap contain no CSV route. Keep #211 open pending
 #208, the normal R4 release gates and native browser/AT verification.
+
+
+The portrait boundary check independently reopens a real 12-column PDF to verify
+that reconstructed cells remain exact and every wrapped fragment stays inside
+its column. A 13-column input is refused. A separate landscape test accepts a
+120-page download, reopens it to check every repeated header and ordered record,
+and then verifies that a 121-page input shows the page-limit error without a
+partial or prior download. These are synthetic browser checks, not device sign-off.

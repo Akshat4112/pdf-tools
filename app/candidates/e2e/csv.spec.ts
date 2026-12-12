@@ -74,3 +74,97 @@ test('malformed quote and unsupported glyph refuse export; a valid TSV retry dow
   await download.click()
   expect((await waiting).suggestedFilename()).toBe('cells.pdf')
 })
+
+test('wide portrait cells wrap without crossing column boundaries; a thirteenth column refuses export', async ({ page }) => {
+  const csv = (name: string, value: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(value) })
+  const compactHeaders = headers.map(header => header.slice(-2))
+  const values = compactHeaders.map((_, i) => ('CELL' + String(i + 1).padStart(2, '0') + 'WQ').repeat(12))
+  await page.goto(route)
+  const picker = page.getByLabel('Choose a .csv file')
+  const create = page.getByRole('button', { name: 'Create PDF' })
+  const link = page.getByRole('link', { name: 'Download PDF' })
+  await picker.setInputFiles(csv('portrait.csv', [compactHeaders, values].map(line => line.join(',')).join('\n')))
+  await create.click()
+  await expect(link).toBeVisible()
+  const pending = page.waitForEvent('download')
+  await link.click()
+  const downloaded = await pending
+  expect(downloaded.suggestedFilename()).toBe('portrait.pdf')
+  const dir = await mkdtemp(join(tmpdir(), 'csv-wide-portrait-'))
+  try {
+    const path = join(dir, 'out.pdf')
+    await downloaded.saveAs(path)
+    execFileSync('python3', ['-c', `
+import pymupdf, sys
+doc = pymupdf.open(sys.argv[1])
+assert len(doc) == 1
+page = doc[0]
+assert abs(page.rect.width - 595.28) < .02 and abs(page.rect.height - 841.89) < .02
+width = (page.rect.width - 72) / 12
+columns = [{} for _ in range(12)]
+for block in page.get_text("dict")["blocks"]:
+    for line in block.get("lines", []):
+        for span in line["spans"]:
+            x0, y0, x1, y1 = span["bbox"]
+            col = int((x0 - 36) // width)
+            assert 0 <= col < 12 and 39 <= y0 < y1 <= 806, span
+            assert 36 + col * width + 5.99 <= x0 < x1 <= 36 + (col + 1) * width - 5.99, span
+            # Reopen by baseline: MuPDF may split adjacent runs on a line.
+            x, baseline = span["origin"]
+            columns[col].setdefault(round(baseline, 2), []).append((x, span["text"]))
+for col, lines in enumerate(columns, 1):
+    texts = ["".join(text for _, text in sorted(lines[y])) for y in sorted(lines)]
+    assert texts[0] == f"{col:02d}", texts
+    assert len(texts) > 2 and "".join(texts[1:]) == (f"CELL{col:02d}WQ" * 12), texts
+`, path], { stdio: 'pipe' })
+  } finally { await rm(dir, { recursive: true, force: true }) }
+
+  await picker.setInputFiles(csv('overflow.csv', [compactHeaders.concat('13'), values.concat('extra')].map(line => line.join(',')).join('\n')))
+  await expect(link).toHaveCount(0)
+  await create.click()
+  await expect(page.getByRole('alert')).toHaveText('Use at most 12 columns.')
+  await expect(link).toHaveCount(0)
+})
+
+test('permits a 120-page table and refuses the next page without offering a partial or stale download', async ({ page }) => {
+  // For a short repeated header on landscape A4, a 34-line cell occupies
+  // a full page body. Empty lines preserve height without stressing input caps.
+  const table = (records: number) => ({
+    name: 'boundary.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('HEADER\n' + Array.from({ length: records }, (_, i) =>
+      '"Record ' + String(i + 1).padStart(3, '0') + '\n'.repeat(33) + '"',
+    ).join('\n')),
+  })
+  await page.goto(route)
+  const picker = page.getByLabel('Choose a .csv file')
+  const create = page.getByRole('button', { name: 'Create PDF' })
+  const link = page.getByRole('link', { name: 'Download PDF' })
+  await page.getByLabel('Page orientation').selectOption('landscape')
+  await picker.setInputFiles(table(120))
+  await create.click()
+  await expect(link).toBeVisible({ timeout: 15_000 })
+  const pending = page.waitForEvent('download')
+  await link.click()
+  const downloaded = await pending
+  const dir = await mkdtemp(join(tmpdir(), 'csv-page-cap-'))
+  try {
+    const path = join(dir, 'out.pdf')
+    await downloaded.saveAs(path)
+    execFileSync('python3', ['-c', `
+import pymupdf, sys
+doc = pymupdf.open(sys.argv[1])
+assert len(doc) == 120
+for i, page in enumerate(doc, 1):
+    assert page.get_text().splitlines() == ["HEADER", f"Record {i:03d}"], i
+`, path], { stdio: 'pipe' })
+  } finally { await rm(dir, { recursive: true, force: true }) }
+
+  await picker.setInputFiles(table(121))
+  await expect(link).toHaveCount(0)
+  await create.click()
+  await expect(page.getByRole('alert')).toHaveText('This table exceeds 120 PDF pages.')
+  await expect(link).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Verified PDF' })).toHaveCount(0)
+  await expect(create).toBeEnabled()
+})

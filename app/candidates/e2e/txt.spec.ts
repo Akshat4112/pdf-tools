@@ -95,3 +95,65 @@ test('cancellation stops a pending worker and keeps the selected file for retry'
   await page.getByRole('button', { name: 'Create PDF' }).click()
   await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible()
 })
+
+test('cancelling an active TXT verification never offers stale bytes and the same input retries', async ({ page, context }) => {
+  // Unlike the pending-worker case, this request is only made after the TXT
+  // worker generated real PDF bytes and told the workspace to verify them.
+  let enteredVerifier = false
+  let releaseVerifier!: () => void
+  const pause = new Promise<void>(resolve => { releaseVerifier = resolve })
+  let finishVerifier!: () => void
+  const released = new Promise<void>(resolve => { finishVerifier = resolve })
+  await context.route('**/assets/pdf.worker.min.mjs', async asset => {
+    enteredVerifier = true
+    await pause
+    // Cancelling may already have destroyed this worker's request.
+    try { await asset.continue().catch(() => undefined) }
+    finally { finishVerifier() }
+  }, { times: 1 })
+
+  await page.goto(route)
+  const create = page.getByRole('button', { name: 'Create PDF' })
+  const cancel = page.getByRole('button', { name: 'Cancel conversion' })
+  const link = page.getByRole('link', { name: 'Download PDF' })
+  const heading = page.getByLabel('Optional heading')
+  try {
+    await page.getByLabel('Choose a .txt file').setInputFiles(fixture)
+    await heading.fill('Cancelled heading')
+    await create.click()
+    await expect.poll(() => enteredVerifier).toBe(true)
+    await expect(cancel).toBeFocused()
+    await expect(link).toHaveCount(0)
+    await cancel.press('Enter')
+    await expect(create).toBeFocused()
+    await expect(page.getByRole('status')).toContainText('cancelled')
+    await expect(page.getByText('Selected: Café notes.txt')).toBeVisible()
+    await expect(page.getByRole('alert')).toBeEmpty()
+    await expect(link).toHaveCount(0)
+  } finally { releaseVerifier() }
+
+  await released
+  await expect(page.getByRole('status')).toContainText('cancelled')
+  await expect(link).toHaveCount(0)
+
+  await heading.fill('Retried heading')
+  await create.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Verified PDF' })).toBeVisible()
+  const pending = page.waitForEvent('download')
+  await link.click()
+  const download = await pending
+  expect(download.suggestedFilename()).toBe('Café notes.pdf')
+  const dir = await mkdtemp(join(tmpdir(), 'txt-cancel-retry-'))
+  try {
+    const file = join(dir, 'result.pdf')
+    await download.saveAs(file)
+    execFileSync('python3', ['-c', `
+import pymupdf, sys
+doc = pymupdf.open(sys.argv[1])
+assert len(doc) == 1
+text = doc[0].get_text()
+assert "Retried heading" in text and "Grüße, café and €." in text
+assert "Cancelled heading" not in text
+`, file], { stdio: 'pipe' })
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
