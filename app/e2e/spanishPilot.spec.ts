@@ -80,6 +80,31 @@ test('PT-LOC-002: only four physical Spanish routes, readable no-JS copy and exa
   } finally { await context.close() }
 })
 
+test.describe('Spanish static entry links', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('PT-LOC-002: only published English counterparts link to Spanish without JavaScript', async ({ page }) => {
+    for (const [path, title] of copy) {
+      await page.goto(path || './')
+      const spanish = page.locator('noscript').getByRole('link', { name: 'Versión en español', exact: true })
+      await expect(spanish).toBeVisible()
+      await expect(spanish).toHaveAttribute('lang', 'es')
+      await expect(spanish).toHaveAttribute('hreflang', 'es')
+      await expect(spanish).toHaveAttribute('href', '/pdf-tools/es/' + path)
+      await spanish.focus()
+      await expect(spanish).toBeFocused()
+      await spanish.press('Enter')
+      await expect(page).toHaveURL(url => url.pathname === '/pdf-tools/es/' + path)
+      await expect(page.locator('noscript h1')).toHaveText(title)
+    }
+
+    for (const path of ['rotate/', 'compare-pdfs/']) {
+      await page.goto(path)
+      await expect(page.locator('noscript a[hreflang="es"]')).toHaveCount(0)
+    }
+  })
+})
+
 test('PT-LOC-002: Spanish merge, recover invalid input, keep order and reset', async ({ page }) => {
   await page.goto('es/merge/')
   await expect(page.getByRole('heading', { name: 'Unir PDF', exact: true })).toBeVisible()
