@@ -223,6 +223,7 @@ test('returning from review restores editing focus and exports only the updated 
     const review = page.getByRole('button', { name: 'Review edited PDF', exact: true })
     const download = page.getByRole('button', { name: 'Download edited PDF', exact: true })
     async function downloadReview(path: string) {
+      await expect(review).toBeEnabled()
       await review.press('Enter')
       await expect(download).toBeEnabled()
       const [file] = await Promise.all([page.waitForEvent('download'), download.press('Enter')])
