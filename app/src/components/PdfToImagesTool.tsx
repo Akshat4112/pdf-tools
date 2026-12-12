@@ -31,6 +31,16 @@ const PDF_TO_JPG_DE: Readonly<Record<string, string>> = {
   'Wait for a valid page selection and dimension check.': 'Wähle gültige Seiten aus und prüfe die Bildabmessungen.',
   'Reading the PDF…': 'PDF wird gelesen …',
   'Checking image dimensions…': 'Bildabmessungen werden geprüft …',
+  'This PDF page has invalid dimensions.': 'Diese PDF-Seite hat ungültige Abmessungen.',
+  'This page exceeds the image size limit. Reduce DPI or select a smaller page.': 'Diese Seite überschreitet die Bildgrößengrenze. Verringere die Auflösung oder wähle eine kleinere Seite.',
+  'This page exceeds the image size limit.': 'Diese Seite überschreitet die Bildgrößengrenze.',
+  'Image rendering is unavailable in this browser.': 'Dieser Browser kann keine Bilder rendern.',
+  'Image encoding failed. Reduce DPI and try again.': 'Das Bild konnte nicht gespeichert werden. Verringere die Auflösung und versuche es erneut.',
+  'The image encoder did not produce the requested format.': 'Der Bildexport hat kein Bild im gewählten Format erzeugt.',
+  'This image exceeds the 50 MiB output limit. Reduce DPI or JPEG quality.': 'Dieses Bild überschreitet die Ausgabegrenze von 50 MiB. Verringere die Auflösung oder die JPG-Qualität.',
+  'This PDF page could not be rendered as an image.': 'Diese PDF-Seite konnte nicht als Bild gerendert werden.',
+  'The images exceed 50 MiB in total. Reduce DPI, JPEG quality or the selected pages.': 'Die Bilder sind insgesamt größer als 50 MiB. Verringere die Auflösung oder JPG-Qualität oder wähle weniger Seiten aus.',
+  'The image archive did not pass verification.': 'Das Bildarchiv konnte nicht erfolgreich geprüft werden.',
   'PDF page previews': 'PDF-Seitenvorschau',
   'PDF preview pages': 'Seiten der PDF-Vorschau',
   'This is a pixel-memory estimate, not the encoded download size. Actual JPG/PNG size depends on content and quality and is shown after conversion. Encoded images are limited to 50 MiB in total; the ZIP adds a small amount of overhead.': 'Dies ist eine Schätzung des unkomprimierten Speicherbedarfs, nicht der Downloadgröße. Die tatsächliche Größe hängt von Bildinhalt und Qualität ab. Insgesamt sind 50 MiB Bilddaten erlaubt; das ZIP benötigt etwas mehr.',
@@ -234,7 +244,7 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
     </> : null}
     {phase === 'processing' ? <ProcessingPanel label={processingLabel} progress={germanJpg && progress.detail ? { ...progress, detail: germanRasterProgress(progress.detail) } : progress} onCancel={() => job.current?.cancel()} /> : null}
     {phase === 'result' && result ? <PdfImagesResults outcome={result} onDownload={download} onAdjust={adjust} onReset={reset} onExit={onExit} /> : null}
-    {phase === 'failed' && error ? <FailurePanel error={error} onRetry={adjust} onReset={reset} /> : null}
+    {phase === 'failed' && error ? <FailurePanel error={error} formatError={germanJpg ? message => PDF_TO_JPG_DE[message] ?? message : undefined} onRetry={adjust} onReset={reset} /> : null}
     {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust} /> : null}
   </div>
 }

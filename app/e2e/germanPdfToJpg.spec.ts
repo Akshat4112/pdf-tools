@@ -249,3 +249,57 @@ test('German JPG range and quality errors describe only their own field', async 
   await expect(quality).not.toHaveAccessibleDescription(qualityError)
   await expect(create).toBeEnabled()
 })
+
+test('German raster limit and encoder failures explain recovery without exposing a broken download', async ({ page }) => {
+  const pdf = await PDFDocument.create()
+  pdf.addPage([3200, 50])
+  pdf.addPage([72, 36]).drawRectangle({ x: 8, y: 8, width: 20, height: 12 })
+  // Simulate one wrong encoder MIME type without replacing the PDF renderer.
+  await page.addInitScript(() => {
+    const original = OffscreenCanvas.prototype.convertToBlob
+    let simulated = false
+    OffscreenCanvas.prototype.convertToBlob = function (options) {
+      if (!simulated && options?.type === 'image/jpeg') {
+        simulated = true
+        document.documentElement.dataset.syntheticEncoderMismatch = '1'
+        return Promise.resolve(new Blob(['synthetic'], { type: 'image/png' }))
+      }
+      return original.call(this, options)
+    }
+  })
+  await page.goto('de/pdf-to-jpg/')
+  await page.locator('input[type=file]').setInputFiles({ name: 'recovery.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) })
+  const dpi = page.getByRole('combobox', { name: 'Auflösung' })
+  const range = page.getByRole('textbox', { name: 'Umzuwandelnde Seiten' })
+  const create = page.getByRole('button', { name: 'JPG-Bilder erstellen' })
+  await expect(range).toHaveValue('1-2')
+  await dpi.selectOption('200')
+  const limit = page.getByRole('alert').getByText('Diese Seite überschreitet die Bildgrößengrenze. Verringere die Auflösung oder wähle eine kleinere Seite.', { exact: true })
+  await expect(limit).toBeVisible()
+  await expect(create).toBeDisabled()
+  await expect(page.getByText('This page exceeds the image size limit. Reduce DPI or select a smaller page.', { exact: true })).toHaveCount(0)
+
+  await range.fill('2')
+  await dpi.selectOption('96')
+  await expect(create).toBeEnabled()
+  await create.click()
+  const failure = page.getByRole('alert', { name: 'Etwas ist schiefgelaufen' })
+  await expect(page.locator('html')).toHaveAttribute('data-synthetic-encoder-mismatch', '1')
+  await expect(failure.getByRole('heading', { name: 'Das hat nicht funktioniert' })).toBeFocused()
+  await expect(failure.getByText('Der Bildexport hat kein Bild im gewählten Format erzeugt.', { exact: true })).toBeVisible()
+  await expect(failure.getByText(/Für diesen Versuch ist kein Download verfügbar/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Alle als ZIP herunterladen|^Bild herunterladen/ })).toHaveCount(0)
+  await failure.getByRole('button', { name: 'Einstellungen überprüfen' }).press('Enter')
+  await expect(page.getByRole('combobox', { name: 'Bildformat' })).toBeFocused()
+  await expect(range).toHaveValue('2')
+  await expect(dpi).toHaveValue('96')
+  await expect(create).toBeEnabled()
+  await create.click()
+  await expect(page.getByRole('region', { name: 'Ergebnisse' })).toBeVisible()
+  const receiving = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Bild herunterladen — recovery-page-2.jpg' }).click()
+  const download = await receiving
+  expect(download.suggestedFilename()).toBe('recovery-page-2.jpg')
+  const bytes = new Uint8Array(await readFile((await download.path())!))
+  expect(readImageMetadata(bytes)).toMatchObject({ kind: 'jpeg', width: 96, height: 48 })
+})
