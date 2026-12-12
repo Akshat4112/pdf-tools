@@ -49,6 +49,8 @@ function copyPdfjsAssets(): Plugin {
         resolve(process.cwd(), 'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs'),
         resolve(dist, 'pdf.worker.min.mjs'),
       )
+      // Preserve the full upstream license alongside the shipped PDF.js worker.
+      cpSync(resolve(process.cwd(), 'node_modules/pdfjs-dist/LICENSE'), resolve(dist, 'LICENSE_PDFJS'))
       cpSync(
         resolve(process.cwd(), 'node_modules/pdfjs-dist/standard_fonts'),
         resolve(dist, 'standard_fonts'),
