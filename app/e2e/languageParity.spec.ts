@@ -123,10 +123,23 @@ test('PT-IMP-002 published English and German no-JS copy remains readable and lo
             await expect(article.getByText('JavaScript is required to process files locally.', { exact: true })).toHaveCount(0)
             await expect(article.getByRole('link', { name: 'English version', exact: true }))
               .toHaveAttribute('href', '/pdf-tools/' + pair.path)
+          } else {
+            const german = article.getByRole('link', { name: 'Deutsche Version', exact: true })
+            await expect(german).toBeVisible()
+            await expect(german).toHaveAttribute('lang', 'de')
+            await expect(german).toHaveAttribute('hreflang', 'de')
+            await expect(german).toHaveAttribute('href', '/pdf-tools/de/' + pair.path)
+            await german.focus()
+            await expect(german).toBeFocused()
+            await german.press('Enter')
+            await expect(page).toHaveURL(new URL(localePath(pair.path, true), baseURL).href)
+            await expect(page.locator('noscript h1')).toHaveText(pair.staticDe)
           }
         })
       }
     }
+    await page.goto('compare-pdfs/')
+    await expect(page.locator('noscript').getByRole('link', { name: 'Deutsche Version', exact: true })).toHaveCount(0)
   } finally { await context.close() }
 })
 
