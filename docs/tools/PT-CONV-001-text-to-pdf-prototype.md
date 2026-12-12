@@ -62,3 +62,11 @@ build writes only `dist-converter-candidates`; GitHub Pages serves the normal
 Native mobile and assistive-technology testing and the preceding R4 release
 dependency remain open. No OCR, RTL, combining marks, emoji, or arbitrary
 Unicode shaping is supported. Input tabs display as four spaces.
+
+The cancellation regressions cover two stages: before the conversion worker
+loads, and after the writer produces bytes while the independent PDF.js worker
+is starting. The latter holds just the first verifier request, cancels using
+the keyboard, then releases the request and checks that no download appears.
+The same selected TXT can be retried with a different heading; independent
+PyMuPDF readback of that real download must contain the new heading and source
+text but not the cancelled heading. Both tests use synthetic browser fixtures.
