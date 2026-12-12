@@ -191,6 +191,7 @@ export function ResultPanel({
   onContinue,
   retryLabel = 'Run again with other files',
   singlePdf = false,
+  downloadNote,
 }: {
   outputs: VerifiedOutput[]
   onDownload(output: VerifiedOutput): void
@@ -200,9 +201,12 @@ export function ResultPanel({
   retryLabel?: string
   /** Offer one prominent PDF download before supporting guidance. */
   singlePdf?: boolean
+  /** Optional tool-specific caveat rendered before and linked to each download. */
+  downloadNote?: string
 }) {
   const { t } = useLocale()
   const heading = usePanelHeading()
+  const downloadNoteId = useId()
   const ready = outputs.length > 0 && outputs.every(output => output.verified && output.actualBytes > 0 && output.actualBytes === output.bytes.byteLength)
   if (!ready) return <section className="panel state-panel" aria-label={t("Results")}><h2 ref={heading} tabIndex={-1} className="panel-title">{t("No verified result available")}</h2><p>{t("Start over and create a new result before downloading.")}</p><button type="button" className="btn-ghost" onClick={onReset}>{t("Start over")}</button></section>
   const downloadLabel = t(singlePdf ? "Download PDF" : "Download")
@@ -216,6 +220,7 @@ export function ResultPanel({
       </p>
       <p className="panel-hint" role="status">{t('Ready to download')} · {formatBytes(outputs.reduce((sum, output) => sum + output.actualBytes, 0))} {t('total. Sizes are the actual generated files, not estimates.')}</p>
       {singlePdf ? null : <MobileDownloadHint />}
+      {downloadNote ? <p id={downloadNoteId} className="panel-hint">{downloadNote}</p> : null}
       <ul className="result-list">
         {outputs.map((o) => (
           <li key={o.name} className="result-row">
@@ -227,6 +232,7 @@ export function ResultPanel({
               type="button"
               className="btn-primary btn-download"
               onClick={() => onDownload(o)}
+              aria-describedby={downloadNote ? downloadNoteId : undefined}
               aria-label={`${downloadLabel} ${o.name} (${formatBytes(o.actualBytes)})`}
             >
               {downloadLabel}
