@@ -191,3 +191,80 @@ test('review waits for a pending image and the downloaded copy contains it', asy
   await page.getByRole('button',{name:'Back to all tools',exact:true}).click()
   await expect(page.getByRole('region',{name:'Tool catalog',exact:true})).toBeVisible()
 })
+
+test('returning from review restores editing focus and exports only the updated highlight', async ({ page }) => {
+  const original = await PDFDocument.create()
+  original.addPage([290, 350]).drawText('Original anchor', { x: 40, y: 262, size: 12 })
+  const control = original.addPage([290, 350])
+  control.setCropBox(20, 25, 235, 260)
+  control.setRotation(degrees(90))
+  control.drawText('Untouched control page', { x: 60, y: 120, size: 12 })
+  const input = await original.save()
+  const dir = await mkdtemp(join(tmpdir(), 'editor-review-roundtrip-'))
+  try {
+    const sourceFile = join(dir, 'source.pdf')
+    const firstFile = join(dir, 'first.pdf')
+    const revisedFile = join(dir, 'revised.pdf')
+    await writeFile(sourceFile, input)
+    await page.goto('edit-pdf/')
+    await page.locator('input[accept*="application/pdf"]').setInputFiles({
+      name: 'synthetic-review.pdf', mimeType: 'application/pdf', buffer: Buffer.from(input),
+    })
+    await expect(page.getByText('Page preview ready.', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Add highlight', exact: true }).click()
+    const item = page.getByRole('region', { name: 'Edit items', exact: true })
+    await item.getByLabel('Left (pt)', { exact: true }).fill('30')
+    await item.getByLabel('Top (pt)', { exact: true }).fill('70')
+    await item.getByLabel('Width (pt)', { exact: true }).fill('150')
+    await item.getByLabel('Height (pt)', { exact: true }).fill('28')
+    const apply = item.getByRole('button', { name: 'Apply item settings', exact: true })
+    await apply.click()
+
+    const review = page.getByRole('button', { name: 'Review edited PDF', exact: true })
+    const download = page.getByRole('button', { name: 'Download edited PDF', exact: true })
+    async function downloadReview(path: string) {
+      await expect(review).toBeEnabled()
+      await review.press('Enter')
+      await expect(download).toBeEnabled()
+      const [file] = await Promise.all([page.waitForEvent('download'), download.press('Enter')])
+      expect(file.suggestedFilename()).toBe('synthetic-review-edited.pdf')
+      await file.saveAs(path)
+      execFileSync('qpdf', ['--check', path], { stdio: 'pipe' })
+    }
+    await downloadReview(firstFile)
+
+    await page.getByRole('button', { name: 'Back to edits', exact: true }).press('Enter')
+    await expect(page.getByRole('heading', { name: 'Editing tools', exact: true })).toBeFocused()
+    await expect(download).toHaveCount(0)
+    await expect(item.getByLabel('Top (pt)', { exact: true })).toHaveValue('70')
+    await item.getByLabel('Top (pt)', { exact: true }).fill('130')
+    await apply.click()
+    await downloadReview(revisedFile)
+
+    execFileSync('python3', ['-c', `import pymupdf as pdf, sys
+source, first, revised = [pdf.open(path) for path in sys.argv[1:]]
+assert len(source) == len(first) == len(revised) == 2
+
+def pixels(page, rect):
+    return page.get_pixmap(clip=pdf.Rect(rect)).samples
+
+def geometry(page):
+    return page.mediabox, page.cropbox, page.rotation
+
+before, above, below = source[0], first[0], revised[0]
+top = (30, 70, 180, 98)
+lower = (30, 130, 180, 158)
+assert above.search_for('Original anchor') and pdf.Rect(top).contains(above.search_for('Original anchor')[0])
+for out in [first, revised]:
+    assert all(geometry(out[i]) == geometry(source[i]) for i in [0, 1])
+    assert out[0].get_text() == before.get_text() == 'Original anchor\\n'
+    assert list(out[0].annots() or []) == []
+    assert out[1].get_pixmap().samples == source[1].get_pixmap().samples
+assert len(above.get_drawings()) == len(below.get_drawings()) == 1
+assert above.get_drawings()[0]['rect'] == pdf.Rect(top)
+assert below.get_drawings()[0]['rect'] == pdf.Rect(lower)
+assert pixels(above, top) != pixels(before, top) == pixels(below, top)
+assert pixels(below, lower) != pixels(before, lower) == pixels(above, lower)
+`, sourceFile, firstFile, revisedFile], { stdio: 'pipe' })
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
