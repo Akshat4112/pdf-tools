@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type Ref } from 'react'
 import { sanitizeFileName } from '../security/fileNames'
 import { QUOTAS, type ToolError } from '../registry'
 import {
@@ -126,6 +126,7 @@ function ComparisonProgress({ progress, cancel }: { progress: { done: number; to
 export default function ComparePdfTool({ onExit }: { onExit(): void }) {
   const [original, setOriginal] = useState<File | null>(null)
   const [revised, setRevised] = useState<File | null>(null)
+  const [selectionVersion, setSelectionVersion] = useState(0)
   const [running, setRunning] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -136,6 +137,8 @@ export default function ComparePdfTool({ onExit }: { onExit(): void }) {
 
   const originalButton = useRef<HTMLButtonElement>(null)
 
+  // Explicit resets also remount the pickers, clearing their local drop warnings.
+  useLayoutEffect(() => { if (selectionVersion > 0) originalButton.current?.focus() }, [selectionVersion])
   useEffect(() => () => { const task = active.current; active.current = null; task?.abort() }, [])
   const overSize = [original, revised].some(file => file && file.size > COMPARE_LIMITS.maxBytes)
 
@@ -155,7 +158,7 @@ export default function ComparePdfTool({ onExit }: { onExit(): void }) {
     setRevised(null)
     setError('')
     setMessage('Selected files and results cleared.')
-    requestAnimationFrame(() => originalButton.current?.focus())
+    setSelectionVersion(version => version + 1)
   }
   function run(event: FormEvent) {
     event.preventDefault()
@@ -206,8 +209,8 @@ export default function ComparePdfTool({ onExit }: { onExit(): void }) {
       <h2 className="panel-title">Choose two PDFs</h2>
       <p>Up to 25 MiB and 40 pages per file. Use unlocked PDFs.</p>
       <div className="compare-pdf-grid">
-        <CompareFileInput buttonRef={originalButton} label="Choose original PDF" file={original} onChange={file => changeFile(setOriginal, file)} />
-        <CompareFileInput label="Choose revised PDF" file={revised} onChange={file => changeFile(setRevised, file)} />
+        <CompareFileInput key={`original-${selectionVersion}`} buttonRef={originalButton} label="Choose original PDF" file={original} onChange={file => changeFile(setOriginal, file)} />
+        <CompareFileInput key={`revised-${selectionVersion}`} label="Choose revised PDF" file={revised} onChange={file => changeFile(setRevised, file)} />
       </div>
       {overSize && <p role="alert">One or both files exceed 25 MiB. Choose smaller PDFs.</p>}
       {error && <p role="alert">{error}</p>}
