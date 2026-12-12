@@ -11,24 +11,37 @@ const wasm = scope + 'assets/probe-engine.wasm'
 const example = scope + 'examples/synthetic.pdf'
 const sibling = '/portfolio/'
 const cacheName = 'pdf-tools:scope-probe:v1'
+const newCacheName = 'pdf-tools:scope-probe:v2'
 const siblingCache = 'portfolio:control'
-const shellText = '/* public shell fixture */'
+const shellText = '/* public shell fixture v1 */'
+const updatedShellText = '/* public shell fixture v2 */'
+let revision = 'v1'
+let breakWasm = false
 const bytes = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0])
 const requested = []
 const html = '<!doctype html><meta charset="utf-8"><title>Scope probe</title>'
-const worker = `
-const NAME = ${JSON.stringify(cacheName)};
+const worker = revision => `
+const NAME = ${JSON.stringify(revision === 'v1' ? cacheName : newCacheName)};
+const OWNED = ${JSON.stringify([cacheName, newCacheName])};
 const ALLOWED = new Set(${JSON.stringify([shell, wasm])}.map(path => new URL(path, self.location.origin).href));
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(NAME);
-    for (const url of ALLOWED) {
-      const request = new Request(url, {redirect:'error', credentials:'omit', cache:'reload'});
-      const response = await fetch(request);
-      if (!response.ok || response.url !== url) throw new Error('fixture not available');
-      await cache.put(request, response);
+    try {
+      for (const url of ALLOWED) {
+        const request = new Request(url, {redirect:'error', credentials:'omit', cache:'reload'});
+        const response = await fetch(request);
+        if (!response.ok || response.url !== url) throw new Error('fixture not available');
+        await cache.put(request, response);
+      }
+    } catch (error) {
+      await caches.delete(NAME);
+      throw error;
     }
   })());
+});
+self.addEventListener('activate', event => {
+  event.waitUntil(Promise.all(OWNED.filter(name => name !== NAME).map(name => caches.delete(name))));
 });
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || !ALLOWED.has(event.request.url)) return;
@@ -44,9 +57,11 @@ const server = createServer((req, res) => {
   switch (req.url) {
     case scope:
     case sibling: return res.writeHead(200, { 'Content-Type': 'text/html' }).end(html)
-    case script: return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(worker)
-    case shell: return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(shellText)
-    case wasm: return res.writeHead(200, { 'Content-Type': 'application/wasm' }).end(bytes)
+    case script: return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(worker(revision))
+    case shell: return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end(revision === 'v1' ? shellText : updatedShellText)
+    case wasm:
+      if (breakWasm) return res.writeHead(503).end('fixture unavailable')
+      return res.writeHead(200, { 'Content-Type': 'application/wasm' }).end(bytes)
     case example: return res.writeHead(200, { 'Content-Type': 'application/pdf' }).end('%PDF-synthetic')
     default: return res.writeHead(404).end('not found')
   }
@@ -67,7 +82,7 @@ try {
     const app = await context.newPage()
     await app.goto(origin + scope)
     const registration = await app.evaluate(async ({ script, scope }) => {
-      await navigator.serviceWorker.register(script, { scope })
+      await navigator.serviceWorker.register(script, { scope, updateViaCache: 'none' })
       return (await navigator.serviceWorker.ready).scope
     }, { script, scope })
     assert.equal(registration, origin + scope)
@@ -102,8 +117,75 @@ try {
     assert.deepEqual(offline.refused, [true, true, true, true])
     assert.deepEqual(offline.keys, [origin + wasm, origin + shell].sort())
     assert.equal(offline.siblingSentinel, 'portfolio cache sentinel')
+    // A bad new revision must leave the active tab and the old cache alone.
+    await context.setOffline(false)
+    revision = 'v2'
+    breakWasm = true
+    const update = () => app.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready
+      const changed = new Promise(resolve => registration.addEventListener('updatefound', () => {
+        const candidate = registration.installing
+        const seen = () => {
+          if (candidate.state === 'installed' || candidate.state === 'redundant') resolve(candidate.state)
+        }
+        candidate.addEventListener('statechange', seen)
+        seen()
+      }, { once: true }))
+      // A missed lifecycle event is a test failure, not an unbounded Node hang.
+      let timeout
+      try {
+        return await Promise.race([
+          registration.update().then(() => changed),
+          new Promise((_, reject) => {
+            timeout = setTimeout(() => reject(new Error('worker update state did not settle')), 10_000)
+          }),
+        ])
+      } finally { clearTimeout(timeout) }
+    })
+    const beforeUpdate = requested.length
+    assert.equal(await update(), 'redundant')
+    assert.deepEqual(requested.slice(beforeUpdate).filter(([, path]) => [shell, wasm].includes(path)),
+      [['GET', shell], ['GET', wasm]])
+    const keys = () => portfolio.evaluate(async () => (await caches.keys()).sort())
+    assert.deepEqual(await keys(), [cacheName, siblingCache].sort())
+    const readShell = page => page.evaluate(async path => (await fetch(path)).text(), shell)
+    assert.equal(await readShell(app), shellText)
+
+    // Same update can succeed after recovery but must wait for the old tab.
+    breakWasm = false
+    assert.equal(await update(), 'installed')
+    assert.equal(await app.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting), true)
+    assert.equal(await readShell(app), shellText)
+    assert.deepEqual(await keys(), [cacheName, newCacheName, siblingCache].sort())
+    await app.close()
+    await portfolio.waitForFunction(async ({ scope, cacheName, newCacheName }) => {
+      const reg = await navigator.serviceWorker.getRegistration(scope)
+      const names = await caches.keys()
+      return reg?.active?.state === 'activated' && names.includes(newCacheName) && !names.includes(cacheName)
+    }, { scope, cacheName, newCacheName }, { timeout: 10_000 })
+
+    const updated = await context.newPage()
+    await updated.goto(origin + scope)
+    assert.equal(await updated.evaluate(() => navigator.serviceWorker.controller?.scriptURL), origin + script)
+    await context.setOffline(true)
+    assert.equal(await readShell(updated), updatedShellText)
+    const postUpdate = await updated.evaluate(async ({ wasm, example, newCacheName }) => {
+      const cache = await caches.open(newCacheName)
+      const items = (await cache.keys()).map(item => item.url).sort()
+      const wasmBytes = Array.from(new Uint8Array(await (await fetch(wasm)).arrayBuffer()))
+      try { await fetch(example); return { items, wasmBytes, documentRefused: false } }
+      catch { return { items, wasmBytes, documentRefused: true } }
+    }, { wasm, example, newCacheName })
+    assert.deepEqual(postUpdate.items, [origin + wasm, origin + shell].sort())
+    assert.deepEqual(postUpdate.wasmBytes, Array.from(bytes))
+    assert.equal(postUpdate.documentRefused, true)
+    assert.deepEqual(await keys(), [newCacheName, siblingCache].sort())
+    assert.equal(await portfolio.evaluate(() => navigator.serviceWorker.controller), null)
+    assert.equal(await portfolio.evaluate(async name =>
+      (await (await caches.open(name)).match(location.href)).text(), siblingCache), 'portfolio cache sentinel')
     console.log(JSON.stringify({ browser: browser.version(), scope, cachedAssets: 2,
-      excludedRequestVariants: 4, siblingUncontrolled: true, siblingCacheUnchanged: true }))
+      excludedRequestVariants: 4, siblingUncontrolled: true, siblingCacheUnchanged: true,
+      failedUpdateDiscarded: true, oldTabStayedOnV1: true, recoveredRevisionServedOffline: true }))
     await context.close()
   } finally { await browser.close() }
 } finally { await new Promise(resolve => server.close(resolve)) }
