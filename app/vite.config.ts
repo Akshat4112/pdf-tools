@@ -118,7 +118,12 @@ function prerenderRoutes(): Plugin {
         const spanishLink = hasPublishedLocale(englishPath, 'es')
           ? `<p><a href="${localizedPath(englishPath, 'es')}" lang="es" hreflang="es">Versión en español</a></p>`
           : ''
-        html = html.replace('<div id="root"></div>', `<div id="root"></div><noscript><main id="main-content" tabindex="-1"${guide || info ? ' class="tool-workspace guide-page"' : ''}>${noJs}${germanLink}${spanishLink}${article}</main></noscript>`)
+        // Offer the locale switch before the catalogue or guide links. In the
+        // no-script home page, the catalogue alone has dozens of tab stops.
+        const staticContent = spanishLink
+          ? noJs.replace('</h1>', `</h1>${germanLink}${spanishLink}`)
+          : noJs + germanLink
+        html = html.replace('<div id="root"></div>', `<div id="root"></div><noscript><main id="main-content" tabindex="-1"${guide || info ? ' class="tool-workspace guide-page"' : ''}>${staticContent}${article}</main></noscript>`)
         return html
       }
 
