@@ -22,6 +22,12 @@ jobs:
   app:
     name: app checks (lint, test, build)
     runs-on: ubuntu-24.04
+    # Match the locked Playwright client and reuse the browsers and system
+    # libraries shipped with the same image as the compatibility checks.
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
     defaults:
       run:
         working-directory: app
@@ -66,17 +72,20 @@ jobs:
       - name: Design reference contrast and local links
         run: python3 ../scripts/check_design_reference.py
 
-      - name: Install Chromium for page-tool interface checks
-        run: npx playwright install --with-deps chromium
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Verify the bundled Chromium matches Playwright
+        run: |
+          node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
 
       - name: Install independent output readers
         run: |
-          pip install pymupdf==1.28.0
-          sudo apt-get update && sudo apt-get install -y qpdf
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv qpdf
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/r1-pdf-reader"
+          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -c 'import ssl'
+          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -c 'import pymupdf'
+          qpdf --version
+          printf '%s\n' "$RUNNER_TEMP/r1-pdf-reader/bin" >> "$GITHUB_PATH"
 
       - name: Exercise the exact-build canary against the local Pages artifact
         run: |
