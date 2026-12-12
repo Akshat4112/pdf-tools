@@ -143,6 +143,12 @@ jobs:
   production-canary:
     name: PT-IMP-010 exact-build production canary
     runs-on: ubuntu-24.04
+    # Match the locked Playwright version and the browser compatibility job.
+    # Use the image's Chromium and libraries instead of updating host apt sources.
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
     timeout-minutes: 12
     needs: [build-site, deploy]
     permissions:
@@ -157,12 +163,17 @@ jobs:
           node-version-file: app/package.json
           cache: npm
           cache-dependency-path: app/package-lock.json
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install pymupdf==1.28.0
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # Use Noble's own Python; host-cached Python can lack SSL in this image.
+      - name: Install independent PDF reader in the Playwright container
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/canary-pdf-reader"
+          "$RUNNER_TEMP/canary-pdf-reader/bin/python3" -c 'import ssl'
+          "$RUNNER_TEMP/canary-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/canary-pdf-reader/bin/python3" -c 'import pymupdf'
+          printf '%s\n' "$RUNNER_TEMP/canary-pdf-reader/bin" >> "$GITHUB_PATH"
       - name: Verify the exact deployment and independently reopen generated files
         env:
           PDF_TOOLS_PRODUCTION_SMOKE: '1'
