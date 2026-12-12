@@ -77,6 +77,16 @@ const ORGANIZE_DE: Readonly<Record<string, string>> = {
   'The generated PDF did not pass structure verification.': 'Die erzeugte PDF-Datei hat die Strukturprüfung nicht bestanden.',
 }
 
+/** Translate only known job labels, never file names or document content. */
+function germanOrganizeProgress(detail: string): string {
+  if (detail === 'Checking the new copy') return 'Neue Kopie wird geprüft'
+  const reading = /^Reading page (\d+) of (\d+)$/.exec(detail)
+  if (reading) return `Seite ${reading[1]} von ${reading[2]} wird gelesen`
+  const verified = /^Verified page (\d+) of (\d+)$/.exec(detail)
+  if (verified) return `Seite ${verified[1]} von ${verified[2]} wurde geprüft`
+  return detail
+}
+
 const VIEW_SIZE = 8
 const sameSelection = (a: number[], b: number[]) => a.length === b.length && a.every(id => b.includes(id))
 interface DocumentState { fileId: number; doc?: PdfjsDocument; rotations?: number[]; error?: ToolError }
@@ -322,7 +332,7 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
           disabledReason={!doc ? t('Choose a readable PDF first.') : !dirty ? t('Make at least one change above.') : t('Review and confirm the removed source pages below.')} onCancel={onExit} />
         {removed.length ? <label className="page-delete-confirmation"><input type="checkbox" checked={confirmed === reviewKey} onChange={e => setConfirmed(e.target.checked ? reviewKey : null)} /><span>{t("I reviewed the output order and source pages to remove. Create a new copy without those pages.")}</span></label> : null}
       </> : null}
-      {phase === 'processing' ? <ProcessingPanel label={t('Creating and verifying your new copy')} progress={progress} onCancel={() => job.current?.cancel()} /> : null}
+      {phase === 'processing' ? <ProcessingPanel label={t('Creating and verifying your new copy')} progress={progress} formatDetail={german ? germanOrganizeProgress : undefined} onCancel={() => job.current?.cancel()} /> : null}
       {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={resetJob} retryLabel={t('Adjust settings')} onReset={reset} onContinue={onExit} /> : null}
       {phase === 'failed' && error ? <FailurePanel error={error} onRetry={resetJob} onReset={reset} /> : null}
       {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={resetJob} /> : null}
