@@ -87,3 +87,23 @@ test('cancelling while reading prevents stale results, and over-limit pages are 
   await action(page).click()
   await expect(page.getByText('0 of 1 page positions differ.')).toBeVisible()
 })
+
+test('keyboard clearing removes a stale dropped-file warning and returns to the original picker', async ({ page }) => {
+  await page.goto('compare-pdfs/')
+  await setPair(page, await pdf('private-original', [red]), await pdf('private-revised', [red]))
+  const original = page.getByRole('button', { name: 'Choose original PDF' })
+  await page.locator('.compare-pdf-input').filter({ has: original }).evaluate(dropzone => {
+    const dataTransfer = new DataTransfer()
+    for (const name of ['extra-a.pdf', 'extra-b.pdf']) {
+      dataTransfer.items.add(new File(['%PDF-1.7'], name, { type: 'application/pdf' }))
+    }
+    dropzone.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }))
+  })
+  const warning = page.getByRole('alert').filter({ hasText: 'Drop one PDF in this area.' })
+  await expect(warning).toBeVisible()
+  await page.getByRole('button', { name: 'Clear files', exact: true }).press('Enter')
+  await expect(original).toBeFocused()
+  await expect(warning).toHaveCount(0)
+  await expect(page.getByText('Selected:', { exact: false })).toHaveCount(0)
+  await expect(action(page)).toBeDisabled()
+})
