@@ -173,6 +173,7 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   const replacementGeneration = useRef(0)
   const dirty = useRef(false)
   const picker = useRef<HTMLButtonElement>(null)
+  const returnFocus = useRef<'field' | 'picker' | null>(null)
   const [mode, setMode] = useState<FormMode>('interactive')
   const [values, setValues] = useState(new Map<string, FieldValue>())
   const [focused, setFocused] = useState('')
@@ -266,12 +267,25 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
     setValues(previous => new Map(previous).set(name, value))
     setFocused(name)
   }
-  function focusField(name: string) {
-    setFocused(name)
+  function fieldControl(name: string) {
     const i = fields.findIndex(field => field.name === name)
     const wrapper = panel.current?.querySelector(`[data-form-index="${i}"]`)
-    const control = wrapper?.querySelector<HTMLElement>('input:checked') ?? wrapper?.querySelector<HTMLElement>('input, select')
-    control?.focus()
+    return wrapper?.querySelector<HTMLElement>('input:checked') ?? wrapper?.querySelector<HTMLElement>('input, select')
+  }
+
+  function focusField(name: string) {
+    setFocused(name)
+    fieldControl(name)?.focus()
+  }
+
+  function adjustAndFocus() {
+    returnFocus.current = 'field'
+    adjust()
+  }
+
+  function resetAndFocus() {
+    returnFocus.current = 'picker'
+    reset()
   }
 
   const canSave = !checkingReplacement && !previewPending && errors.size === 0 && (flat ? (flattenEligible || markupOnly) : edits.length > 0)
@@ -308,6 +322,14 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
   }
 
   const phase = phaseFromJobState(jobState)
+  useLayoutEffect(() => {
+    const target = returnFocus.current
+    if (phase !== 'configure' || !target) return
+    returnFocus.current = null
+    const control = target === 'field' ? fieldControl(focused) : undefined
+    if (control) control.focus()
+    else picker.current?.focus()
+  })
   return <div className="tool-screen">
     <header className="tool-header">
       <h1 className="tool-heading">Fill PDF Forms</h1>
@@ -388,8 +410,8 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
       </div>
     </> : null}
     {phase === 'processing' ? <ProcessingPanel label={flat ? "Flattening PDF appearances" : "Filling PDF form"} progress={progress} onCancel={() => job.current?.cancel()}/> : null}
-    {phase === 'result' && result ? <ResultPanel singlePdf outputs={[result]} onDownload={download} onRetry={adjust} retryLabel={markupOnly ? "Review source PDF" : "Adjust fields"} onReset={reset} onContinue={onExit}/> : null}
-    {phase === 'failed' && failure ? <FailurePanel error={failure} onRetry={adjust} onReset={reset}/> : null}
-    {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust}/> : null}
+    {phase === 'result' && result ? <ResultPanel singlePdf outputs={[result]} onDownload={download} onRetry={adjustAndFocus} retryLabel={markupOnly ? "Review source PDF" : "Adjust fields"} onReset={resetAndFocus} onContinue={onExit}/> : null}
+    {phase === 'failed' && failure ? <FailurePanel error={failure} onRetry={adjustAndFocus} onReset={resetAndFocus}/> : null}
+    {phase === 'cancelled' ? <CancelledPanel onReset={resetAndFocus} onAdjust={adjustAndFocus}/> : null}
   </div>
 }
