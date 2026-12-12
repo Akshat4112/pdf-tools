@@ -7,6 +7,34 @@ describe('public structured data', () => {
     for (const page of PUBLIC_PAGES) expect(pageStructuredData(page.canonical)).not.toBeNull()
     for (const url of [NOT_FOUND_META.canonical, `${SITE_URL}missing/`, `${SITE_URL}?file=private.pdf`, `${SITE_URL}merge/#private`, SITE_URL.slice(0, -1)]) expect(pageStructuredData(url)).toBeNull()
   })
+  it('links each English entry to the breadcrumb and app that belong to its own canonical URL', () => {
+    const examples = [
+      { path: 'merge/', type: 'WebPage', application: true },
+      { path: 'tools/organize/', type: 'CollectionPage', application: false },
+      { path: 'guides/', type: 'CollectionPage', application: false },
+      { path: 'help/', type: 'WebPage', application: false },
+    ] as const
+    for (const { path, type, application } of examples) {
+      const canonical = `${SITE_URL}${path}`
+      const graph = pageStructuredData(canonical)!['@graph']
+      const node = graph.find(node => node['@id'] === `${canonical}#webpage`)
+      expect(node).toMatchObject({
+        '@type': type, url: canonical, inLanguage: 'en',
+        isPartOf: { '@id': `${SITE_URL}#website` },
+        breadcrumb: { '@id': `${canonical}#breadcrumb` },
+      })
+      const breadcrumb = graph.find(item => item['@id'] === `${canonical}#breadcrumb`)
+      expect(breadcrumb?.['@type']).toBe('BreadcrumbList')
+      if (application) {
+        expect(node?.mainEntity).toEqual({ '@id': `${canonical}#application` })
+        expect(graph.find(item => item['@id'] === `${canonical}#application`)).toMatchObject({
+          '@type': 'WebApplication', url: canonical,
+        })
+      } else {
+        expect(node).not.toHaveProperty('mainEntity')
+      }
+    }
+  })
   it('uses real free/license data without unsupported ratings or certifications', () => {
     for (const page of PUBLIC_PAGES) {
       const data = pageStructuredData(page.canonical)!
