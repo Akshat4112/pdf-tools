@@ -20,6 +20,8 @@ def generate(folder):
     opaque.save(folder / "lossy.webp", quality=96, method=6)
     alpha.save(folder / "alpha.webp", lossless=True, exact=True)
     alpha.save(folder / "lossy-alpha.webp", quality=96, method=6)
+    Image.new("RGB", (80, 40), (205, 35, 90)).save(folder / "control.jpg", quality=96, subsampling=0)
+    Image.new("RGB", (48, 72), (35, 115, 205)).save(folder / "control.png")
     alt = Image.new("RGB", (64, 48), "white")
     opaque.save(folder / "animated.webp", save_all=True, append_images=[alt], duration=150, loop=0)
     exif = Image.Exif()
@@ -51,7 +53,26 @@ def verify(folder):
                     assert max(abs(a - b) for a, b in zip(actual, color, strict=True)) <= tolerance, (
                         path, index, xy, actual, color
                     )
-    print(f"Verified {len(files)} download(s): four pages, sizes, order and rendered colors/alpha.")
+    mixed = sorted(folder.rglob("mixed-webp-candidate.pdf"))
+    assert mixed and len(mixed) == len(files), "Missing paired mixed-format browser downloads"
+    for path in mixed:
+        with pymupdf.open(path) as doc:
+            assert len(doc) == 3, path
+            for index, (width, height) in enumerate([(80, 40), (64, 48), (48, 72)]):
+                page = doc[index]
+                assert tuple(page.rect) == (0, 0, width * 0.75, height * 0.75), (path, index, page.rect)
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(4 / 3, 4 / 3), alpha=False)
+                assert (pix.width, pix.height) == (width, height)
+                if index == 1:
+                    for xy, expected in zip([(16, 12), (48, 12), (16, 36), (48, 36)],
+                                            [*RGB[:2], (127, 127, 255), (255, 255, 255)], strict=True):
+                        assert max(abs(a - b) for a, b in zip(pix.pixel(*xy), expected, strict=True)) <= 1, (path, xy)
+                else:
+                    expected = (205, 35, 90) if index == 0 else (35, 115, 205)
+                    assert max(abs(a - b) for a, b in zip(pix.pixel(width // 2, height // 2), expected, strict=True)) <= 3, (
+                        path, index, pix.pixel(width // 2, height // 2)
+                    )
+    print(f"Verified {len(files)} four-page WebP-only and {len(mixed)} three-page mixed downloads: geometry, order, colors and alpha.")
 
 
 if __name__ == "__main__":

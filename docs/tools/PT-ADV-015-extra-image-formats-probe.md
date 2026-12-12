@@ -79,3 +79,13 @@ export PDF_TOOLS_WEBP_CANDIDATE_DIR=/tmp/webp-input
   npx playwright test -c playwright.webp-candidate.config.ts --output /tmp/webp-output)
 python3 scripts/check-static-webp-candidate.py verify /tmp/webp-output
 ```
+
+The opt-in suite also hands off one test-only mixed sequence: an unchanged JPEG,
+a static WebP normalized to PNG, then an unchanged PNG. It verifies source order
+and preserves the ordinary inputs byte-for-byte before using the existing
+Images-to-PDF workflow. A late animated WebP causes the mixed preparation to
+refuse the whole batch before any WebP native decode; the ordinary picker is not
+changed. The valid retry downloads a three-page PDF, checked independently for
+three distinct page sizes, the image order, pixel colors and the WebP alpha
+background. This is not a public mixed-input admission policy, a native device
+pass, or a change to the Formats or Limits claims.

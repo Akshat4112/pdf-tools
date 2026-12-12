@@ -94,3 +94,63 @@ test('refuses animation and EXIF before native decode and discards a late result
   await expect(page.getByRole('button', { name:/^Download / })).toHaveCount(0)
   expect(unexpected).toEqual([])
 })
+
+test('mixed JPG, PNG and static WebP preserve input order after refusing an animated batch', async ({ page }, testInfo) => {
+  const { unexpected } = await localRoute(page)
+  const payloads = await Promise.all(['control.jpg', 'alpha.webp', 'control.png', 'animated.webp'].map(input))
+  const result = await page.evaluate(async ({ testEntry, payloads }) => {
+    const { normalizeStaticWebpBatch } = await import(testEntry)
+    const inputs = payloads.map((data, i) => new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))],
+      { type: ['image/jpeg', 'image/webp', 'image/png', 'image/webp'][i] }))
+    // Test-only handoff. The real picker still accepts exactly JPEG/PNG. Keep
+    // original inputs in place and pass nothing to the picker if WebP fails.
+    async function prepare(selection: Blob[]) {
+      const converted: Blob[] = await normalizeStaticWebpBatch(selection.filter(file => file.type === 'image/webp'))
+      let index = 0
+      return Promise.all(selection.map(async file => {
+        const ready = file.type === 'image/webp' ? converted[index++] : file
+        return { type: ready.type, bytes: Array.from(new Uint8Array(await ready.arrayBuffer())) }
+      }))
+    }
+    const original = window.createImageBitmap
+    let decoded = 0
+    window.createImageBitmap = (async (input: Blob) => {
+      decoded++
+      return Reflect.apply(original, window, [input]) as Promise<ImageBitmap>
+    }) as typeof createImageBitmap
+    try {
+      // The earlier static item must not be decoded if a later one is animated.
+      let refused: { reason?: string; message?: string } = {}
+      try { await prepare(inputs) } catch (error) {
+        const { reason, message } = error as { reason?: string; message?: string }
+        refused = { reason, message }
+      }
+      const badBatchDecodes = decoded
+      const assets = await prepare(inputs.slice(0, 3))
+      return { refused, badBatchDecodes, assets, totalDecodes: decoded }
+    } finally { window.createImageBitmap = original }
+  }, { testEntry, payloads })
+
+  expect(result.refused).toEqual({ reason: 'animation', message: 'Animated WebP is not supported. Export a still frame to PNG first.' })
+  expect(result.badBatchDecodes).toBe(0)
+  expect(result.totalDecodes).toBe(1)
+  expect(result.assets.map(file => file.type)).toEqual(['image/jpeg', 'image/png', 'image/png'])
+  expect(Buffer.from(result.assets[0].bytes)).toEqual(Buffer.from(payloads[0], 'base64'))
+  expect(Buffer.from(result.assets[2].bytes)).toEqual(Buffer.from(payloads[2], 'base64'))
+
+  const create = page.getByRole('button', { name: 'Create PDF', exact: true })
+  const download = page.getByRole('button', { name: /^Download / })
+  await expect(create).toBeDisabled()
+  await expect(download).toHaveCount(0)
+  await page.locator('input[type=file]').setInputFiles(result.assets.map((file, i) => ({
+    name: ['first.jpg', 'second.png', 'third.png'][i], mimeType: file.type, buffer: Buffer.from(file.bytes),
+  })))
+  await page.getByRole('combobox', { name: 'Page size', exact: true }).selectOption('original')
+  await page.getByRole('combobox', { name: 'Original size DPI', exact: true }).selectOption('96')
+  await page.getByLabel('Margins (points)').fill('0')
+  await create.click()
+  const pending = page.waitForEvent('download')
+  await download.click()
+  await (await pending).saveAs(testInfo.outputPath('mixed-webp-candidate.pdf'))
+  expect(unexpected).toEqual([])
+})
