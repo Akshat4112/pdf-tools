@@ -80,6 +80,31 @@ test('PT-LOC-002: only four physical Spanish routes, readable no-JS copy and exa
   } finally { await context.close() }
 })
 
+test.describe('Spanish static entry links', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('PT-LOC-002: only published English counterparts link to Spanish without JavaScript', async ({ page }) => {
+    for (const [path, title] of copy) {
+      await page.goto(path || './')
+      const spanish = page.locator('noscript').getByRole('link', { name: 'Versión en español', exact: true })
+      await expect(spanish).toBeVisible()
+      await expect(spanish).toHaveAttribute('lang', 'es')
+      await expect(spanish).toHaveAttribute('hreflang', 'es')
+      await expect(spanish).toHaveAttribute('href', '/pdf-tools/es/' + path)
+      await spanish.focus()
+      await expect(spanish).toBeFocused()
+      await spanish.press('Enter')
+      await expect(page).toHaveURL(url => url.pathname === '/pdf-tools/es/' + path)
+      await expect(page.locator('noscript h1')).toHaveText(title)
+    }
+
+    for (const path of ['rotate/', 'compare-pdfs/']) {
+      await page.goto(path)
+      await expect(page.locator('noscript a[hreflang="es"]')).toHaveCount(0)
+    }
+  })
+})
+
 test('PT-LOC-002: Spanish merge, recover invalid input, keep order and reset', async ({ page }) => {
   await page.goto('es/merge/')
   await expect(page.getByRole('heading', { name: 'Unir PDF', exact: true })).toBeVisible()
@@ -183,4 +208,41 @@ test('PT-LOC-002: cold English entry does not request the non-English dictionari
   await page.goto('./')
   await expect(page.getByRole('combobox', { name: 'Language' })).toBeVisible()
   expect(dictionaries).toEqual([])
+})
+
+test('PT-LOC-002: Spanish scan pairing recovers from missing and extra stacks', async ({ page }) => {
+  await page.goto('es/merge/')
+  const toggle = page.getByRole('checkbox', { name: 'Alternar anversos y reversos escaneados', exact: true })
+  const run = page.getByRole('button', { name: 'Unir páginas alternadas', exact: true })
+  await upload(page).setInputFiles(await pdf('frentes.pdf', [300, 310]))
+  await toggle.check()
+  await expect(run).toBeDisabled()
+  await expect(page.getByText('Selecciona exactamente dos archivos PDF escaneados.', { exact: true })).toBeVisible()
+  await upload(page).setInputFiles([await pdf('reversos.pdf', [320, 330, 340]), await pdf('extra.pdf', [350])])
+  await expect(run).toBeDisabled()
+  await expect(page.getByText('Selecciona exactamente dos archivos PDF escaneados.', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Quitar este archivo: extra.pdf', exact: true }).click()
+  await expect(run).toBeEnabled()
+  await page.getByText('Mostrar todas las páginas de salida', { exact: false }).click()
+  const items = page.getByRole('list', { name: 'Orden de las páginas alternadas', exact: true }).getByRole('listitem')
+  await expect(items).toHaveText(['Anverso 1', 'Reverso 1', 'Anverso 2', 'Reverso 2', 'Reverso 3 (sin pareja)'])
+  await page.getByRole('checkbox', { name: 'Invertir el orden de los reversos antes de emparejar', exact: true }).check()
+  await expect(items).toHaveText(['Anverso 1', 'Reverso 3', 'Anverso 2', 'Reverso 2', 'Reverso 1 (sin pareja)'])
+  await run.click()
+  const { bytes } = await result(page)
+  expect(readback(bytes)).toEqual([[[300, 400], [340, 400], [310, 400], [330, 400], [320, 400]]])
+  await reset(page, 'Seleccionar archivos', 'Unir PDF')
+  await expect(toggle).toHaveCount(0)
+})
+
+test('PT-LOC-002: Spanish scan pairing explains the combined page limit', async ({ page }) => {
+  await page.goto('es/merge/')
+  await upload(page).setInputFiles([
+    await pdf('frentes.pdf', Array<number>(151).fill(300)),
+    await pdf('reversos.pdf', Array<number>(150).fill(301)),
+  ])
+  await page.getByRole('checkbox', { name: 'Alternar anversos y reversos escaneados', exact: true }).check()
+  await expect(page.getByRole('alert')).toHaveText('El PDF resultante tendría 301 páginas; el límite actual es 300.')
+  await expect(page.getByRole('button', { name: 'Unir páginas alternadas', exact: true })).toBeDisabled()
+  await expect(page.getByRole('region', { name: 'Resultados', exact: true })).toHaveCount(0)
 })

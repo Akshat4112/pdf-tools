@@ -84,3 +84,53 @@ test('PT-SEO-010 German Organize: mobile alternatives are reachable, named and f
   await page.getByRole('button', { name: 'Ausgewählte Seite verschieben' }).click()
   await expect(page.getByText('Reihenfolge der Originalseiten: 1, 3, 2')).toBeVisible()
 })
+
+for (const flow of [
+  { path: 'de/organize/', action: 'Organisierte PDF-Kopie erstellen', heading: 'Neue PDF-Kopie wird erstellt und geprüft' },
+  { path: 'de/rotate/', action: 'Gedrehte Kopie erstellen', heading: 'Neue Kopie wird erstellt und geprüft' },
+]) {
+  test(`PT-IMP-002: ${flow.path} localizes visible and accessible progress`, async ({ page }) => {
+    const source = await PDFDocument.create()
+    for (let i = 0; i < 24; i++) source.addPage([300 + i, 400])
+    await page.goto(flow.path)
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'synthetic-progress.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()),
+    })
+    await page.locator('.page-pick').first().click()
+    await page.getByRole('button', { name: 'Ausgewählte nach rechts drehen', exact: true }).click()
+    await page.evaluate(() => {
+      const timeline: Array<{ label: string; value: string; visible: string }> = []
+      const observer = new MutationObserver(() => {
+        const panel = document.querySelector('.state-panel.is-processing')
+        const bar = panel?.querySelector('[role=progressbar]')
+        const label = bar?.getAttribute('aria-label')
+        const value = bar?.getAttribute('aria-valuetext')
+        const visible = panel?.querySelector('.panel-summary')?.textContent
+        if (label && value && visible) timeline.push({ label, value, visible })
+      })
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-valuetext'], characterData: true })
+      Object.assign(window, { readProgress: () => { observer.disconnect(); return timeline } })
+    })
+    await page.getByRole('button', { name: flow.action, exact: true }).press('Enter')
+    await expect(page.getByRole('region', { name: 'Ergebnisse' })).toBeVisible()
+    const timeline = await page.evaluate(() => (window as unknown as {
+      readProgress(): Array<{ label: string; value: string; visible: string }>
+    }).readProgress())
+    expect(timeline.length).toBeGreaterThan(0)
+    expect(timeline.every(frame => frame.label === flow.heading)).toBe(true)
+    expect(timeline.filter(frame => /Reading page|Verified page|Checking the new copy/.test(frame.value + frame.visible))).toEqual([])
+    const pageProgress = timeline.filter(frame => /Seite \d+ von 24 (wird gelesen|wurde geprüft)/.test(frame.value))
+    expect(pageProgress.length).toBeGreaterThan(0)
+    for (const frame of pageProgress) {
+      expect(frame.visible).toContain(frame.value.replace(/^\d+% — /, ''))
+    }
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /^Herunterladen / }).click(),
+    ])
+    const output = await PDFDocument.load(await readFile((await download.path())!))
+    expect(output.getPageCount()).toBe(24)
+    expect(output.getPage(0).getRotation().angle).toBe(90)
+    expect(output.getPage(23).getRotation().angle).toBe(0)
+  })
+}

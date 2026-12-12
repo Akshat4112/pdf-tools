@@ -23,7 +23,7 @@ import { guideHtml } from './src/lib/guideContent.ts'
 import { guideDirectoryHtml, relatedGuidesHtml } from './src/lib/guideCatalog.ts'
 import { createGuideExamples } from './src/lib/guideExamples.ts'
 import { hubByPath, categoryHubHtml, hubDirectoryHtml, breadcrumbHtml, hubForTool, relatedToolsHtml } from './src/lib/categoryHubs.ts'
-import { PUBLISHED_LOCALIZED_PATHS, publishedLocalizedUrl } from './src/lib/localizedRoutes.ts'
+import { hasGermanPage, hasPublishedLocale, localizedPath, PUBLISHED_LOCALIZED_PATHS, publishedLocalizedUrl } from './src/lib/localizedRoutes.ts'
 import { TOOLS } from './src/registry.ts'
 import { toolArticleHtml } from './src/lib/toolContent.ts'
 import { CATALOG_META, NOT_FOUND_META, PUBLIC_PAGES, SITE_URL, withPageMetadata, type PageMeta } from './src/lib/pageMetadata.ts'
@@ -49,6 +49,8 @@ function copyPdfjsAssets(): Plugin {
         resolve(process.cwd(), 'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs'),
         resolve(dist, 'pdf.worker.min.mjs'),
       )
+      // Preserve the full upstream license alongside the shipped PDF.js worker.
+      cpSync(resolve(process.cwd(), 'node_modules/pdfjs-dist/LICENSE'), resolve(dist, 'LICENSE_PDFJS'))
       cpSync(
         resolve(process.cwd(), 'node_modules/pdfjs-dist/standard_fonts'),
         resolve(dist, 'standard_fonts'),
@@ -109,7 +111,14 @@ function prerenderRoutes(): Plugin {
             : `<h1>${title.split(' — ')[0]}</h1><p>${description}</p><p>JavaScript is required to process files locally. <a href="${ORIGIN}">Browse all PDF tools</a>.</p>`)
         const tool = TOOLS.find(tool => tool.implemented && tool.route.slice(1) === dir)
         const article = tool ? breadcrumbHtml(hubForTool(tool), tool) + toolArticleHtml(tool.id, tool.title) + relatedToolsHtml(tool) + relatedGuidesHtml(tool.id) : ''
-        html = html.replace('<div id="root"></div>', `<div id="root"></div><noscript><main id="main-content" tabindex="-1"${guide || info ? ' class="tool-workspace guide-page"' : ''}>${noJs}${article}</main></noscript>`)
+        const englishPath = dir === '.' ? '/' : `/${dir}`
+        const germanLink = hasGermanPage(englishPath)
+          ? `<p><a href="${localizedPath(englishPath, 'de')}" lang="de" hreflang="de">Deutsche Version</a></p>`
+          : ''
+        const spanishLink = hasPublishedLocale(englishPath, 'es')
+          ? `<p><a href="${localizedPath(englishPath, 'es')}" lang="es" hreflang="es">Versión en español</a></p>`
+          : ''
+        html = html.replace('<div id="root"></div>', `<div id="root"></div><noscript><main id="main-content" tabindex="-1"${guide || info ? ' class="tool-workspace guide-page"' : ''}>${noJs}${germanLink}${spanishLink}${article}</main></noscript>`)
         return html
       }
 
@@ -231,8 +240,13 @@ export default defineConfig({
       // The Print workspace is opt-in. Let its dependency imports load on
       // demand rather than embedding their preload list in the shell. Keep CSS
       // preloads so a future stylesheet does not flash unstyled.
-      resolveDependencies: (url, deps, { hostType }) =>
-        hostType === 'js' && /(?:^|\/)PrintTool-[^/]+\.js$/.test(url) ? deps.filter(dep => dep.endsWith('.css')) : deps,
+      resolveDependencies: (url, deps, { hostType }) => {
+        if (hostType !== 'js') return deps
+        if (/(?:^|\/)PrintTool-[^/]+\.js$/.test(url)) return deps.filter(dep => dep.endsWith('.css'))
+        // The single HTML entry has already executed before these lazy imports.
+        // Do not request it again as a preload from one of its descendants.
+        return deps.filter(dep => !/^assets\/index-[^/]+\.js$/.test(dep))
+      },
     },
     sourcemap: false,
   },
