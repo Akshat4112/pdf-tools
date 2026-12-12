@@ -4,7 +4,9 @@
  * PT-SEO-010 will handle full crawlable German translations separately.
  */
 const SOURCE = 'https://github.com/Akshat4112/pdf-tools'
-const ISSUE = `${SOURCE}/issues/new`
+const ISSUES = `${SOURCE}/issues`
+const ISSUE = `${ISSUES}/new`
+const ISSUE_LINKS = `<a href="${ISSUES}" rel="noopener noreferrer">Browse existing public issues</a> without signing in. To report a new problem, <a href="${ISSUE}" rel="noopener noreferrer">sign in to open a public GitHub issue</a>.`
 const LICENSE = `${SOURCE}/blob/main/LICENSE`
 const AUDIT = `${SOURCE}/blob/main/docs/security/PT-SEC-002-local-processing-audit.md`
 
@@ -27,7 +29,7 @@ const pages: Record<string, { heading: string; body: string }> = {
       <p>The public catalog links to the released browser workflows; the <a href="/pdf-tools/">tool directory</a> reflects the available tools. See <a href="/pdf-tools/limitations/">supported features and limitations</a> for 50 MiB input limits, PDF page quotas, signature changes and unsupported OCR, permanent redaction, password unlocking or cloud features. For the history of published source changes, inspect <a href="${SOURCE}/commits/main" rel="noopener noreferrer">repository commits</a>. A published workflow is not a promise of support for every PDF or device.</p>
     </section>
     <section aria-labelledby="trust-feedback"><h2 id="trust-feedback">Feedback, contribution and security concerns</h2>
-      <p>Read the <a href="${SOURCE}/blob/main/docs/operations/PT-OPS-001-pr-task-workflow.md" rel="noopener noreferrer">contributor and pull-request workflow</a> to propose changes. Ordinary reproducible defects can be reported using <a href="${ISSUE}" rel="noopener noreferrer">public GitHub Issues</a>, with browser details, steps and only synthetic test files.</p>
+      <p>Read the <a href="${SOURCE}/blob/main/docs/operations/PT-OPS-001-pr-task-workflow.md" rel="noopener noreferrer">contributor and pull-request workflow</a> to propose changes. ${ISSUE_LINKS} Include browser details, steps and only synthetic test files.</p>
       <p><strong>Never attach private, personal, financial, password-protected or confidential PDFs to public issues.</strong> For suspected security vulnerabilities, check the repository's <a href="${SOURCE}/security" rel="noopener noreferrer">Security page</a> for an enabled private reporting option before sending sensitive details. Private vulnerability reporting is not guaranteed to be available; public issues are not a confidential security inbox.</p>
     </section>`,
   },
@@ -63,7 +65,7 @@ const pages: Record<string, { heading: string; body: string }> = {
       <h3>Will my signed PDF stay signed?</h3><p>Rewriting a PDF can invalidate digital signatures and can omit interactive fields, annotations, bookmarks or metadata. Signed documents should be checked independently. Sign PDF visually adds a visible mark to an unsigned copy. The app does not sign with a certificate, verify identity, or certify an existing signature.</p>
       <h3>Where are my results?</h3><p>When a tool creates a file, use its Download control. On an iPhone, check Downloads in Files and tap a ZIP to open its contents. Browser download folders and any files you print or save are outside the app's reset control.</p>
     </section>
-    <section><h2>Report a problem</h2><p>For reproducible bugs or feature feedback, open a <a href="${ISSUE}" rel="noopener noreferrer">public GitHub issue</a>. Include browser and OS versions, the tool, steps and a synthetic example you created. <strong>Never post personal, confidential, password-protected or financial documents, names or document screenshots publicly.</strong> Issues are public and are not a secure support inbox.</p></section>
+    <section><h2>Report a problem</h2><p>${ISSUE_LINKS} Include browser and OS versions, the tool, steps and a synthetic example you created. <strong>Never post personal, confidential, password-protected or financial documents, names or document screenshots publicly.</strong> Issues are public and are not a secure support inbox.</p></section>
     <p>Read <a href="/pdf-tools/limitations/">supported formats and limitations</a> and <a href="${LICENSE}" rel="noopener noreferrer">the MIT license</a>.</p>`,
   },
   '/privacy': {
@@ -112,7 +114,7 @@ const pages: Record<string, { heading: string; body: string }> = {
       <p>Local browser execution does not mean offline by default: site assets come from GitHub Pages, and browser visits reveal network metadata to the host. Start over does not erase originals, downloaded files or every possible memory/cache copy. There is no account, cloud sync, persistent on-site file history, backend processing or paid conversion tier in this release.</p>
       <p>For a practical walkthrough, read the <a href="/pdf-tools/help/">help and FAQ</a>. For network and temporary-memory details, read <a href="/pdf-tools/privacy/">privacy and local processing</a>.</p>
     </section>
-    <section><h2>License and reporting</h2><p>The project is open source under the <a href="${LICENSE}" rel="noopener noreferrer">MIT license</a>. Source and limitations can be inspected in the <a href="${SOURCE}" rel="noopener noreferrer">public repository</a>. Report reproducible issues with synthetic files only through <a href="${ISSUE}" rel="noopener noreferrer">GitHub Issues</a>; do not attach private or confidential documents to public reports.</p></section>`,
+    <section><h2>License and reporting</h2><p>The project is open source under the <a href="${LICENSE}" rel="noopener noreferrer">MIT license</a>. Source and limitations can be inspected in the <a href="${SOURCE}" rel="noopener noreferrer">public repository</a>. ${ISSUE_LINKS} Use synthetic files only; do not attach private or confidential documents to public reports.</p></section>`,
   },
 }
 
