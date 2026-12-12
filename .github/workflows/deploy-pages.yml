@@ -79,6 +79,7 @@ jobs:
         run: |
           test -f dist/assets/pdf.worker.min.mjs
           test $(ls dist/assets/standard_fonts | wc -l) -ge 10
+          cmp node_modules/pdfjs-dist/LICENSE dist/assets/LICENSE_PDFJS
           test -f dist/assets/wasm/openjpeg.wasm
           test -f dist/assets/cmaps/78-EUC-H.bcmap
           test -f dist/assets/iccs/CGATS001Compat-v2-micro.icc
