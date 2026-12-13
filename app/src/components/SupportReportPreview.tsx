@@ -22,11 +22,17 @@ const copy = {
   },
 } as const
 
-/** Draft UI: mount a fresh instance when the reviewed tool, error or locale changes. */
+/** Unmount when the review session closes; changed public diagnostics reset the draft. */
 export function SupportReportPreview({ fields, locale }: { fields: SupportReportFields; locale: SupportReportLocale }) {
+  const initialReport = createSupportReport(fields, locale)
+  // Key only on the formatter's allowlisted, public text, never user edits or raw fields.
+  return <SupportReportEditor key={locale + '\n' + initialReport} locale={locale} initialReport={initialReport} />
+}
+
+function SupportReportEditor({ locale, initialReport }: { locale: SupportReportLocale; initialReport: string }) {
   const id = useId()
   const labels = copy[locale]
-  const [report, setReport] = useState(() => createSupportReport(fields, locale))
+  const [report, setReport] = useState(initialReport)
   const [status, setStatus] = useState<'copied' | 'failed' | null>(null)
   const [busy, setBusy] = useState(false)
   const copying = useRef(false)
