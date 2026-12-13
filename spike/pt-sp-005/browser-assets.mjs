@@ -4,7 +4,14 @@ import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 
 const appRequire = createRequire(new URL("../../app/package.json", import.meta.url))
-const { chromium, devices } = appRequire('@playwright/test')
+const { chromium, devices, webkit } = appRequire('@playwright/test')
+const browserName = process.env.PDF_TOOLS_OCR_BROWSER ?? 'chromium'
+if (browserName !== 'chromium' && browserName !== 'webkit') {
+  throw RangeError('PDF_TOOLS_OCR_BROWSER must be chromium or webkit')
+}
+const profiles = browserName === 'webkit'
+  ? [['desktop-webkit', devices['Desktop Safari']], ['iphone-emulated', devices['iPhone 13']]]
+  : [['desktop', devices['Desktop Chrome']], ['pixel-emulated', devices['Pixel 7']]]
 const prefix = '/pdf-tools/ocr-proof/'
 const models = ['eng', 'deu']
 const assetSources = new Map([
@@ -47,9 +54,11 @@ let browser
 try {
   const origin = 'http://127.0.0.1:' + server.address().port
   const root = origin + prefix
-  browser = await chromium.launch({ executablePath: process.env.PDF_TOOLS_CHROMIUM_PATH })
+  browser = browserName === 'webkit'
+    ? await webkit.launch()
+    : await chromium.launch({ executablePath: process.env.PDF_TOOLS_CHROMIUM_PATH })
   const common = { serviceWorkers: 'block' }
-  for (const [view, opts] of [['desktop', devices['Desktop Chrome']], ['pixel-emulated', devices['Pixel 7']]]) {
+  for (const [view, opts] of profiles) {
     for (const lang of models) {
       const session = await browser.newContext({ ...opts, ...common })
       try {
