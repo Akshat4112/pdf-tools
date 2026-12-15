@@ -49,3 +49,20 @@ Do not infer automatic orientation detection, deskew, support for mixed
 languages or low-quality scans, redistribution approval, native-device
 performance, cancellation, or production readiness. Preserve the existing
 R2 release dependency for any public integration.
+
+## Real-engine cancellation and explicit retry
+
+After the same dependency/browser setup above, run `node browser-cancel.mjs`,
+or `PDF_TOOLS_OCR_BROWSER=webkit node browser-cancel.mjs` for WebKit. Each run
+uses desktop and one emulated phone profile, with ENG and DEU tested
+separately. Each profile/language pair tests explicit cancellation and a
+test-injected deadline, in fresh browser contexts.
+
+The server holds the first selected traineddata response before headers.
+Stopping the outer Worker must close the held connection, reject with
+`AbortError` or `TimeoutError`, and leave no stale published result. A fresh,
+explicit retry must fetch only the selected model and publish the exact
+synthetic text. The check rejects unexpected requests and asserts that no
+IndexedDB or Cache Storage entries remain. The deadline is a test parameter,
+not an app policy. These scripts do not change app code, CI, or public assets,
+and do not constitute native-device acceptance.
