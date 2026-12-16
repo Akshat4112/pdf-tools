@@ -37,6 +37,38 @@ def measure(xml):
             "limitation": "Text geometry only; no reference-render comparison or visual fidelity verdict."}
 
 
+
+def inspect_writer_columns(geometry: dict) -> dict:
+    """Check page placement for the synthetic O-02 words, not general DOCX fidelity."""
+    names = ("TableAlpha", "TableBeta", "ColumnLeft", "ColumnRight")
+    pages = geometry["pages"]
+    checks = {
+        "one_portrait_page": len(pages) == 1 and pages[0]["height_pt"] > pages[0]["width_pt"],
+        "words_within_page": bool(pages) and all(page["outside_page_words"] == 0 for page in pages),
+        "each_marker_once": False,
+        "table_cells_side_by_side": False,
+        "columns_separate": False,
+    }
+    groups = {name: [word["bounds_normalized"] for page in pages for word in page["words"]
+                     if word["text"] == name] for name in names}
+    checks["each_marker_once"] = all(len(bounds) == 1 for bounds in groups.values())
+    if not (checks["one_portrait_page"] and checks["each_marker_once"]):
+        return {"checks": checks, "markers_normalized": groups}
+
+    # The fixture has one table in the left column, with cell starts 100 pt
+    # apart; the explicit column break puts ColumnRight about 252 pt farther
+    # right on a 612 pt page. Use coarse bounds, not a font/kerning guarantee.
+    alpha, beta, left, right = (groups[name][0] for name in names)
+    checks["table_cells_side_by_side"] = alpha[2] < beta[0] and abs(alpha[1] - beta[1]) <= 0.02
+    checks["columns_separate"] = (
+        left[0] < 0.45 and right[0] > 0.47 and right[0] - left[0] >= 0.25
+        # Writer can start both marker paragraphs on the same row. The
+        # 2 pt allowance avoids making font rounding a column-layout failure.
+        and left[2] < right[0] and (right[1] - left[1]) * pages[0]["height_pt"] <= 2
+    )
+    return {"checks": checks, "markers_normalized": groups}
+
+
 def measure_chart_bars(ppm: bytes, color: tuple[int, int, int], values: tuple[int, ...]) -> dict:
     """Measure one known solid-fill column series from Poppler's binary PPM."""
     if not values or any(value <= 0 for value in values):
