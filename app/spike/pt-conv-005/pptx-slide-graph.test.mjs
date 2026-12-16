@@ -52,3 +52,19 @@ test('accepts edge-aligned geometry and rejects even one EMU of overflow', () =>
     assert.throws(()=>buildPptxSlideGraph([{...item(1),picture:{...picture,x}}],slide), /outside/)
   }
 })
+
+test('owned shell opt-in adds one internal properties link without changing slide IDs or bytes', () => {
+  const slides = [5,3,1,4,2].map(item)
+  const original = buildPptxSlideGraph(slides)
+  const withProperties = buildPptxSlideGraph(slides, undefined, {linkPresentationProperties:true})
+  const path = 'ppt/_rels/presentation.xml.rels'
+  const link = '<Relationship Id="rIdPresProps" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/presProps" Target="presProps.xml"/>'
+  const joined = text(withProperties,path)
+  assert.equal(joined.split(link).length,2)
+  assert.equal(joined.replace(link,''),text(original,path))
+  for (const [part, data] of original.parts) {
+    if (part !== path) assert.deepEqual(withProperties.parts.get(part),data)
+  }
+  assert.equal(withProperties.parts.size,original.parts.size)
+  assert.deepEqual(withProperties.slideContentTypes,original.slideContentTypes)
+})

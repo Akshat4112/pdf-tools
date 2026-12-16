@@ -31,8 +31,10 @@ function slideXml({ x, y, width, height }) {
  * This is not a full package: the caller supplies the trusted shell, including
  * slideMaster1, its blank slideLayout7, theme, root relationship and content
  * types; merge the returned slide overrides and the PNG default into that shell.
+ * Set linkPresentationProperties only when the shell supplies its fixed
+ * ppt/presProps.xml part and declares the matching content type.
  */
-export function buildPptxSlideGraph(slides, slide = { width: 12192000, height: 6858000 }) {
+export function buildPptxSlideGraph(slides, slide = { width: 12192000, height: 6858000 }, { linkPresentationProperties = false } = {}) {
   if (!Array.isArray(slides) || !slides.length || slides.length > maxSlides) throw new RangeError('Choose 1 to 300 slides')
   if (!slide || !isSlideEmu(slide.width) || !isSlideEmu(slide.height)) throw new RangeError('Invalid slide size')
   const parts = new Map()
@@ -62,6 +64,7 @@ export function buildPptxSlideGraph(slides, slide = { width: 12192000, height: 6
   put('ppt/presentation.xml', xml+'<p:presentation '+ns+'><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>'
     + '<p:sldIdLst>'+ids.join('')+'</p:sldIdLst><p:sldSz cx="'+slide.width+'" cy="'+slide.height+'"/>'
     + '<p:notesSz cx="6858000" cy="9144000"/></p:presentation>')
+  if (linkPresentationProperties === true) presentationRels.push(rel('rIdPresProps', 'presProps', 'presProps.xml'))
   put('ppt/_rels/presentation.xml.rels', rels(presentationRels.join('')))
   return { parts, slideContentTypes, imageDefault: { extension: 'png', contentType: 'image/png' } }
 }
