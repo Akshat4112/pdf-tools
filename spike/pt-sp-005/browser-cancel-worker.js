@@ -17,7 +17,11 @@ self.onmessage = async ({ data: { lang, image } }) => {
     const { data } = await engine.recognize(new Uint8Array(image))
     await engine.terminate()
     engine = undefined
-    self.postMessage({ text: data.text.normalize('NFC').trim() })
+    const text = data.text.normalize('NFC').trim()
+    const score = data.confidence
+    // Keep an observed engine score, never invent a value or treat it as accuracy.
+    const confidence = text && Number.isFinite(score) && score >= 0 && score <= 100 ? score : null
+    self.postMessage({ text, confidence })
   } catch (error) {
     self.postMessage({ error: String(error) })
   } finally {

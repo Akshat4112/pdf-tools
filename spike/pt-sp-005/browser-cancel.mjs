@@ -100,7 +100,7 @@ try {
           function allocate() {
             const worker = new Worker('./browser-cancel-worker.js')
             const ready = new Promise((resolve, reject) => {
-              worker.onmessage = ({ data }) => 'error' in data ? reject(new Error(data.error)) : resolve(data.text)
+              worker.onmessage = ({ data }) => 'error' in data ? reject(new Error(data.error)) : resolve({ text: data.text, confidence: data.confidence })
               worker.onerror = event => reject(new Error(event.message))
             })
             try {
@@ -117,8 +117,8 @@ try {
           window.finishRegression = async () => {
             if (!deadline) owner.cancel()
             const outcome = await first
-            const text = await run()
-            return { outcome, text, disposed, published, models: await indexedDB.databases(), caches: await caches.keys() }
+            const recognized = await run()
+            return { outcome, recognized, disposed, published, models: await indexedDB.databases(), caches: await caches.keys() }
           }
         }, { lang, expected, deadline })
         await within(arrived, 10_000, 'First language model request did not reach loopback')
@@ -126,14 +126,17 @@ try {
           page.evaluate(() => window.finishRegression()),
           within(closed, deadline ? 6500 : 1500, 'Held model connection did not close'),
         ])
+        const confidence = result.recognized.confidence
+        assert.ok(Number.isFinite(confidence) && confidence >= 0 && confidence <= 100)
+        const recognized = { text: expected, confidence }
         assert.deepEqual(result, {
           outcome: deadline ? 'TimeoutError' : 'AbortError',
-          text: expected, disposed: 2, published: [expected], models: [], caches: [],
+          recognized, disposed: 2, published: [recognized], models: [], caches: [],
         })
         assert.deepEqual(requests.filter(path => path.startsWith('lang/')), [languageAsset, languageAsset])
         assert.deepEqual(rejected, [])
         assert.deepEqual(offOrigin, [])
-        console.log(JSON.stringify({ profile, browser: browser.version(), lang, outcome: result.outcome, retry: 'exact' }))
+        console.log(JSON.stringify({ profile, browser: browser.version(), lang, outcome: result.outcome, confidence, retry: 'exact' }))
       } finally {
         await context?.close()
         server.closeAllConnections()
