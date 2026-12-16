@@ -44,3 +44,29 @@ export function planOcrWordMatrix(viewport, box, measureWidth) {
   if (!matrix.every(Number.isFinite) || !(stretch > 0)) throw new RangeError('Invalid OCR text matrix')
   return { fontSize, matrix: matrix.map(v => v === 0 ? 0 : v) }
 }
+
+/**
+ * Place a box measured on a cropped or resampled OCR bitmap. The caller must
+ * pass the actual forward mapping: bitmap = viewport * scale + offset (pixels).
+ * Bitmap dimensions check the OCR box but never determine the mapping.
+ * Crops and resampling must not rotate, reflect, or stretch the bitmap.
+ */
+export function planOcrRasterWordMatrix(viewport, box, raster, measureWidth) {
+  const { width, height, scale, offsetX, offsetY } = raster ?? {}
+  if (![width, height].every(v => Number.isSafeInteger(v) && v > 0) ||
+      !Number.isFinite(scale) || scale <= 0 ||
+      ![offsetX, offsetY].every(Number.isFinite)) {
+    throw new RangeError('Invalid OCR raster mapping')
+  }
+  const { x0, x1, y0, y1 } = box ?? {}
+  if (![x0, x1, y0, y1].every(Number.isFinite) || x0 < 0 || y0 < 0 ||
+      x1 <= x0 || y1 <= y0 || x1 > width || y1 > height) {
+    throw new RangeError('Word box is outside the OCR raster')
+  }
+  return planOcrWordMatrix(viewport, {
+    x0: (x0 - offsetX) / scale,
+    x1: (x1 - offsetX) / scale,
+    y0: (y0 - offsetY) / scale,
+    y1: (y1 - offsetY) / scale,
+  }, measureWidth)
+}

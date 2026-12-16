@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { planOcrWordMatrix } from './word-matrix.mjs'
+import { planOcrRasterWordMatrix, planOcrWordMatrix } from './word-matrix.mjs'
 
 const width = 300
 const height = 400
@@ -49,4 +49,32 @@ test('refuses unflipped, shear, unequal scale and singular viewport matrices', (
 test('refuses degenerate or nonfinite glyph measurements', () => {
   const v={width,height,transform:transforms[0]}
   for(const g of [0,-1,Infinity,NaN]) assert.throws(() => planOcrWordMatrix(v,box,()=>g), /glyph width/)
+})
+
+test('2× OCR needs its inverse transform even when raw coordinates pass bounds', () => {
+  const v={width:300.25,height:400.75,transform:[0,1.25,1.25,0,-0.5,-50]}
+  const within={x0:70,x1:110,y0:40,y1:54}
+  const twice={x0:140,x1:220,y0:80,y1:108}
+  const base=planOcrWordMatrix(v,within,measure)
+  assert.notDeepEqual(planOcrWordMatrix(v,twice,measure),base)
+  assert.deepEqual(planOcrRasterWordMatrix(v,twice,{width:601,height:802,scale:2,offsetX:0,offsetY:0},measure),base)
+})
+
+test('translated crop and 2× raster preserve a fractional near-edge box', () => {
+  const v={width:300.25,height:400.75,transform:transforms[3]}
+  const data={width:51,height:41,scale:2,offsetX:-550,offsetY:-760}
+  const near={x0:280,x1:300.25,y0:389,y1:400.5}
+  const mapped={x0:10,x1:50.5,y0:18,y1:41}
+  assert.deepEqual(planOcrRasterWordMatrix(v,mapped,data,measure),planOcrWordMatrix(v,near,measure))
+  assert.throws(()=>planOcrRasterWordMatrix(v,{...mapped,x1:51},data,measure),/outside the OCR viewport/)
+  assert.throws(()=>planOcrRasterWordMatrix(v,{...mapped,x1:51.1},data,measure),/outside the OCR raster/)
+})
+
+test('missing or invalid raster provenance cannot silently fall back to identity', () => {
+  const v={width,height,transform:transforms[0]}
+  const ok={width:300,height:400,scale:1,offsetX:0,offsetY:0}
+  assert.deepEqual(planOcrRasterWordMatrix(v,box,ok,measure),planOcrWordMatrix(v,box,measure))
+  for(const raster of [undefined,{...ok,offsetX:undefined},{...ok,scale:0},{...ok,scale:Infinity},{...ok,width:300.5}]) {
+    assert.throws(()=>planOcrRasterWordMatrix(v,box,raster,()=>assert.fail('unexpected measurement')),/raster mapping/)
+  }
 })
