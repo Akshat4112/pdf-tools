@@ -9,6 +9,7 @@ const ns = `xmlns:p="${p}" xmlns:a="${a}" xmlns:r="${officeBase.slice(0, -1)}"`
 const master = 'ppt/slideMasters/slideMaster1.xml'
 // Stable path expected by the slide graph; the suffix is not a layout count.
 const layout = 'ppt/slideLayouts/slideLayout7.xml'
+const properties = 'ppt/presProps.xml'
 const theme = 'ppt/theme/theme1.xml'
 const tree = '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree>'
 const rels = (...entries) => `<Relationships xmlns="${packageBase}relationships">${entries.map(([id, type, target]) =>
@@ -31,6 +32,7 @@ export function makeBlankPptxShell() {
     'ppt/slideMasters/_rels/slideMaster1.xml.rels': rels(['rId1', 'slideLayout', '../slideLayouts/slideLayout7.xml'], ['rId2', 'theme', '../theme/theme1.xml']),
     [layout]: `<p:sldLayout ${ns} type="blank" preserve="1"><p:cSld name="Blank layout">${tree}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`,
     'ppt/slideLayouts/_rels/slideLayout7.xml.rels': rels(['rId1', 'slideMaster', '../slideMasters/slideMaster1.xml']),
+    [properties]: `<p:presentationPr xmlns:p="${p}"/>`,
     [theme]: `<a:theme xmlns:a="${a}" name="Blank"><a:themeElements><a:clrScheme name="Blank">${scheme}</a:clrScheme><a:fontScheme name="Blank"><a:majorFont>${font}</a:majorFont><a:minorFont>${font}</a:minorFont></a:fontScheme><a:fmtScheme name="Blank"><a:fillStyleLst>${fill.repeat(3)}</a:fillStyleLst><a:lnStyleLst>${[6350,12700,19050].map(w => `<a:ln w="${w}">${fill}</a:ln>`).join('')}</a:lnStyleLst><a:effectStyleLst>${'<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${fill.repeat(3)}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`,
   }).map(([path, value]) => [path, enc.encode(xml + value)]))
   const contentTypes = xml + `<Types xmlns="${packageBase}content-types">` +
@@ -39,6 +41,7 @@ export function makeBlankPptxShell() {
     overrideType('ppt/presentation.xml', mimeBase + 'presentationml.presentation.main+xml') +
     overrideType(master, mimeBase + 'presentationml.slideMaster+xml') +
     overrideType(layout, mimeBase + 'presentationml.slideLayout+xml') +
+    overrideType(properties, mimeBase + 'presentationml.presProps+xml') +
     overrideType(theme, mimeBase + 'theme+xml') + '</Types>'
   return { parts, contentTypes }
 }

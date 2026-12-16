@@ -4,16 +4,18 @@ import { makeBlankPptxShell } from './pptx-blank-shell.mjs'
 
 const read = (parts, path) => new TextDecoder().decode(parts.get(path))
 
-test('blank shell has only six authored parts, and declares their content types', () => {
+test('blank shell has only seven authored parts, and declares their content types', () => {
   const { parts, contentTypes } = makeBlankPptxShell()
   assert.deepEqual([...parts.keys()].sort(), [
-    '_rels/.rels', 'ppt/slideLayouts/_rels/slideLayout7.xml.rels', 'ppt/slideLayouts/slideLayout7.xml',
+    '_rels/.rels', 'ppt/presProps.xml', 'ppt/slideLayouts/_rels/slideLayout7.xml.rels', 'ppt/slideLayouts/slideLayout7.xml',
     'ppt/slideMasters/_rels/slideMaster1.xml.rels', 'ppt/slideMasters/slideMaster1.xml', 'ppt/theme/theme1.xml',
   ])
+  assert.match(read(parts, 'ppt/presProps.xml'), /<p:presentationPr xmlns:p="http:\/\/schemas.openxmlformats.org\/presentationml\/2006\/main"\/>/)
+  assert.match(contentTypes, /PartName="\/ppt\/presProps.xml" ContentType="application\/vnd.openxmlformats-officedocument.presentationml.presProps\+xml"/)
   assert.match(contentTypes, /Extension="rels"/)
   assert.deepEqual([...contentTypes.matchAll(/PartName="([^"]+)"/g)].map(m => m[1]), [
     '/ppt/presentation.xml', '/ppt/slideMasters/slideMaster1.xml',
-    '/ppt/slideLayouts/slideLayout7.xml', '/ppt/theme/theme1.xml',
+    '/ppt/slideLayouts/slideLayout7.xml', '/ppt/presProps.xml', '/ppt/theme/theme1.xml',
   ])
 })
 
