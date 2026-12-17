@@ -15,7 +15,8 @@ export function OverlayCanvas({ bytes, pageNumber, onReady }: { bytes: Uint8Arra
         if(controller.signal.aborted)return
         const original=page.getViewport({scale:1}),viewport=page.getViewport({scale:Math.min(600/original.width,800/original.height)})
         target.width=Math.ceil(viewport.width);target.height=Math.ceil(viewport.height)
-        const context=target.getContext('2d');if(!context)throw new Error('Canvas unavailable')
+        // Readback-backed rendering avoids incomplete PDF preview paints in WebKit.
+        const context=target.getContext('2d',{willReadFrequently:true});if(!context)throw new Error('Canvas unavailable')
         task=page.render({canvas:target,canvasContext:context,viewport,background:'#ffffff'})
         await task.promise;if(!controller.signal.aborted){setStatus('Preview ready');onReady()}
       }catch{if(!controller.signal.aborted)setStatus('The PDF preview could not be rendered. Try another PDF.')}
