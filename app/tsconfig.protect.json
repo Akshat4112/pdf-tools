@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.test.json",
+  "include": ["playwright.protect.config.ts", "vite.protect.config.ts", "protect-tests"]
+}

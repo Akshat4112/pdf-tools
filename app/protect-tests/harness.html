@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>PDF protection engine test fixture (not a public route)</title></head>
+<body>
+  <h1>PDF protection engine test</h1>
+  <label>Source PDF <input id="source" type="file" accept=".pdf"></label>
+  <label>Open password <input id="open-password" type="password" autocomplete="off"></label>
+  <label>Owner password <input id="owner-password" type="password" autocomplete="off"></label>
+  <button id="run" type="button">Protect PDF</button>
+  <button id="cancel" type="button" disabled>Cancel</button>
+  <p role="status"></p>
+  <a id="download" download="protected.pdf" hidden>Download protected PDF</a>
+  <script type="module" src="./harness.ts"></script>
+</body>
+</html>

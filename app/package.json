@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "test:pages-ui": "tsc -p tsconfig.e2e.json --noEmit && playwright test",
     "test:images-engine": "tsc -p tsconfig.e2e.json --noEmit && playwright test --config playwright.images.config.ts",
-    "verify:locale-indexing": "node ../scripts/verify-locale-indexing.mjs dist"
+    "verify:locale-indexing": "node ../scripts/verify-locale-indexing.mjs dist",
+    "test:protect-engine": "tsc -p tsconfig.protect.json --noEmit && vite build --config vite.protect.config.ts && playwright test --config playwright.protect.config.ts"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "1.1.1",
@@ -24,6 +25,7 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@neslinesli93/qpdf-wasm": "0.3.1",
     "@playwright/test": "1.58.2",
     "@types/node": "24.13.3",
     "@types/react": "19.2.18",
