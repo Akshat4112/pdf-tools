@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TOOLS, toolError } from '../registry'
 import { createSupportReport, PUBLIC_REPORT_WARNING } from '../lib/supportReport'
 
@@ -51,5 +51,31 @@ describe('localized, allowlisted support report text', () => {
     expect(report).toContain(steps)
     expect(report).toContain('\n1. \n')
     expect(report).not.toContain('personal.pdf')
+  })
+})
+
+
+describe('optional build-supplied support revision', () => {
+  const fullRevision = '0770e30d33284afdce47bdcc2832853c1d98a5a3'
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([
+    ['en', 'Public build revision'],
+    ['de', 'Öffentlicher Build-Stand'],
+    ['es', 'Revisión de la compilación pública'],
+  ] as const)('reports only an explicit build revision in %s', (locale, label) => {
+    vi.stubGlobal('__PDF_TOOLS_PUBLIC_BUILD_REVISION__', fullRevision)
+    const fields = { publicVersion: 'v1.2.3', filename: 'private-report.pdf', publicBuildRevision: 'a'.repeat(40) }
+    const report = createSupportReport(fields, locale)
+    expect(report).toContain(label + ': ' + fullRevision)
+    expect(report).toContain('v1.2.3')
+    expect(report).not.toContain('private-report.pdf')
+    expect(report).not.toContain('a'.repeat(40))
+  })
+
+  it.each([undefined, null, '', 'abcdef0', 'A'.repeat(40), 'invalid'])('omits absent or malformed build revision %s', (value) => {
+    vi.stubGlobal('__PDF_TOOLS_PUBLIC_BUILD_REVISION__', value)
+    const fields = { publicVersion: undefined, publicBuildRevision: fullRevision }
+    expect(createSupportReport(fields)).not.toContain('Public build revision:')
   })
 })
