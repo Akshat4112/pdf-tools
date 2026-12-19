@@ -236,7 +236,12 @@ function prerenderRoutes(): Plugin {
   }
 }
 
+// Only an explicit build input may populate the unmounted support-report draft.
+const buildRevision = process.env.PDF_TOOLS_PUBLIC_BUILD_REVISION
+const publicBuildRevision = buildRevision && /^[a-f0-9]{40}$/.test(buildRevision) ? buildRevision : null
+
 export default defineConfig({
+  define: { __PDF_TOOLS_PUBLIC_BUILD_REVISION__: JSON.stringify(publicBuildRevision) },
   base: '/pdf-tools/',
   plugins: [react(), copyPdfjsAssets(), prerenderRoutes()],
   build: {
