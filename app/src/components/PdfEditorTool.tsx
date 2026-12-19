@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import { applyEditorAction, createEditorState, type EditorObject } from '../editor/model'
 import { pagePointToViewport, pageSize, viewportPointToPage, type PageGeometry, type Point, type Rect } from '../editor/geometry'
 import { compileEditorMark, markPathData } from '../editor/marks'
@@ -216,6 +216,8 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
   const ingesting = useRef(false)
   const [readingImage, setReadingImage] = useState(false)
   const reviewHeading = useRef<HTMLHeadingElement>(null)
+  const editingHeading = useRef<HTMLHeadingElement>(null)
+  const returnToEditing = useRef(false)
   useUnsavedWarning(dirty)
   useEffect(() => () => { generation.current++; activeJob.current = null; session.resetSession() }, [session])
   useEffect(() => {
@@ -229,6 +231,12 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
     return () => controller.abort()
   }, [source])
   useEffect(() => { if (review) reviewHeading.current?.focus() }, [review])
+  useLayoutEffect(() => {
+    if (!review && returnToEditing.current) {
+      returnToEditing.current = false
+      editingHeading.current?.focus()
+    }
+  }, [review])
 
   function leave() { if (!dirty || window.confirm(UNSAVED)) onExit() }
   function filesChanged(next: WorkspaceFile[]) {
@@ -367,6 +375,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
     setSaved(objects)
   }
   function backToEdits() {
+    returnToEditing.current = true
     session.resetSession(); setReview(undefined); setReviewReady(false); setPreviewSettled(false); setIssue('')
   }
   const viewKey = `${source?.id ?? 0}-${page}-${zoom}`
@@ -382,7 +391,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
     {working ? <ProcessingPanel label="Preparing the reviewed PDF copy" progress={progress} onCancel={() => activeJob.current?.cancel()} /> : null}
     {source && state && geometry && !working && !review ? <>
       <section className="panel editor-tools" aria-label={signOnly ? 'Signature tools' : 'Editing tools'}>
-        <h2 className="panel-title">{signOnly ? 'Signature tools' : 'Editing tools'}</h2>
+        <h2 className="panel-title" ref={editingHeading} tabIndex={-1}>{signOnly ? 'Signature tools' : 'Editing tools'}</h2>
         <div className="editor-buttons">
           <button type="button" className="btn-ghost" disabled={!state.past.length} onClick={() => dispatch({type:'undo'})}>Undo</button>
           <button type="button" className="btn-ghost" disabled={!state.future.length} onClick={() => dispatch({type:'redo'})}>Redo</button>
@@ -390,10 +399,15 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
           <button type="button" className="btn-ghost" aria-pressed={drawing} onClick={() => setDrawing(!drawing)}>Draw freehand</button></> : null}
         </div>
         {drawing ? <p className="panel-hint" role="status">Draw on the page. Select Draw freehand again to cancel.</p> : null}
-        {!signOnly ? <><form className="editor-add-text" onSubmit={addText}><label>Add text<textarea value={label} name="newText" maxLength={500} onChange={e => setLabel(e.currentTarget.value)} /></label>
-          <button className="btn-ghost" type="submit">Add text box</button></form>
-        <label className="editor-image-picker">Add image (JPG/PNG)<input type="file" disabled={readingImage} accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={e => { void addImage(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /></label></> : null}
-        {readingImage ? <p className="panel-hint" role="status">Reading image before review…</p> : null}
+        {!signOnly ? <div className="editor-add-content" role="group" aria-labelledby="editor-add-content-heading">
+          <h3 id="editor-add-content-heading">Add content</h3>
+          <form className="editor-add-text" onSubmit={addText}>
+            <label>Add text<textarea value={label} name="newText" maxLength={500} onChange={e => setLabel(e.currentTarget.value)} /></label>
+            <button className="btn-ghost" type="submit">Add text box</button>
+          </form>
+          <label className="editor-image-picker">Add image (JPG/PNG)<input type="file" disabled={readingImage} accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={e => { void addImage(e.currentTarget.files?.[0]); e.currentTarget.value = '' }} /></label>
+          {readingImage ? <p className="panel-hint" role="status">Reading image before review…</p> : null}
+        </div> : null}
         <button ref={signatureButton} type="button" className="btn-ghost" aria-expanded={signatureOpen}
           onClick={() => { if (signatureOpen) closeSignature(); else { setDrawing(false); setSignatureOpen(true) } }}>Add visual signature</button>
         {signatureOpen ? <div ref={signaturePanel} tabIndex={-1} aria-label="Signature creator">

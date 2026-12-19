@@ -120,8 +120,13 @@ test('image watermark uses the same local verified copy for preview and download
       return ink
     }), { message: 'unselected preview still paints original text' }).toBeGreaterThan(50)
   }
+  const downloadNote = 'This watermark does not redact the content underneath. The image may contain metadata.'
+  const result = page.getByRole('region', { name: 'Results', exact: true })
+  const downloadButton = result.getByRole('button', { name: /^Download / })
+  await expect(result.getByText(downloadNote, { exact: true })).toBeVisible()
+  await expect(downloadButton).toHaveAccessibleDescription(downloadNote)
   const waiting = page.waitForEvent('download')
-  await page.getByRole('button', { name: /^Download / }).click()
+  await downloadButton.click()
   const download = await waiting
   expect(download.suggestedFilename()).toBe('synthetic-image-watermark.pdf')
   const dir = await mkdtemp(join(tmpdir(), 'image-stamp-proof-'))
