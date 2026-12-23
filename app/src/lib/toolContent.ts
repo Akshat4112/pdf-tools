@@ -176,15 +176,15 @@ export const TOOL_CONTENT = {
     }
   },
   "watermark": {
-    "intro": "Add a visible text stamp such as DRAFT to selected pages. Position, font size and opacity help you keep the stamp away from important source content.",
+    "intro": "Add a visible text stamp such as DRAFT or a static JPG or PNG logo to selected PDF pages. Both modes create a separate PDF copy in your browser.",
     "steps": [
-      "Choose a PDF and enter watermark text.",
-      "Choose pages, position and opacity, then wait for the modified preview.",
-      "Review the placement, apply the watermark and download a separate copy."
+      "Choose a PDF and enter watermark text, or select Use image watermark and choose one static JPG or PNG.",
+      "Choose the pages, position and opacity. For an image, also set its size and margin, then select Prepare stamped preview.",
+      "Review the placement. In text mode, select Apply watermark. Download the separate copy."
     ],
-    "formats": "One PDF in; one PDF with added text watermarks out.",
-    "limit": "Up to 50 MiB and 300 pages. Text watermarks only; unsupported characters need correction or the offered explicit replacement.",
-    "example": "Apply the text DRAFT to all pages of a synthetic 3-page PDF, using the preview to check that it does not obscure important content.",
+    "formats": "One PDF and optional JPG or PNG in; one PDF with the selected text or image watermark out.",
+    "limit": "PDF up to 50 MiB and 300 pages. Image watermark: one static JPG or PNG, up to 12 MiB and 16 million pixels. In text mode, correct unsupported characters or use the offered explicit replacement.",
+    "example": "On a synthetic three-page PDF, add DRAFT to every page, or stamp a small PNG logo on page 2 only. Reopen the result to check the selected and unselected pages.",
     "faq": {
       "question": "Does a watermark prevent copying or hide confidential text?",
       "answer": "No. A visible watermark is not encryption, access control or redaction. Underlying text and images remain; do not use a stamp to conceal sensitive information."
