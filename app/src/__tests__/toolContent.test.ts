@@ -23,6 +23,15 @@ describe('public tool guides', () => {
     expect(html).toContain('Use Extract pages to save one selected page or range')
     expect(html).toContain('choosing one file per page produces a ZIP')
   })
+  it('documents both watermark modes and their limits without promising redaction', () => {
+    const html = toolArticleHtml('watermark', 'Text watermark')
+    expect(html).toContain('Use image watermark')
+    expect(html).toContain('Prepare stamped preview')
+    expect(html).toContain('one static JPG or PNG')
+    expect(html).toContain('12 MiB and 16 million pixels')
+    expect(html).toContain('not encryption, access control or redaction')
+    expect(html).not.toContain('Text watermarks only')
+  })
   it('keeps published page-selection and organization examples true to the actual plans', () => {
     expect(pageSelectionPlan('extract-pages', '3, 1', 3).output).toEqual([3, 1])
     expect(pageSelectionPlan('delete-pages', '2', 3).output).toEqual([1, 3])
