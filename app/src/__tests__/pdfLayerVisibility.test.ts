@@ -4,7 +4,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { openDocument } from '../engines/pdfjs'
 import { CancelledError } from '../jobs/orchestrator'
 import { initialLayerVisibility, inspectPdfLayers, layerPreviewConfiguration, savePdfLayerVisibility } from '../tools/pdfLayerVisibility'
-import { makeLayerFixture, type LayerFixtureKind } from '../../e2e/helpers/layerFixtures'
+import { indirectLayerStreamFixture, makeLayerFixture, type LayerFixtureKind } from '../../e2e/helpers/layerFixtures'
 
 const signal = () => new AbortController().signal
 async function inspect(bytes: Uint8Array) {
@@ -56,7 +56,7 @@ describe('Flat optional content visibility', () => {
       expect(layers.map(l=>original.getGroup(l.id)?.visible)).toEqual([true,false])
     } finally { await reopened.destroy() }
   })
-  it.each(['nested-order','nested-mark','usage','radio','locked','alternate','membership','action','signature','dangling','conflict','object-layer'] as LayerFixtureKind[])('refuses unsupported %s without allowing a visibility output', async kind => {
+  it.each(['nested-order','nested-mark','usage','radio','locked','alternate','membership','action','signature','unflagged-signature','dangling','conflict','object-layer'] as LayerFixtureKind[])('refuses unsupported %s without allowing a visibility output', async kind => {
     const bytes = await makeLayerFixture(kind)
     await expect(inspect(bytes)).rejects.toBeDefined()
     await expect(savePdfLayerVisibility({bytes,displayName:'unsupported.pdf'}, {},signal())).rejects.toBeDefined()
@@ -68,6 +68,16 @@ describe('Flat optional content visibility', () => {
     for (const visibility of [initialLayerVisibility(layers),{[layers[0].id]:false},{...initialLayerVisibility(layers),unknown:false}]) {
       await expect(savePdfLayerVisibility({bytes,displayName:'no-op.pdf'},visibility,signal())).rejects.toBeDefined()
     }
+  })
+  it('rejects a valid layered indirect stream Length when pdf-lib truncates at an endstream comment', async()=> {
+    const bytes=indirectLayerStreamFixture(), native=await openDocument(bytes,{strict:true})
+    try {
+      const page=await native.getPage(1), content=await page.getTextContent()
+      expect(content.items.map(item=>item.str).filter(Boolean)).toEqual(['First','Second'])
+      page.cleanup()
+      await expect(inspectPdfLayers(bytes,native as unknown as PDFDocumentProxy,signal())).rejects.toMatchObject({code:'E-CONFIG-01'})
+      await expect(savePdfLayerVisibility({bytes,displayName:'indirect-stream.pdf'},{'7R':false},signal())).rejects.toMatchObject({code:'E-CONFIG-01'})
+    } finally {await native.destroy()}
   })
   it('cancels before parsing or producing an output', async()=> {
     const bytes=await makeLayerFixture(), native=await openDocument(bytes), controller=new AbortController(); controller.abort()

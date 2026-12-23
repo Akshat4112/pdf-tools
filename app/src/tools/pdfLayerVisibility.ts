@@ -4,6 +4,7 @@ import type { PDFObject } from 'pdf-lib'
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { openDocument } from '../engines/pdfjs'
+import { independentContentEvidence, MAX_DOCUMENT_EVIDENCE, parsedRewriteHazard } from '../engines/pdfRewriteSafety'
 import { CancelledError } from '../jobs/orchestrator'
 import { QUOTAS, toOffsetZeroU8, toolError } from '../registry'
 import { verifyOutput, type VerifiedOutput } from '../outputs/verify'
@@ -16,7 +17,7 @@ export interface PdfLayer { id: string; name: string; visible: boolean }
 export type LayerVisibility = Readonly<Record<string, boolean>>
 export interface PdfLayers { layers: PdfLayer[]; pageCount: number }
 type ParsedLayers = { layers: PdfLayer[]; refs: Map<string, PDFRef>; properties: PDFDict; defaults: PDFDict }
-interface PageEvidence { ref: string; geometry: number[]; operators: number[]; marks: string[] }
+interface PageEvidence { ref: string; geometry: number[]; operators: number[]; marks: string[]; contentEvidence: string }
 const unsupported = () => toolError('E-CONFIG-01', 'This PDF uses unsupported, signed, or ambiguous layer settings. No visibility edit is available.', 'retry-file')
 const verificationError = () => toolError('E-OUT-01', 'The layer visibility copy did not pass verification. No download was prepared.', 'retry-job')
 const checkAbort = (signal: AbortSignal) => { if (signal.aborted) throw new CancelledError() }
@@ -126,7 +127,7 @@ async function assertUnsigned(native: PDFDocumentProxy, signal: AbortSignal) {
 async function inspectPages(native: PDFDocumentProxy, writer: PDFDocument, layers: PdfLayer[], signal: AbortSignal): Promise<PageEvidence[]> {
   if (writer.getPageCount() !== native.numPages || !native.numPages || native.numPages > QUOTAS.maxPages) throw unsupported()
   const known = new Set(layers.map(layer => layer.id)), results: PageEvidence[] = []
-  let total = 0
+  let total = 0, evidenceLength = 0
   for (let i = 1; i <= native.numPages; i++) {
     checkAbort(signal)
     const page = await native.getPage(i)
@@ -157,7 +158,12 @@ async function inspectPages(native: PDFDocumentProxy, writer: PDFDocument, layer
         }
       }
       if (stack.length) throw unsupported()
-      results.push({ ref: id, geometry: [...page.view, page.rotate, page.userUnit], operators: Array.from(fnArray), marks })
+      // PDF.js text extraction and operator lists include hidden OCG content;
+      // compare their independent all-content evidence across visibility states.
+      const contentEvidence = await independentContentEvidence(page, () => checkAbort(signal))
+      evidenceLength += contentEvidence.length
+      if (evidenceLength > MAX_DOCUMENT_EVIDENCE) throw unsupported()
+      results.push({ ref: id, geometry: [...page.view, page.rotate, page.userUnit], operators: Array.from(fnArray), marks, contentEvidence })
     } finally { page.cleanup() }
   }
   return results
@@ -172,6 +178,7 @@ async function parseInput(bytes: Uint8Array, signal: AbortSignal) {
 async function checkedLayers(writer: PDFDocument, native: PDFDocumentProxy, signal: AbortSignal) {
   const parsed = parseLayers(writer)
   if (!parsed) return null
+  if (parsedRewriteHazard(writer, () => checkAbort(signal))) throw unsupported()
   inspectGraph(writer, parsed, signal)
   await assertUnsigned(native, signal)
   await verifyConfig(native, parsed.layers, signal)
