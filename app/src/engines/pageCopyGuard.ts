@@ -21,9 +21,9 @@ export function formatPageCopyGuardMessage(message: string, locale: string): str
 }
 
 export function pageCopyLimitations(locale: string): string {
-  if (locale === 'de') return 'Neue PDF-Kopien sind keine Schwärzung oder Bereinigung. Interne Navigation und manche Anmerkungsstrukturen werden nicht unterstützt. Gemeinsame Ressourcen oder verborgene Daten können erhalten bleiben; prüfe die Datei vor der Weitergabe.'
-  if (locale === 'es') return 'Las copias de PDF no son una redacción ni una limpieza segura. No se admiten la navegación interna ni algunas estructuras de anotaciones. Pueden conservar recursos compartidos o datos ocultos; revisa el archivo antes de compartirlo.'
-  return 'New PDF copies are not redaction or sanitization. Internal navigation and some annotation structures are unsupported. Shared resources or hidden data may remain; review the file before sharing.'
+  if (locale === 'de') return 'Neue PDF-Kopien sind keine Schwärzung oder Bereinigung. Nur einfache externe HTTP(S)-Link-Anmerkungen werden auf Seiten unterstützt, die in die Ausgabe kopiert werden. Formularfelder, Markierungen, Notizen, interne Links und andere Anmerkungen auf diesen Seiten führen zur Ablehnung. Gemeinsame Ressourcen oder verborgene Daten können erhalten bleiben; prüfe die Datei vor der Weitergabe.'
+  if (locale === 'es') return 'Las copias de PDF no son una redacción ni una limpieza segura. Solo se admiten anotaciones de enlaces externos HTTP(S) sencillos en las páginas que se copian al resultado. Los campos de formulario, resaltados, notas, enlaces internos y otras anotaciones en esas páginas provocan el rechazo. Pueden conservar recursos compartidos o datos ocultos; revisa el archivo antes de compartirlo.'
+  return 'New PDF copies are not redaction or sanitization. Only simple external HTTP(S) link annotations are supported on pages copied into the result. Form fields, highlights, notes, internal links and other annotations on those pages cause refusal. Shared resources or hidden data may remain; review the file before sharing.'
 }
 
 /** Guard the graph pdf-lib will copy, including indirect objects and inherited
