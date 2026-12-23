@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.test.json",
+  "include": ["playwright.authoring.config.ts", "vite.authoring.config.ts", "prototypes/acroform-authoring"]
+}
