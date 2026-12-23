@@ -3,6 +3,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRa
 import { describe, expect, it } from 'vitest'
 import { openDocument } from '../engines/pdfjs'
 import { startDocumentInfo } from '../tools/documentInfoFlow'
+import { explicitSignatureFixture,indirectStreamLengthFixture } from './rewriteSafetyFixtures'
 import { canEditViewerPreferences, OPENING_ZOOM, PAGE_LAYOUTS, PAGE_MODES, startDocumentViewerPreferences, type ViewerPreferencesInput } from '../tools/documentViewerPreferencesFlow'
 
 const N = PDFName.of
@@ -118,6 +119,13 @@ describe('Document viewer preferences', () => {
       const result = await edit(new Uint8Array(await readFile(`../fixtures/pdf/${name}`)),{layout:'SinglePage'})
       expect(result.state, name).toBe('failed'); expect(result.result, name).toBeUndefined()
     }
+  })
+  it('refuses explicit parsed signature dictionaries/widgets even when PDF.js does not report a cryptographic signature',async()=>{
+    for(const input of [await explicitSignatureFixture(undefined,true),await explicitSignatureFixture(),await explicitSignatureFixture(0),await explicitSignatureFixture(3)]){const result=await edit(input,{layout:'SinglePage'});expect(result.result).toBeUndefined();expect(result.error?.message).toContain('digital signature indicators')}
+  })
+  it('refuses a valid indirect stream Length whose PDF-lib fallback truncates at an endstream comment',async()=>{
+    const source=indirectStreamLengthFixture(),text=await textPages(source);expect(text[0].join(' ')).toContain('First');expect(text[0].join(' ')).toContain('Second')
+    const result=await edit(source,{layout:'SinglePage'});expect(result.result).toBeUndefined();expect(result.error?.message).toContain('stream length')
   })
   it('gates the editor using the inspection report and unknown signature/encryption state', async () => {
     const job = startDocumentInfo({file:{displayName:'test.pdf',bytes:await fixture()}}); await job.completion

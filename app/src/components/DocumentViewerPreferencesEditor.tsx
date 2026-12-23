@@ -49,7 +49,7 @@ export function DocumentViewerPreferencesEditor({ file, inspection }: { file: Do
   }
   return <section className="panel" aria-label={t('Initial PDF viewer preferences')}>
     <h2 className="panel-title">{t('Initial PDF viewer preferences')}</h2>
-    <p className="panel-hint" id={`${id}-help`}>{t('Save opening page, zoom, layout and navigation-pane hints in a separate PDF copy. Your original stays unchanged. PDF readers can ignore these hints or use their own settings; this is not a change to the page content or a guarantee of how a viewer opens the file. The built-in PDF Reader uses its own initial view.')}</p>
+    <p className="panel-hint" id={`${id}-help`}>{t('Save opening page, zoom, layout and navigation-pane hints in a separate PDF copy. Your original stays unchanged. PDF readers can ignore these hints or use their own settings; this is not a change to the page content or a guarantee of how a viewer opens the file. The built-in PDF Reader uses its own initial view. Content verification also checks page text and drawing operator sequences locally; complex files that cannot be verified are refused.')}</p>
     {enabled ? <>
       <form onSubmit={event => { event.preventDefault(); run() }} aria-describedby={`${id}-help`}>
         <p className="panel-hint">{t('Unselected settings are kept as stored. An existing opening action that is not a supported local page destination cannot be replaced here.')}</p>

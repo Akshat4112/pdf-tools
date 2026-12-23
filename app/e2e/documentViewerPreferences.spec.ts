@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PDFDocument, PDFName, degrees, rgb } from 'pdf-lib'
+import { explicitSignatureFixture,indirectStreamLengthFixture } from '../src/__tests__/rewriteSafetyFixtures'
 
 async function synthetic(action = false) {
   const pdf = await PDFDocument.create(), first = pdf.addPage([320,480]), second = pdf.addPage([480,320])
@@ -95,4 +96,20 @@ test('refuse unsupported opening action without download and allow clearing the 
   await editor.getByRole('checkbox',{name:'Set opening page and zoom'}).uncheck()
   await expect(editor.getByRole('alert')).toHaveCount(0)
   await expect(editor.getByRole('button',{name:'Prepare viewer preferences copy'})).toBeDisabled()
+})
+
+
+test('refuse explicit parsed signature indicators and indirect stream length ambiguity without exposing a copy',async({page})=>{
+  for(const [bytes,expected] of [[await explicitSignatureFixture(0),'digital signature indicators'],[indirectStreamLengthFixture(),'stream length']] as const){
+    await page.goto('doc-info/')
+    await page.locator('input[type=file]').setInputFiles({name:'guard.pdf',mimeType:'application/pdf',buffer:Buffer.from(bytes)})
+    await page.getByRole('button',{name:'Inspect PDF',exact:true}).click()
+    const editor=page.getByRole('region',{name:'Initial PDF viewer preferences'})
+    // The independent summary parser can miss synthetic/invalid CMS indicators.
+    await expect(editor).toBeVisible()
+    const layout=editor.getByRole('combobox',{name:'Opening page layout'})
+    if(await layout.count()){await layout.selectOption('SinglePage');await editor.getByRole('button',{name:'Prepare viewer preferences copy'}).click();await expect(editor.getByRole('alert')).toContainText(expected)}
+    else await expect(editor).toContainText('requires a readable, unencrypted PDF with no digital signature indicators')
+    await expect(editor.getByRole('button',{name:'Download viewer preferences copy'})).toHaveCount(0)
+  }
 })

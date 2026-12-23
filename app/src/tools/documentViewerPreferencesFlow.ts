@@ -2,6 +2,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFRawStream
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { openDocument } from '../engines/pdfjs'
 import { loadWritable } from '../engines/pdflib'
+import { parsedRewriteHazard,independentContentEvidence,MAX_DOCUMENT_EVIDENCE } from '../engines/pdfRewriteSafety'
 import { CancelledError, runJob, type JobEvents } from '../jobs/orchestrator'
 import { verifyOutput, type VerifiedOutput } from '../outputs/verify'
 import { toolError } from '../registry'
@@ -113,7 +114,7 @@ export function startDocumentViewerPreferences(input: ViewerPreferencesInput, ev
     const check = () => { if (ctx.isCancelled()) throw new CancelledError() }
     const wait = <T>(promise: Promise<T>) => abortable(promise, controller.signal)
     async function inspect(bytes: Uint8Array, output = false) {
-      const doc = await openDocument(bytes, { strict: true, quiet: true, signal: controller.signal }) as IndependentReader
+      const doc = await openDocument(bytes, { strict: true, quiet: true, signal: controller.signal, maxCanvasBytes: 4_000_000 }) as IndependentReader
       try {
         const info = (await wait(doc.getMetadata())).info as Record<string, unknown>
         const signatures = await wait(doc.getSignatures())
@@ -121,10 +122,11 @@ export function startDocumentViewerPreferences(input: ViewerPreferencesInput, ev
           throw output ? verificationError() : toolError('E-CONFIG-01', VIEWER_INSPECT_ONLY, 'retry-file')
         }
         const action = await wait(doc.getOpenAction()), layout = await wait(doc.getPageLayout()), pane = await wait(doc.getPageMode())
-        const geometry: number[][] = []
+        const geometry: number[][] = [], contentEvidence:string[]=[]
+        let evidenceLength=0
         for (let i = 1; i <= doc.numPages; i++) {
           check(); const page = await wait(doc.getPage(i)) as unknown as PDFPageProxy
-          try { geometry.push([...page.view, page.rotate, page.userUnit]) }
+          try { geometry.push([...page.view, page.rotate, page.userUnit]);const proof=await independentContentEvidence(page,check);evidenceLength+=proof.length;if(evidenceLength>MAX_DOCUMENT_EVIDENCE)throw toolError('E-CONFIG-01','The PDF page-content preservation check exceeds the supported inspection limit.','reduce-scope');contentEvidence.push(proof) }
           finally { page.cleanup() }
         }
         if (output && request.opening) {
@@ -136,7 +138,7 @@ export function startDocumentViewerPreferences(input: ViewerPreferencesInput, ev
               : expected === 'FitH' ? dest.length !== 3 || dest[1]?.name !== 'FitH' || dest[2] !== null
               : dest.length !== 5 || dest[1]?.name !== 'XYZ' || dest[2] !== null || dest[3] !== null || dest[4] !== Number(expected) / 100)) throw verificationError()
         }
-        return { pages: doc.numPages, geometry, action, layout, pane }
+        return { pages: doc.numPages, geometry, action, layout, pane, contentEvidence }
       } finally { await doc.destroy() }
     }
     try {
@@ -145,6 +147,10 @@ export function startDocumentViewerPreferences(input: ViewerPreferencesInput, ev
       checkRequest(request, source.pages)
       ctx.reportProgress(0.25, 'Preparing the PDF copy…')
       const writer = await loadWritable(request.file.bytes, { updateMetadata: false })
+      const hazard=parsedRewriteHazard(writer,check)
+      if(hazard==='signature-indicator')throw toolError('E-CONFIG-01',VIEWER_INSPECT_ONLY,'retry-file')
+      if(hazard==='ambiguous-stream-length')throw toolError('E-CONFIG-01','A parsed PDF stream length does not match the declared length. No copy was prepared.','retry-file')
+      if(hazard)throw unsupported()
       if (writer.catalog.has(N('Perms'))) throw toolError('E-CONFIG-01', VIEWER_INSPECT_ONLY, 'retry-file')
       if (writer.getPageCount() !== source.pages) throw unsupported()
       const changed = new Set<string>()
@@ -164,9 +170,11 @@ export function startDocumentViewerPreferences(input: ViewerPreferencesInput, ev
       const result = await verifyOutput({ name: `${readableOutputStem(file.displayName, 'document')}-viewer-preferences.pdf`, mimeType: 'application/pdf', bytes, expectedPages: source.pages })
       const roundtrip = await inspect(bytes, true)
       if (roundtrip.pages !== source.pages || JSON.stringify(roundtrip.geometry) !== JSON.stringify(source.geometry)
+        || JSON.stringify(roundtrip.contentEvidence)!==JSON.stringify(source.contentEvidence)
         || roundtrip.layout !== (request.layout ?? source.layout) || roundtrip.pane !== (request.pane ?? source.pane)) throw verificationError()
       const before = await loadWritable(request.file.bytes, { updateMetadata: false })
       const after = await loadWritable(bytes, { updateMetadata: false })
+      if(parsedRewriteHazard(after,check))throw verificationError()
       assertOnlyCatalogChanges(before, after, changed, check)
       for (const [key, expected] of [['PageLayout',request.layout],['PageMode',request.pane]] as const) {
         if (expected !== undefined && after.catalog.get(N(key)) !== N(expected)) throw verificationError()
