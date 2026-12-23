@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
 import type { JobProgress, JobState } from '../jobs/orchestrator'
 import { QUOTAS, type ToolError } from '../registry'
@@ -112,6 +112,18 @@ export default function CompressTool({ onExit }: { onExit(): void }) {
   const selected = files.find(item => !item.error)
   const phase = phaseFromJobState(state)
   const raster = settings.mode === 'raster' ? settings : null
+  const pickerRef = useRef<HTMLButtonElement>(null)
+  const modeRef = useRef<HTMLSelectElement>(null)
+  const returnFocus = useRef<'picker' | 'settings' | null>(null)
+
+  // Restore focus after an explicit return from an outcome, not on initial load.
+  useLayoutEffect(() => {
+    const target = returnFocus.current
+    if (phase !== 'configure' || !target) return
+    returnFocus.current = null
+    if (target === 'settings' && modeRef.current) modeRef.current.focus()
+    else pickerRef.current?.focus()
+  }, [phase])
 
   useEffect(() => () => { job.current = null; session.resetSession() }, [session])
   function adjust() {
@@ -125,7 +137,14 @@ export default function CompressTool({ onExit }: { onExit(): void }) {
     if (!next.length) setSettings(defaultSettings)
     else setSettings(previous => previous.mode === 'raster' ? { ...previous, acceptLoss: false } : previous)
   }
-  function reset() { changeFiles([]) }
+  function returnToSettings() {
+    returnFocus.current = 'settings'
+    adjust()
+  }
+  function reset() {
+    returnFocus.current = 'picker'
+    changeFiles([])
+  }
   function run() {
     if (!selected || (raster && !raster.acceptLoss)) return
     adjust()
@@ -154,12 +173,12 @@ export default function CompressTool({ onExit }: { onExit(): void }) {
       <p className="tool-subtitle">Try for a smaller copy without uploading your file.</p>
     </header>
     {phase === 'configure' ? <>
-      <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles}
+      <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} pickerButtonRef={pickerRef}
         pdfNotice="Choose an unsigned, unlocked PDF. Keep the original; no file is overwritten."/>
       {selected ? <section className="panel" aria-labelledby="compression-settings">
         <h2 id="compression-settings" className="panel-title">Compression settings</h2>
         <div className="overlay-settings compress-settings">
-          <label>Mode <select value={settings.mode} onChange={event => {
+          <label>Mode <select ref={modeRef} value={settings.mode} onChange={event => {
             setSettings(event.target.value === 'raster' ? { mode: 'raster', dpi: 96, quality: 0.65, acceptLoss: false } : defaultSettings)
           }}>
             <option value="preserve">Preserve PDF content</option>
@@ -189,8 +208,8 @@ export default function CompressTool({ onExit }: { onExit(): void }) {
     </> : null}
     {phase === 'processing' ? <ProcessingPanel label="Compressing and checking the PDF" progress={progress} onCancel={() => job.current?.cancel()}/> : null}
     {phase === 'result' && result && selected ? <CompressionReview result={result} source={selected.bytes}
-      onDownload={download} onReset={reset} onAdjust={adjust} onExit={onExit}/> : null}
-    {phase === 'failed' && error ? <FailurePanel error={error} onRetry={adjust} onReset={reset}/> : null}
-    {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust}/> : null}
+      onDownload={download} onReset={reset} onAdjust={returnToSettings} onExit={onExit}/> : null}
+    {phase === 'failed' && error ? <FailurePanel error={error} onRetry={returnToSettings} onReset={reset}/> : null}
+    {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={returnToSettings}/> : null}
   </div>
 }

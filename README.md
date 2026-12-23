@@ -37,7 +37,7 @@ PDF Tools creates new output files rather than modifying your originals. Browser
 
 ## Available tools
 
-The tools listed here are implemented in the [tool registry](app/src/registry.ts) and available from the application.
+The tools listed here are implemented in the [tool registry](app/src/registry.ts). The [live catalog](https://akshat4112.github.io/pdf-tools/#tool-catalog) shows the current deployment.
 
 ### Organize and manage
 
@@ -48,12 +48,14 @@ The tools listed here are implemented in the [tool registry](app/src/registry.ts
 | [Rotate PDF](https://akshat4112.github.io/pdf-tools/rotate/) | Rotate selected or all pages in 90° steps. |
 | [Delete pages](https://akshat4112.github.io/pdf-tools/delete-pages/) | Remove selected pages into a new PDF. |
 | [Extract pages](https://akshat4112.github.io/pdf-tools/extract-pages/) | Create a PDF from selected pages in your chosen order. |
-| [Fill PDF Forms](https://akshat4112.github.io/pdf-tools/fill-forms/) | Fill supported form fields and download an interactive copy. |
+| [Fill PDF Forms](https://akshat4112.github.io/pdf-tools/fill-forms/) | Fill supported fields and download an interactive copy, or explicitly flatten supported form and markup appearances into a new copy. |
 | [Resize PDF Pages](https://akshat4112.github.io/pdf-tools/resize-pages/) | Resize pages, add margins or insert a blank page. |
 | [Crop PDF](https://akshat4112.github.io/pdf-tools/crop/) | Hide visible page margins in a new copy. Hidden content remains recoverable. |
 | [Edit PDF](https://akshat4112.github.io/pdf-tools/edit-pdf/) | Add visible text, images and flattened marks, then review and download a local PDF copy. |
 | [Sign PDF visually](https://akshat4112.github.io/pdf-tools/sign-pdf/) | Place typed, drawn or uploaded signature images on an unsigned copy. No certificate signing. |
+| [Compress PDF](https://akshat4112.github.io/pdf-tools/compress/) | Compare actual sizes. Preserve mode returns the original if the candidate is not smaller; image-only mode can remove selectable text and interactive features. |
 | [Organize PDF](https://akshat4112.github.io/pdf-tools/organize/) | Reorder, duplicate, rotate and delete pages, with undo. |
+| [Pages per Sheet](https://akshat4112.github.io/pdf-tools/print-layout/) | Fit multiple input pages onto each printable output sheet. |
 
 ### Convert and export
 
@@ -63,6 +65,7 @@ The tools listed here are implemented in the [tool registry](app/src/registry.ts
 | [PDF to JPG](https://akshat4112.github.io/pdf-tools/pdf-to-jpg/) | Render selected pages as JPG images or a ZIP. |
 | [PDF to PNG](https://akshat4112.github.io/pdf-tools/pdf-to-png/) | Render selected pages as PNG images with background options. |
 | [PDF to text](https://akshat4112.github.io/pdf-tools/pdf-to-text/) | Export the existing text layer as UTF-8 text. |
+| [Extract Original Images](https://akshat4112.github.io/pdf-tools/extract-images/) | Export supported embedded JPEGs rather than rendered page images. |
 
 ### Enhance, read and inspect
 
@@ -70,8 +73,9 @@ The tools listed here are implemented in the [tool registry](app/src/registry.ts
 | :--- | :--- |
 | [Page numbers](https://akshat4112.github.io/pdf-tools/page-numbers/) | Add page numbers with position and starting-number controls. |
 | [Text watermark](https://akshat4112.github.io/pdf-tools/watermark/) | Add text with position, opacity and page-selection controls. |
-| [PDF reader](https://akshat4112.github.io/pdf-tools/reader/) | Navigate, zoom, search existing text, copy and print. |
-| [Document information](https://akshat4112.github.io/pdf-tools/doc-info/) | Inspect metadata, page dimensions and document indicators. |
+| [PDF reader](https://akshat4112.github.io/pdf-tools/reader/) | Navigate, zoom, search existing text, copy and print. Edit supported bookmarks and links in a new copy. |
+| [Document information](https://akshat4112.github.io/pdf-tools/doc-info/) | Inspect metadata and page dimensions. Remove selected standard fields or the document-level XMP packet in an eligible copy; this is not sanitization. |
+| [Compare PDFs](https://akshat4112.github.io/pdf-tools/compare-pdfs/) | Compare rendered previews side by side by page number. It does not align moved pages or detect metadata-only changes. |
 
 Choose a tool, select your files, configure the operation, and download the result. Use **Clear files** or **Start over** to clear the workspace.
 
@@ -102,10 +106,10 @@ Clearing a workspace releases application-managed state and resources. It is not
 
 Automated compatibility checks cover Chromium, Firefox and Linux WebKit engines, plus mobile browser emulation. These checks are not equivalent to testing physical iOS/Android devices, native macOS Safari, Windows Edge or assistive-technology hardware.
 
-- **Inputs and limits:** PDF, JPEG and PNG as supported by each tool. Baseline quotas are 50 MiB per file and 300 PDF pages; tool-specific batch, pixel and processing limits also apply.
+- **Inputs and limits:** PDF, JPEG and PNG as supported by each tool. Baseline quotas are 50 MiB per file and 300 PDF pages; tool-specific limits also apply. Compare accepts up to 25 MiB and 40 pages per input.
 - **Text and images:** PDF-to-image renders pages rather than extracting embedded images; PDF-to-text uses existing text, not OCR. Complex reading order may vary.
 - **Document fidelity:** modified copies may lose forms, bookmarks, annotations, accessibility tags or signatures. Document indicators do not validate certificate chains or signatures. Deleting pages or covering content is not secure redaction.
-- **Not shipped:** password unlocking, OCR, compression, redaction, Office conversion and certificate signing.
+- **Not shipped:** password protection and unlocking, OCR, redaction, Office conversion and certificate signing.
 
 See the [full limitations](https://akshat4112.github.io/pdf-tools/limitations/) and [help](https://akshat4112.github.io/pdf-tools/help/) before processing important documents.
 
