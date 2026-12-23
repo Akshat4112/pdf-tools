@@ -8,6 +8,7 @@ import { formatBytes } from './format'
 import { startDocumentInfo, type DocumentInfo, type DocumentInfoInput, type InfoField } from '../tools/documentInfoFlow'
 import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
 import type { ToolError } from '../registry'
+import { DocumentInventoryPanel } from './DocumentInventoryPanel'
 
 function InfoFields({ fields }: { fields: InfoField[] }) {
   return <dl className="document-info-list">{fields.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}{item.truncated ? <span className="panel-hint"> (truncated to 1,000 characters)</span> : null}</dd></div>)}</dl>
@@ -64,6 +65,7 @@ export function DocumentInfoTool({ onExit }: { onExit(): void }) {
       {result.fields.length ? <section className="panel" aria-label={t("Document metadata")}><h2 className="panel-title">{t("Document metadata")}</h2><p className="panel-hint">{t("Dates are shown as stored, including any timezone. Missing fields are not inferred.")}</p><InfoFields fields={result.fields} />{result.xmp.length ? <details><summary>{t("XMP metadata")}</summary><InfoFields fields={result.xmp} /></details> : <p className="panel-hint">{t("No XMP metadata supplied.")}</p>}</section> : null}
       {selected ? <DocumentMetadataEditor key={selected.id} file={selected} inspection={result} /> : null}
       {result.pages.length ? <section className="panel" aria-label={t("Page dimensions")}><h2 className="panel-title">{t("Page dimensions")}</h2><p className="panel-hint">{t("Visible cropped dimensions include page rotation and UserUnit scaling. 1 point = 1/72 inch.")}</p><div className="document-info-table"><table><caption>Pages {pageOffset+1}–{Math.min(pageOffset+25,result.pages.length)} of {result.pages.length}</caption><thead><tr><th scope="col">{t("Page")}</th><th scope="col">{t("Visible size")}</th><th scope="col">{t("Rotation")}</th><th scope="col">{t("UserUnit")}</th></tr></thead><tbody>{result.pages.slice(pageOffset,pageOffset+25).map(page => <tr key={page.number}><th scope="row">{page.number}</th><td>{page.width.toFixed(2)} × {page.height.toFixed(2)} pt<br/>{(page.width*25.4/72).toFixed(2)} × {(page.height*25.4/72).toFixed(2)} mm</td><td>{page.rotation}°</td><td>{page.userUnit}</td></tr>)}</tbody></table></div>{result.pages.length > 25 ? <div className="panel-actions"><button className="btn-ghost" disabled={pageOffset===0} onClick={() => setPageOffset(offset => Math.max(0,offset-25))}>{t("Previous pages")}</button><button className="btn-ghost" disabled={pageOffset+25>=result.pages.length} onClick={() => setPageOffset(offset => offset+25)}>{t("Next pages")}</button></div> : null}</section> : null}
+      {selected ? <DocumentInventoryPanel key={`${selected.id}-inventory`} file={selected} inspection={result} /> : null}
       <div className="panel-actions"><button className="btn-ghost" onClick={adjust}>{t("Inspect again")}</button><button className="btn-ghost" onClick={reset}>{t("Start over")}</button><button className="btn-ghost" onClick={onExit}>{t("Back to all tools")}</button></div>
     </> : null}
   </div>
