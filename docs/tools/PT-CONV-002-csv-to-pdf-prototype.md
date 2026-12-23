@@ -99,3 +99,7 @@ Chromium, Firefox and Linux WebKit. The normal custom-domain build remains
 50 pages with no candidate routes. Native mobile Safari/Android downloads,
 screen readers/zoom, #367 integration and preceding R4 release dependencies
 stay open. No route release, issue closure or broad Unicode claim is implied.
+
+### Locked-browser compatibility follow-up
+
+The first stacked hosted run exposed the same WebKit PDF.js async-stream iterator issue and Firefox retry-focus timing issue as #367. The stack now inherits #367's standard stream reader and post-commit focus fix; no CSV logic or original test is removed. All browser-download, page content, repeated-header, continuation, page-limit, cancellation and no-stale-download checks remain defined and enabled, including the Firefox retry-focus assertion. Exact-head hosted rerun is required.

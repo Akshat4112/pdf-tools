@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { verifyOutput } from '../src/outputs/verify'
 import { readableOutputStem } from '../src/security/fileNames'
@@ -36,16 +36,20 @@ export function DocumentConversionWorkspace({ title, formats, hint, byteLimit, p
   const cancelButton = useRef<HTMLButtonElement>(null)
   const prepareButton = useRef<HTMLButtonElement>(null)
   const resultHeading = useRef<HTMLHeadingElement>(null)
+  const retryFocus = useRef(false)
 
   useEffect(() => () => {
     if (running.current) dispose(running.current)
     if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current)
   }, [])
 
-  useEffect(() => {
+  // Focus the retry button after React commits the enabled state. A scheduled
+  // frame can run before the commit in Firefox, leaving it disabled/unfocused.
+  useLayoutEffect(() => {
     if (busy) cancelButton.current?.focus()
     else if (result) resultHeading.current?.focus()
-  }, [busy, result])
+    else if (retryFocus.current) { retryFocus.current = false; prepareButton.current?.focus() }
+  }, [busy, result, error])
 
   function clearResult() {
     if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current)
@@ -57,10 +61,10 @@ export function DocumentConversionWorkspace({ title, formats, hint, byteLimit, p
     if (!running.current) return
     const job = running.current
     running.current = undefined
+    retryFocus.current = true
     dispose(job)
     setBusy(false)
     setStatus('Conversion cancelled. Your selected file is still available.')
-    requestAnimationFrame(() => prepareButton.current?.focus())
   }
 
   function select(event: ChangeEvent<HTMLInputElement>) {
@@ -83,6 +87,7 @@ export function DocumentConversionWorkspace({ title, formats, hint, byteLimit, p
   function prepare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selected || running.current) return
+    retryFocus.current = false
     const options = Object.fromEntries([...new FormData(event.currentTarget).entries()].filter(
       (entry): entry is [string, string] => typeof entry[1] === 'string',
     )) as CandidateOptions
@@ -91,6 +96,7 @@ export function DocumentConversionWorkspace({ title, formats, hint, byteLimit, p
     let worker: Worker
     try { worker = createWorker() }
     catch {
+      retryFocus.current = true
       setStatus('')
       setError('This browser could not start local conversion.')
       return
@@ -107,10 +113,11 @@ export function DocumentConversionWorkspace({ title, formats, hint, byteLimit, p
       return true
     }
     const fail = (message: string) => {
+      if (running.current !== job) return
+      retryFocus.current = true
       if (!stop()) return
       setStatus('')
       setError(message)
-      requestAnimationFrame(() => prepareButton.current?.focus())
     }
     job.timeout = window.setTimeout(() => fail('Conversion timed out. Try a smaller file.'), 30_000)
     worker.onerror = e => {
@@ -172,7 +179,7 @@ export function DocumentConversionWorkspace({ title, formats, hint, byteLimit, p
     {result && <section aria-labelledby="candidate-result">
       <h2 id="candidate-result" tabIndex={-1} ref={resultHeading}>Verified PDF</h2>
       <p>{result.name} · {result.pages} {result.pages === 1 ? 'page' : 'pages'} · {result.byteCount.toLocaleString('en')} bytes</p>
-      <a href={result.url} download={result.name}>Download PDF</a>
+      <a href={result.url} download={result.name} tabIndex={0}>Download PDF</a>
     </section>}
   </main>
 }

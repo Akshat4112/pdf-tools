@@ -112,3 +112,7 @@ locked browser) passed all 12 TXT cases, including all 197 glyphs and
 mismatched-text refusal on desktop and mobile emulation. Locked-browser CI,
 native iOS/Android, screen-reader/zoom and preceding R4 release gates remain
 separate. No merge, route publication or issue closure follows from these tests.
+
+### Locked-browser compatibility follow-up
+
+The first hosted candidate run passed Chromium and most Firefox cases but WebKit failed to publish verified outputs, and Firefox's same-page-count mismatch regression could not focus the retry button. PDF.js 6.4 implements `getTextContent()` with async stream iteration; the corresponding Office inverse probe directly identified WebKit's missing async-iterator capability. Candidate readback now consumes the same PDF.js stream with `getReader().read()` and normalization disabled, checking actual page text incrementally against the intended sequence and releasing/cancelling the reader. A unit and the actual all-glyph browser download exercise the reader with no async iterator. Retry focus now runs after React commits the enabled button rather than racing the render in an animation frame; download link remains explicitly focusable in keyboard order. All original browser checks remain enabled, including the Firefox focus assertion; hosted exact-head rerun is required.
