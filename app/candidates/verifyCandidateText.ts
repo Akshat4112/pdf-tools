@@ -8,21 +8,36 @@ function canonical(text: string): string {
 }
 
 type TextPage = PdfjsPage & {
-  getTextContent(options: { disableNormalization: true }): Promise<{ items: Array<{ str: string }> }>
+  streamTextContent(options: { disableNormalization: true }): ReadableStream<{ items: Array<{ str: string }> }>
 }
 
 export async function verifyCandidateText(doc: PdfjsDocument, expectedPages: number, expectedText: string[], signal: AbortSignal) {
   if (doc.numPages !== expectedPages || !Array.isArray(expectedText) || expectedText.length !== expectedPages ||
     expectedText.some(text => typeof text !== 'string')) throw new Error('Candidate PDF readback failed')
-  // The writer's bounded input/result is held only in-memory; never disclose it
-  // in errors or telemetry. Check the intended per-page content actually reopened.
+  // PDF.js getTextContent uses a ReadableStream async iterator, which is not
+  // always supported in WebKit. Consume the same stream with its standard reader.
   for (let i = 0; i < expectedPages; i++) {
     if (signal.aborted) throw new Error('Candidate verification cancelled')
     const page = await doc.getPage(i + 1) as TextPage
     try {
-      const { items } = await page.getTextContent({ disableNormalization: true })
-      if (signal.aborted || canonical(items.map(item => item.str).join('')) !== canonical(expectedText[i])) {
-        throw new Error('Candidate PDF readback failed')
+      const expected = canonical(expectedText[i])
+      const reader = page.streamTextContent({ disableNormalization: true }).getReader()
+      let actual = '', done = false
+      try {
+        while (!done) {
+          if (signal.aborted) throw new Error('Candidate verification cancelled')
+          const next = await reader.read()
+          if (next.done) { done = true; break }
+          for (const item of next.value.items) {
+            if (typeof item.str !== 'string') throw new Error('Candidate PDF readback failed')
+            actual += canonical(item.str)
+            if (actual.length > expected.length) throw new Error('Candidate PDF readback failed')
+          }
+        }
+        if (signal.aborted || actual !== expected) throw new Error('Candidate PDF readback failed')
+      } finally {
+        if (!done) await reader.cancel().catch(() => undefined)
+        reader.releaseLock()
       }
     } finally { page.cleanup() }
   }

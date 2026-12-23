@@ -161,6 +161,9 @@ assert "Cancelled heading" not in text
 test('all 197 currently supported simple Latin and punctuation glyphs survive an actual PDF download', async ({ page }) => {
   // The trusted bundled font's intersection with the admitted script-policy
   // ranges. A font/policy change requires inspecting any changed coverage.
+  // WebKit can provide a stream reader but no async iterator. Exercise the
+  // same genuine all-glyph download under that capability boundary.
+  await page.addInitScript(() => { Object.defineProperty(ReadableStream.prototype, Symbol.asyncIterator, { value: undefined, configurable: true }) })
   const ranges = [[0x20,0x7e],[0xa0,0xac],[0xae,0xff],[0x2013,0x2014],[0x2018,0x2019],[0x201c,0x201d],[0x20ac,0x20ac]]
   const codepoints = ranges.flatMap(([first,last]) => Array.from({ length: last-first+1 }, (_,i) => first+i))
   expect(codepoints).toHaveLength(197)
