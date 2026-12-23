@@ -5,9 +5,8 @@ import { TOOLS, getTool, type ToolId, type ToolDefinition } from '../registry.ts
 import { approvedLanguageAlternates } from './localizedRoutes.ts'
 
 /** Production origin + base path (PT-PD-004 §5). */
-export const SITE_ORIGIN = 'https://akshat4112.github.io'
-export const SITE_BASE = '/pdf-tools/'
-export const SITE_URL = `${SITE_ORIGIN}${SITE_BASE}`
+import { SITE_URL } from './siteConfig.ts'
+export { SITE_ORIGIN, SITE_BASE, SITE_URL } from './siteConfig.ts'
 
 /** Static catalog-page copy (index). */
 export const SITE_TITLE = 'PDF Tools — Free PDF tools on your device'
