@@ -27,7 +27,7 @@ test('PT-REL-001: help navigation resolves to the shipped catalog/tools, safe is
   await expect(page.getByRole('heading', { name: 'Frequently asked questions' })).toBeVisible()
   await expect(page.getByText('Never post personal', { exact: false })).toBeVisible()
   const article = page.locator('.public-info')
-  const issue = article.getByRole('link', { name: 'public GitHub issue' })
+  const issue = article.getByRole('link', { name: 'sign in to open a public GitHub issue', exact: true })
   await expect(issue).toHaveAttribute('href', 'https://github.com/Akshat4112/pdf-tools/issues/new')
   await expect(article.getByRole('link', { name: 'Merge PDFs' })).toHaveAttribute('href', '/pdf-tools/merge/')
   await article.getByRole('link', { name: 'privacy notice' }).click()
@@ -59,5 +59,21 @@ test('R2 help links open only the available editor, form and signing routes', as
     await expect(page.locator('h1')).toHaveText(label)
     await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://akshat4112.github.io/pdf-tools/'+route+'/')
     await expect(page.getByRole('region',{name:label+' guide',exact:true})).toBeVisible()
+  }
+})
+
+test('PT-REL-001: support pages distinguish browsing issues from filing one', async ({ page, request }) => {
+  const issues = 'https://github.com/Akshat4112/pdf-tools/issues'
+  for (const route of ['help/', 'trust/', 'limitations/']) {
+    const response = await request.get(route)
+    expect(response.ok()).toBe(true)
+    expect((await response.text()).includes(`href="${issues}"`), `${route} static issue index`).toBe(true)
+    await page.goto(route)
+    const article = page.locator('.public-info')
+    const browse = article.getByRole('link', { name: 'Browse existing public issues', exact: true })
+    await expect(browse).toBeVisible()
+    await expect(browse).toHaveAttribute('href', issues)
+    await expect(browse).toHaveAttribute('rel', 'noopener noreferrer')
+    await expect(article.getByRole('link', { name: 'sign in to open a public GitHub issue', exact: true })).toHaveAttribute('href', `${issues}/new`)
   }
 })

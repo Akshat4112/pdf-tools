@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { TOOLS, type ToolCategory, type ToolDefinition } from '../registry.ts'
 
 /** Public navigation only; filter/search state and document data never create URLs. */
@@ -12,10 +13,10 @@ export const hubPath = (hub: CategoryHub) => `/tools/${hub.id}`
 export const hubByPath = (path: string) => HUBS.find(h => hubPath(h) === path)
 export const hubForTool = (tool: ToolDefinition) => HUBS.find(h => (h.categories as readonly string[]).includes(tool.category))!
 export const hubTools = (hub: CategoryHub) => TOOLS.filter(t => t.implemented && (hub.categories as readonly string[]).includes(t.category))
-export const publicHref = (path: string) => `/pdf-tools${path === '/' ? '/' : `${path}/`}`
+export const publicHref = (path: string) => `${SITE_BASE}${path === '/' ? '' : `${path.slice(1)}/`}`
 const esc = (value: string) => value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
 export function breadcrumbHtml(hub: CategoryHub, tool?: ToolDefinition) {
-  return `<nav class="workspace-breadcrumb" aria-label="Breadcrumb"><a href="/pdf-tools/">All PDF tools</a><span aria-hidden="true">/</span>${tool ? `<a href="${publicHref(hubPath(hub))}">${esc(hub.title)}</a><span aria-hidden="true">/</span><span aria-current="page">${esc(tool.title)}</span>` : `<span aria-current="page">${esc(hub.title)}</span>`}</nav>`
+  return `<nav class="workspace-breadcrumb" aria-label="Breadcrumb"><a href="${SITE_BASE}">All PDF tools</a><span aria-hidden="true">/</span>${tool ? `<a href="${publicHref(hubPath(hub))}">${esc(hub.title)}</a><span aria-hidden="true">/</span><span aria-current="page">${esc(tool.title)}</span>` : `<span aria-current="page">${esc(hub.title)}</span>`}</nav>`
 }
 export function hubDirectoryHtml() {
   return `<nav class="hub-directory" aria-label="PDF task categories">${HUBS.map(h => `<a href="${publicHref(hubPath(h))}">${esc(h.title)}</a>`).join('')}</nav>`

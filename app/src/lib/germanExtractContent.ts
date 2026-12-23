@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { GERMAN_EXTRACT_COPY } from './germanToolSeo.ts'
 import { germanToolLandingHtml } from './germanToolLanding.ts'
 import { escapeHtml } from './pageMetadata.ts'
@@ -22,15 +23,15 @@ export function germanExtractArticleHtml(): string {
   </section>
   <nav class="related-tools" aria-label="Weitere PDF-Werkzeuge">
     <h2>Weitere Werkzeuge</h2><ul>
-    <li><a href="/pdf-tools/de/delete-pages/" hreflang="de">PDF-Seiten entfernen</a></li>
-    <li><a href="/pdf-tools/de/split/" hreflang="de">PDF teilen</a></li>
-    <li><a href="/pdf-tools/de/organize/" hreflang="de">PDF-Seiten organisieren</a></li>
-    <li><a href="/pdf-tools/help/" hreflang="en">Hilfe (Englisch)</a></li>
+    <li><a href="${SITE_BASE}de/delete-pages/" hreflang="de">PDF-Seiten entfernen</a></li>
+    <li><a href="${SITE_BASE}de/split/" hreflang="de">PDF teilen</a></li>
+    <li><a href="${SITE_BASE}de/organize/" hreflang="de">PDF-Seiten organisieren</a></li>
+    <li><a href="${SITE_BASE}help/" hreflang="en">Hilfe (Englisch)</a></li>
     </ul>
   </nav>`
 }
 export function germanExtractStaticHtml(): string {
-  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="/pdf-tools/de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDF-Seiten extrahieren</span></nav>
+  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="${SITE_BASE}de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDF-Seiten extrahieren</span></nav>
   <h1>${escapeHtml(GERMAN_EXTRACT_COPY.heading)}</h1><p>${escapeHtml(GERMAN_EXTRACT_COPY.description)}</p>
   <p>Aktiviere JavaScript, um PDF-Seiten im Browser auszuwählen und zu extrahieren. Diese Hinweise sind auch ohne JavaScript lesbar.</p>` + germanExtractArticleHtml()
 }

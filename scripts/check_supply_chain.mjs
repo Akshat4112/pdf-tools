@@ -33,7 +33,13 @@ function validate() {
     }
   }
   const packages = Object.entries(lock.packages).filter(([path]) => path !== '')
-  const notices = ['Third-party dependency license inventory (generated from app/package-lock.json)', 'Review package license files/notices in distributed artifacts before release.', '']
+  const notices = [
+    'Third-party dependency license inventory (generated from app/package-lock.json)',
+    'Review package license files/notices in distributed artifacts before release.',
+    'PDF.js complete upstream licence: assets/LICENSE_PDFJS',
+    'Paths in this inventory are relative to the deployed project root.',
+    '',
+  ]
   for (const [path, entry] of packages) {
     assert(entry.version, `Missing locked version: ${path}`)
     assert(entry.integrity && entry.resolved?.startsWith('https://registry.npmjs.org/'), `Untrusted or unpinned package source: ${path}`)
