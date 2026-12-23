@@ -40,6 +40,8 @@ jobs:
       - run: npm ci
       - run: node ../scripts/check_supply_chain.mjs --self-test --write-notices
       - run: npm run build
+      - name: Static release capacity and PDF.js copy inventory (custom domain)
+        run: node ../scripts/report_release_capacity.mjs dist "$RUNNER_TEMP/release-capacity.json"
       - run: node ../scripts/verify-custom-domain.mjs dist
       - run: node ../scripts/write-release-canary-manifest.mjs dist "$GITHUB_SHA"
       - name: Browser routes, outputs and privacy
@@ -83,6 +85,11 @@ jobs:
 
       - name: Build (tsc -b && vite build)
         run: npm run build
+
+      - name: Static release capacity and PDF.js copy inventory (legacy base)
+        run: |
+          node --test ../scripts/test_report_release_capacity.mjs
+          node ../scripts/report_release_capacity.mjs dist "$RUNNER_TEMP/release-capacity.json"
 
       - name: Search Console public readiness prerequisites
         run: |
