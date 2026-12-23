@@ -60,6 +60,17 @@ export async function initializeInverseProbe() {
 }
 export function disposeInverseProbe() {sharedWorker?.destroy();sharedWorker=undefined}
 
+// PDF.js getTextContent uses an async iterator on a ReadableStream.
+// WebKit can support stream readers without implementing that iterator.
+async function readTextItems(page) {
+  const reader=page.streamTextContent({disableNormalization:true}).getReader()
+  const items=[];let done=false
+  try {
+    while(!done){const next=await reader.read();done=next.done;if(!done)items.push(...next.value.items)}
+    return items
+  } finally {if(!done) await reader.cancel().catch(()=>{});reader.releaseLock()}
+}
+
 export async function inverseProbe(bytes) {
   await assertFixture(bytes,known,2*1024*1024)
   if(!sharedWorker) fail('initialize probe worker first')
@@ -71,7 +82,7 @@ export async function inverseProbe(bytes) {
     const pages=[]
     for(let i=1;i<=doc.numPages;i++) {
       const page=await doc.getPage(i)
-      try {pages.push(linesFromItems((await page.getTextContent()).items))} finally {page.cleanup()}
+      try {pages.push(linesFromItems(await readTextItems(page)))} finally {page.cleanup()}
     }
     // New editable line/paragraph reconstruction. No source glyph program,
     // reading-order inference, images, tables, styling or positioning copied.

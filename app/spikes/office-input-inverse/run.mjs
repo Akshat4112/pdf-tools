@@ -43,6 +43,9 @@ try {
   try {
     const context=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'})
     const page=await context.newPage()
+    // Reproduce engines without the optional ReadableStream async iterator on
+    // every profile; the probe consumes PDF.js chunks with getReader().
+    await page.addInitScript(()=>{Object.defineProperty(ReadableStream.prototype,Symbol.asyncIterator,{value:undefined,configurable:true})})
     let converting=false
     const blocked=[], allowedAssets=[], external=[]
     context.on('request',req=>{if(new URL(req.url()).origin!==origin)external.push(req.method()+' '+new URL(req.url()).origin)})
