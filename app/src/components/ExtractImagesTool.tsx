@@ -1,3 +1,4 @@
+import { SITE_BASE } from '../lib/siteConfig.ts'
 import { useEffect, useRef, useState } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
@@ -65,7 +66,7 @@ export default function ExtractImagesTool({ onExit }: { onExit(): void }) {
       <p className="tool-subtitle">Save supported JPEG files already embedded in a PDF without resizing or re-encoding them.</p>
     </header>
     <p className="panel-hint">Only unmasked 8-bit RGB and grayscale JPEG image objects are supported. This does not render page appearance.</p>
-    <div className="panel-actions"><a className="btn-ghost" href="/pdf-tools/pdf-to-jpg/">Render pages with PDF to JPG</a></div>
+    <div className="panel-actions"><a className="btn-ghost" href={SITE_BASE + "pdf-to-jpg/"}>Render pages with PDF to JPG</a></div>
     <p className="panel-hint">Original image metadata and content may be present even if an image was clipped or not displayed on the PDF page. Review any files before sharing.</p>
     {phase === 'configure' ? <>
       <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles}/>
