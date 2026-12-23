@@ -1,3 +1,4 @@
+import { SITE_URL } from './siteConfig.ts'
 import type { PageMeta } from './pageMetadata.ts'
 import { GERMAN_EXTRACT_COPY } from './germanToolSeo.ts'
 
@@ -5,6 +6,6 @@ import { GERMAN_EXTRACT_COPY } from './germanToolSeo.ts'
 export const GERMAN_EXTRACT_META: PageMeta = {
   title: GERMAN_EXTRACT_COPY.title,
   description: GERMAN_EXTRACT_COPY.description,
-  canonical: 'https://akshat4112.github.io/pdf-tools/de/extract-pages/',
+  canonical: SITE_URL + 'de/extract-pages/',
   ogType: 'website',
 }
