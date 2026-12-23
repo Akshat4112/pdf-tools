@@ -1,0 +1,141 @@
+{
+  "date": "2026-12-23",
+  "baseCommit": "cb98380360c39820d626d203d6d38ee0586b8116",
+  "python": "3.12",
+  "pypdf": "6.21.4",
+  "pymupdf": "1.26.6",
+  "lxml": "6.1.1",
+  "syntheticOnly": true,
+  "xmlCases": {
+    "coherentPartial": {
+      "observedIssues": [],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)",
+      "fixtureGrandTotal": "119.00"
+    },
+    "grandTotalMismatch": {
+      "observedIssues": [
+        "SIMPLE_GRAND_TOTAL_MISMATCH"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)",
+      "fixtureGrandTotal": "120.00"
+    },
+    "lineArithmeticMismatch": {
+      "observedIssues": [
+        "SIMPLE_LINE_ARITHMETIC_MISMATCH"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)",
+      "fixtureGrandTotal": "119.00"
+    },
+    "duplicateId": {
+      "observedIssues": [
+        "INVOICE_ID_MISSING_OR_AMBIGUOUS"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)",
+      "fixtureGrandTotal": "119.00"
+    },
+    "wrongProfile": {
+      "observedIssues": [
+        "UNSUPPORTED_PROFILE"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)",
+      "fixtureGrandTotal": "119.00"
+    },
+    "wrongRoot": {
+      "observedIssues": [
+        "UNSUPPORTED_XML_ROOT"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)"
+    },
+    "malformed": {
+      "observedIssues": [
+        "MALFORMED_XML"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)"
+    },
+    "dtd": {
+      "observedIssues": [
+        "XML_DTD_ENTITY_FORBIDDEN"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)"
+    },
+    "overLimit": {
+      "observedIssues": [
+        "XML_SIZE_LIMIT"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)"
+    },
+    "overDepth": {
+      "observedIssues": [
+        "XML_WORK_LIMIT"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)"
+    },
+    "badEncoding": {
+      "observedIssues": [
+        "UNSUPPORTED_ENCODING"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)"
+    }
+  },
+  "containerCases": {
+    "onePartialXml": {
+      "matchingAttachments": 1,
+      "hybridStandardsValidation": "Not evaluated (PDF/A and profile envelope not certified)",
+      "observedIssues": [],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)",
+      "fixtureGrandTotal": "119.00",
+      "attachmentBytes": 2968,
+      "independentAttachmentReadback": "Exact MuPDF/pypdf byte match"
+    },
+    "visualMismatch": {
+      "matchingAttachments": 1,
+      "hybridStandardsValidation": "Not evaluated (PDF/A and profile envelope not certified)",
+      "observedIssues": [
+        "SYNTHETIC_VISUAL_TOTAL_MISMATCH"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)",
+      "fixtureGrandTotal": "119.00",
+      "attachmentBytes": 2968,
+      "independentAttachmentReadback": "Exact MuPDF/pypdf byte match"
+    },
+    "missingAssociation": {
+      "matchingAttachments": 1,
+      "hybridStandardsValidation": "Not evaluated (PDF/A and profile envelope not certified)",
+      "observedIssues": [
+        "MISSING_OR_AMBIGUOUS_ASSOCIATION"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)",
+      "fixtureGrandTotal": "119.00",
+      "attachmentBytes": 2968,
+      "independentAttachmentReadback": "Exact MuPDF/pypdf byte match"
+    },
+    "duplicateName": {
+      "matchingAttachments": 2,
+      "hybridStandardsValidation": "Not evaluated (PDF/A and profile envelope not certified)",
+      "observedIssues": [
+        "AMBIGUOUS_INVOICE_XML"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)"
+    },
+    "visualOnly": {
+      "matchingAttachments": 0,
+      "hybridStandardsValidation": "Not evaluated (PDF/A and profile envelope not certified)",
+      "observedIssues": [
+        "MISSING_INVOICE_XML"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)"
+    },
+    "badEmbeddedTotals": {
+      "matchingAttachments": 1,
+      "hybridStandardsValidation": "Not evaluated (PDF/A and profile envelope not certified)",
+      "observedIssues": [
+        "SIMPLE_GRAND_TOTAL_MISMATCH"
+      ],
+      "xmlStandardsValidation": "Not evaluated (official profile XSD/Schematron not run)",
+      "fixtureGrandTotal": "120.00",
+      "attachmentBytes": 2968,
+      "independentAttachmentReadback": "Exact MuPDF/pypdf byte match"
+    }
+  },
+  "warning": "Partial arithmetic and metadata observations only. Neither official profile schema/business rules nor PDF/A conformance evaluated."
+}
