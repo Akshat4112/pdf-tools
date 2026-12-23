@@ -40,6 +40,7 @@ export function readableOutputStem(raw: string, fallback = 'document', maxCodePo
 
 const EXTENSIONS: Readonly<Record<string, string>> = {
   'application/pdf': 'pdf', 'application/zip': 'zip', 'text/plain': 'txt',
+  'application/vnd.adobe.xfdf': 'xfdf',
   'image/jpeg': 'jpg', 'image/png': 'png',
 }
 
