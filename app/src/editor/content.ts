@@ -5,6 +5,7 @@ import { IMAGE_LIMITS, readImageMetadata, type ImageMetadata } from '../engines/
 import { QUOTAS, toolError } from '../registry'
 import { pagePointToPdf, type PageGeometry, type Rect } from './geometry'
 import type { EditorObject } from './model'
+import { isEditorFontFace, type EditorFontFace } from './fontChoice'
 
 export type EditorContentObject = Extract<EditorObject, { kind: 'text' | 'image' }>
 export type EditorAsset = { id: string; bytes: Uint8Array }
@@ -106,10 +107,13 @@ export function editorContentFrame(page: PageGeometry, rect: Rect): Matrix {
   return [(r.x-o.x)/rect.width,(r.y-o.y)/rect.width,(t.x-o.x)/rect.height,(t.y-o.y)/rect.height,o.x,o.y]
 }
 
-async function editorFont(doc: PDFDocument) {
-  const [{ default: fontkit }, { OVERLAY_FONT_BASE64 }] = await Promise.all([import('@pdf-lib/fontkit'), import('../assets/overlayFont')])
+async function editorFont(doc: PDFDocument, face: EditorFontFace) {
+  const { default: fontkit } = await import('@pdf-lib/fontkit')
+  const encoded = face === 'bold'
+    ? (await import('../assets/editorBoldFont')).EDITOR_BOLD_FONT_BASE64
+    : (await import('../assets/overlayFont')).OVERLAY_FONT_BASE64
   doc.registerFontkit(fontkit)
-  return doc.embedFont(Uint8Array.from(atob(OVERLAY_FONT_BASE64), ch => ch.charCodeAt(0)), { subset: true })
+  return doc.embedFont(Uint8Array.from(atob(encoded), ch => ch.charCodeAt(0)), { subset: true })
 }
 
 /** Validates dimensions/EXIF before embedding an asset; allows a caller to enforce batch quotas. */
@@ -152,14 +156,21 @@ export async function prepareEditorContent(doc: PDFDocument, objects: readonly E
     source.set(id, bytes.slice())
   }
   const placements = new Map<string, PaintData>()
-  const font = objects.some(o => o.kind === 'text') ? await editorFont(doc) : undefined
+  const fonts = new Map<EditorFontFace, PDFFont>()
   const photos = new Map<string, { image: PDFImage; meta: ImageMetadata }>()
   for (const object of objects) {
     validateObject(object, pageCount)
     const { id, rect } = object
     if (placements.has(id)) throw bad('There are duplicate editor object IDs.')
     if (object.kind === 'text') {
-      if (!font || !/^#[0-9a-f]{6}$/i.test(object.color)) throw bad('Choose a valid text color.')
+      const face = object.fontFace === undefined ? 'regular' : object.fontFace
+      if (!isEditorFontFace(face)) throw bad('Choose a supported editor font face.')
+      if (!/^#[0-9a-f]{6}$/i.test(object.color)) throw bad('Choose a valid text color.')
+      let font = fonts.get(face)
+      if (!font) {
+        font = await editorFont(doc, face)
+        fonts.set(face, font)
+      }
       const value = normalizeEditorText(object.text)
       textPoints += Array.from(value).length
       if (textPoints > MAX_TOTAL_TEXT_POINTS) throw bad('The added text exceeds the current editor limit. Split it into separate edits.')

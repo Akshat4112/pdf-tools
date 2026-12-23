@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { EDITOR_FONT_FACES, isEditorFontFace } from '../editor/fontChoice'
 import { applyEditorAction, createEditorState, type EditorObject } from '../editor/model'
 import { pagePointToViewport, pageSize, viewportPointToPage, type PageGeometry, type Point, type Rect } from '../editor/geometry'
 import { compileEditorMark, markPathData } from '../editor/marks'
@@ -128,7 +129,7 @@ function EditOverlay({ geometry, objects, assets, selected, drawing, onSelect, o
         const a = moving?.id === item.id ? { ...item, rect: moving.rect } : item, r = a.rect
         return <g key={a.id}>
           <svg x={r.x} y={r.y} width={r.width} height={r.height} viewBox={`${r.x} ${r.y} ${r.width} ${r.height}`} overflow={a.kind === 'text' ? 'hidden' : 'visible'} opacity={a.kind === 'image' || a.kind === 'text' ? a.opacity : undefined}>
-            {a.kind === 'text' ? <text x={r.x} y={r.y + Math.min(a.fontSize, r.height)} fontSize={Math.min(a.fontSize, r.height)} fill={a.color}>{a.text.split('\n')[0].slice(0, 40)}</text>
+            {a.kind === 'text' ? <text x={r.x} y={r.y + Math.min(a.fontSize, r.height)} fontSize={Math.min(a.fontSize, r.height)} fontWeight={a.fontFace === 'bold' ? 700 : 400} fill={a.color}>{a.text.split('\n')[0].slice(0, 40)}</text>
               : a.kind === 'image' ? (() => { const asset = assets.find(b => b.id === a.assetId); return asset ? <AssetPreview asset={asset} rect={r} /> : null })()
                 : <MarkPreview object={a} />}
           </svg>
@@ -155,7 +156,9 @@ function Properties({ object, geometry, onChange }: { object: EditorObject; geom
     const value = (key: string) => Number(data.get(key))
     const rect = { x: value('x'), y: value('y'), width: value('width'), height: value('height') }
     const common = { rect, opacity: value('opacity') / 100 }
-    const next = object.kind === 'text' ? { ...object, ...common, text: String(data.get('text')), fontSize: value('font'), color: String(data.get('color')) }
+    const face = data.get('face')
+    if (object.kind === 'text' && !isEditorFontFace(face)) return
+    const next = object.kind === 'text' ? { ...object, ...common, fontFace: isEditorFontFace(face) ? face : object.fontFace, text: String(data.get('text')), fontSize: value('font'), color: String(data.get('color')) }
       : object.kind === 'image' ? { ...object, ...common }
         : { ...object, ...common, color: String(data.get('color')), strokeWidth: value('stroke') }
     onChange(next)
@@ -172,7 +175,10 @@ function Properties({ object, geometry, onChange }: { object: EditorObject; geom
     <div className="editor-inputs">{dims.map(d => <label key={d.key}>{d.label}<input name={d.key} type="number" step="any" min={d.min} max={d.max} defaultValue={number(d.value)} required /></label>)}
       <label>Opacity (%)<input name="opacity" type="number" step="any" min="1" max="100" defaultValue={number(object.opacity * 100)} required /></label>
       {object.kind !== 'image' ? <label>Color<input name="color" type="color" defaultValue={object.color} /></label> : null}
-      {object.kind === 'text' ? <label>Text size (pt)<input name="font" type="number" min="6" max="120" step="any" defaultValue={object.fontSize} required /></label> : null}
+      {object.kind === 'text' ? <>
+        <label>Text size (pt)<input name="font" type="number" min="6" max="120" step="any" defaultValue={object.fontSize} required /></label>
+        <label>Font<select name="face" defaultValue={object.fontFace ?? 'regular'}>{EDITOR_FONT_FACES.map(face => <option key={face.id} value={face.id}>{face.label}</option>)}</select></label>
+      </> : null}
       {object.kind !== 'image' && object.kind !== 'text' ? <label>Stroke width (pt)<input name="stroke" type="number" min="0.5" max="30" step="any" defaultValue={object.strokeWidth} required /></label> : null}
     </div>
     {object.kind === 'text' ? <label>Text content<textarea name="text" defaultValue={object.text} maxLength={500} required /></label> : null}
@@ -295,7 +301,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
     e.preventDefault()
     const data = new FormData(e.currentTarget), text = String(data.get('newText')).trim()
     if (!text) { setIssue('Enter text to add.'); return }
-    if (putObject({ id: crypto.randomUUID(), pageNumber: page, rect: pageRect('text'), kind: 'text', text, opacity: 1, color: '#202936', fontSize: 13 })) setLabel('')
+    if (putObject({ id: crypto.randomUUID(), pageNumber: page, rect: pageRect('text'), kind: 'text', text, opacity: 1, color: '#202936', fontSize: 13, fontFace: 'regular' })) setLabel('')
   }
   async function addImage(file?: File) {
     if (!file || !source || !editor || ingesting.current) return
@@ -401,6 +407,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
         {drawing ? <p className="panel-hint" role="status">Draw on the page. Select Draw freehand again to cancel.</p> : null}
         {!signOnly ? <div className="editor-add-content" role="group" aria-labelledby="editor-add-content-heading">
           <h3 id="editor-add-content-heading">Add content</h3>
+          <p className="panel-hint">Add new content only. After adding text, choose the embedded Regular or Bold face in item settings. Both support the same Latin letters and selected punctuation; other scripts and uploaded fonts are not supported.</p>
           <form className="editor-add-text" onSubmit={addText}>
             <label>Add text<textarea value={label} name="newText" maxLength={500} onChange={e => setLabel(e.currentTarget.value)} /></label>
             <button className="btn-ghost" type="submit">Add text box</button>

@@ -20,6 +20,7 @@
 }
 .editor-image-picker input { max-inline-size: 100%; }
 .editor-inputs input { inline-size: 7rem; max-inline-size: 100%; }
+.editor-inputs select { min-inline-size: 0; max-inline-size: 100%; }
 .editor-inputs label,
 .editor-buttons label,
 .editor-image-picker,
