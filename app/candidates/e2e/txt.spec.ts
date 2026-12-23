@@ -157,3 +157,63 @@ assert "Cancelled heading" not in text
 `, file], { stdio: 'pipe' })
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
+
+test('all 197 currently supported simple Latin and punctuation glyphs survive an actual PDF download', async ({ page }) => {
+  // The trusted bundled font's intersection with the admitted script-policy
+  // ranges. A font/policy change requires inspecting any changed coverage.
+  const ranges = [[0x20,0x7e],[0xa0,0xac],[0xae,0xff],[0x2013,0x2014],[0x2018,0x2019],[0x201c,0x201d],[0x20ac,0x20ac]]
+  const codepoints = ranges.flatMap(([first,last]) => Array.from({ length: last-first+1 }, (_,i) => first+i))
+  expect(codepoints).toHaveLength(197)
+  const source = codepoints.map(cp => `MARK${cp.toString(16).padStart(4,'0')}|${String.fromCodePoint(cp)}|END`).join('\n')
+  await page.goto(route)
+  await page.getByLabel('Choose a .txt file').setInputFiles({ ...fixture, buffer: Buffer.from(source) })
+  await page.getByRole('button', { name: 'Create PDF' }).click()
+  await expect(page.getByRole('heading', { name: 'Verified PDF' })).toBeVisible()
+  const pending = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Download PDF' }).click()
+  const download = await pending
+  const dir = await mkdtemp(join(tmpdir(), 'txt-glyph-readback-'))
+  try {
+    const file = join(dir, 'glyphs.pdf')
+    await download.saveAs(file)
+    execFileSync('python3', ['-c', `
+import pymupdf, sys, re, json
+doc = pymupdf.open(sys.argv[1])
+for page in doc:
+    assert any('ToUnicode' in doc.xref_object(f[0]) for f in page.get_fonts())
+    for block in page.get_text('dict')['blocks']:
+        for line in block.get('lines', []):
+            for span in line['spans']:
+                x0,y0,x1,y1=span['bbox']
+                assert 40 <= x0 < x1 <= page.rect.width-40 and 39 <= y0 < y1 <= page.rect.height-39, span
+rows = re.findall(r'MARK([0-9a-f]{4})\\|(.*?)\\|END', ''.join(p.get_text() for p in doc))
+expected = [(cp, chr(cp)) for cp in json.loads(sys.argv[2])]
+assert [(int(cp,16), value) for cp,value in rows] == expected, rows
+`, file, JSON.stringify(codepoints)], { stdio: 'pipe' })
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+test('same-page-count output with mismatched intended text fails closed and never downloads', async ({ page }) => {
+  await page.addInitScript(() => {
+    const OriginalWorker = globalThis.Worker
+    class MismatchWorker extends OriginalWorker {
+      constructor(scriptURL: string | URL, options?: WorkerOptions) {
+        super(scriptURL, options)
+        // Test the independent content gate without modifying the worker's PDF
+        // bytes/page count. Only the TXT candidate result manifest is altered.
+        if (String(scriptURL).includes('txtWorker-')) this.addEventListener('message', event => {
+          if (event.data?.ok && Array.isArray(event.data.result?.expectedPageText)) {
+            event.data.result.expectedPageText[0] += 'unexpected text'
+          }
+        })
+      }
+    }
+    globalThis.Worker = MismatchWorker
+  })
+  await page.goto(route)
+  await page.getByLabel('Choose a .txt file').setInputFiles(fixture)
+  await page.getByRole('button', { name: 'Create PDF' }).click()
+  await expect(page.getByRole('alert')).toHaveText('The PDF did not pass verification. No file was made available.')
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Create PDF' })).toBeFocused()
+})

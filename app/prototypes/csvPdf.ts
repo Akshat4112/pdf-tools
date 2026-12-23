@@ -130,6 +130,7 @@ export async function makeCsvPdf(bytes: Uint8Array, options: { delimiter?: CsvDe
   if (fullBody < step + 2 * padding) throw new CsvPdfError('layout', 'The repeated header leaves no space for data.')
 
   let page = doc.addPage([width, height]), y = height - top, pages = 1
+  const expectedPageText: string[][] = [[]]
   function section(cells: string[][], offset: number, lines: number, header: boolean) {
     const h = lines * step + 2 * padding
     for (const [col, cell] of cells.entries()) {
@@ -140,7 +141,10 @@ export async function makeCsvPdf(bytes: Uint8Array, options: { delimiter?: CsvDe
       })
       for (let line = 0; line < lines; line++) {
         const text = cell[offset + line]
-        if (text) page.drawText(text, { x: at[col] + padding, y: y - padding - size - step * line, size, font, lineHeight: step })
+        if (text) {
+          page.drawText(text, { x: at[col] + padding, y: y - padding - size - step * line, size, font, lineHeight: step })
+          expectedPageText[pages - 1].push(text)
+        }
       }
     }
     y -= h
@@ -150,6 +154,7 @@ export async function makeCsvPdf(bytes: Uint8Array, options: { delimiter?: CsvDe
     if (pages >= CSV_PDF_LIMITS.pages) throw new CsvPdfError('limit', 'This table exceeds 120 PDF pages.')
     pages++
     page = doc.addPage([width, height])
+    expectedPageText.push([])
     y = height - top
     section(head, 0, headLines, true)
   }
@@ -166,5 +171,5 @@ export async function makeCsvPdf(bytes: Uint8Array, options: { delimiter?: CsvDe
       offset += lines
     }
   }
-  return { bytes: await doc.save({ addDefaultPage: false }), pageCount: pages }
+  return { bytes: await doc.save({ addDefaultPage: false }), pageCount: pages, expectedPageText: expectedPageText.map(lines => lines.join('\n')) }
 }

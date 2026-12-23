@@ -3,6 +3,7 @@ import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { verifyOutput } from '../src/outputs/verify'
 import { readableOutputStem } from '../src/security/fileNames'
 import type { CandidateOptions, CandidateResponse } from './protocol'
+import { verifyCandidateText } from './verifyCandidateText'
 import './workspace.css'
 
 type Output = { url: string; name: string; byteCount: number; pages: number }
@@ -121,7 +122,7 @@ export function DocumentConversionWorkspace({ title, formats, hint, byteLimit, p
       if (running.current !== job) return
       worker.terminate()
       if (!data.ok) { fail(data.message); return }
-      const { bytes, pageCount } = data.result
+      const { bytes, pageCount, expectedPageText } = data.result
       try {
         if (!Number.isInteger(pageCount) || pageCount < 1 || pageCount > pageLimit) throw new Error()
         const out = await verifyOutput({
@@ -129,7 +130,7 @@ export function DocumentConversionWorkspace({ title, formats, hint, byteLimit, p
         })
         const { openDocument } = await import('../src/engines/pdfjs')
         const readback = await openDocument(bytes, { signal: job.abort.signal, maxPages: pageLimit, strict: true })
-        try { if (readback.numPages !== pageCount) throw new Error() }
+        try { await verifyCandidateText(readback, pageCount, expectedPageText, job.abort.signal) }
         finally { await readback.destroy() }
         if (running.current !== job) return
         const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }))

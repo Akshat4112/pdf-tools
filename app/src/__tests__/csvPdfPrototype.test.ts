@@ -59,3 +59,14 @@ test('does not silently drop a header or return a partial over-page-limit result
   await expect(makeCsvPdf(utf8('"'+ '\n'.repeat(300) + 'Header"\nfoo'))).rejects.toThrow(/header leaves no space/)
   await expect(makeCsvPdf(utf8('A\n' + ('"' + '\n'.repeat(70) + 'foo"\n').repeat(120)))).rejects.toThrow(/120 PDF pages/)
 })
+
+test('intended per-page cell text sequence includes each repeated header and split row fragment', async () => {
+  const source = 'Label,Notes,Value\nF1,"=SUM(1,2)",-40\nLONG,'+'W'.repeat(3000)+',999'
+  const result = await makeCsvPdf(utf8(source), { orientation: 'landscape' })
+  expect(result.expectedPageText).toHaveLength(result.pageCount)
+  for (const page of result.expectedPageText) expect(page.startsWith('Label\nNotes\nValue\n')).toBe(true)
+  const body = result.expectedPageText.map(page => page.slice('Label\nNotes\nValue\n'.length)).join('').replace(/\s/gu, '')
+  expect(body.startsWith('F1=SUM(1,2)-40LONG')).toBe(true)
+  expect(body.replace(/W/gu,'')).toEqual('F1=SUM(1,2)-40LONG999')
+  expect(body.match(/W/gu)).toHaveLength(3000)
+})

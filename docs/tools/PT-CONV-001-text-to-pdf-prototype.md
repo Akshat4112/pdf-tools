@@ -70,3 +70,45 @@ the keyboard, then releases the request and checks that no download appears.
 The same selected TXT can be retried with a different heading; independent
 PyMuPDF readback of that real download must contain the new heading and source
 text but not the cancelled heading. Both tests use synthetic browser fixtures.
+
+## Dec 23 refreshed-main content readback
+
+The candidate is still draft, isolated from production, and not a route release.
+The worker now returns in-memory intended text for each output page, and the
+workspace checks the reopened independent PDF.js page count **and** the actual
+non-whitespace code point sequence on each page before creating a download URL.
+This catches lost/substituted text or wrong-page content even when the page count
+is correct. PDF text normalization is disabled for this comparison. Layout
+whitespace (including nonbreaking spaces) may be normalized or inserted by PDF
+readers; this is intentionally a content check, not an exact source whitespace
+round-trip or pixel verification. No source or intended text appears in errors,
+telemetry, persistence or network requests. Cancellation is checked between page
+reads and before publication; pages and worker are cleaned up.
+
+An additional same-page-count regression deliberately changes only the trusted
+worker's expected-text manifest, leaving the PDF bytes intact. The actual
+candidate refuses it and offers no download, moves focus to the retry control,
+and gives the generic verification error. Unit tests cover wrong page order,
+substituted accent/superscript, missing manifest and cancellation. The existing
+pending-worker and independent-verifier cancellation tests are unchanged.
+
+The current font/policy intersection is 197 code points: U+0020–U+007E,
+U+00A0–U+00AC, U+00AE–U+00FF, U+2013–U+2014, U+2018–U+2019,
+U+201C–U+201D and U+20AC. The actual candidate downloads a marked fixture of all
+197, independently reopened by PyMuPDF with every marker and glyph in order,
+ToUnicode mapping and all extracted spans in page bounds. Poppler independently
+read 196 non-ASCII-space characters in a separate engine-level glyph survey;
+its only normalization was U+00A0 → ASCII space. No claim is made for Latin
+Extended, combining marks, CJK, Devanagari, Arabic/RTL, bidi controls, emoji,
+arbitrary Unicode shaping, or user-supplied fonts. They are refused, not dropped.
+
+A dedicated CI workflow (`Gated converter candidate verification`) now runs
+candidate typecheck/build, focused units and actual-download Playwright tests
+in the locked Chromium desktop and Pixel-emulated profiles, Firefox desktop
+and Linux WebKit desktop. It also builds the normal custom-domain app and
+asserts no candidate route is published. The pinned Playwright Noble image
+matches existing browser CI. Locally supplementary Chromium 158 (not the
+locked browser) passed all 12 TXT cases, including all 197 glyphs and
+mismatched-text refusal on desktop and mobile emulation. Locked-browser CI,
+native iOS/Android, screen-reader/zoom and preceding R4 release gates remain
+separate. No merge, route publication or issue closure follows from these tests.

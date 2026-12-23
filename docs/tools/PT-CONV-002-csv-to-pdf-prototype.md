@@ -65,3 +65,37 @@ its column. A 13-column input is refused. A separate landscape test accepts a
 120-page download, reopens it to check every repeated header and ordered record,
 and then verifies that a 121-page input shows the page-limit error without a
 partial or prior download. These are synthetic browser checks, not device sign-off.
+
+## Dec 23 refreshed-main stacked content readback
+
+The CSV draft has been refreshed non-force atop the updated #367 TXT
+candidate. Its relative changes remain CSV-only and neither converter is
+in the production registry, normal build or sitemap. The CSV writer now
+provides the shared verifier with its intended page-specific text sequence,
+including every repeated header and each wrapped/continued cell fragment in
+actual drawing order. The independently reopened PDF.js page count and
+non-whitespace code point sequence must match before publishing a local
+Download PDF link; a valid page count with missing/substituted text fails closed.
+This check is page-level text integrity, not a structured cell-extraction,
+whitespace-preserving or semantic layout guarantee. Independent tests continue
+checking every column's geometry, record order and text bounds.
+
+Supplementary Chromium 158 (desktop and Pixel-emulated profiles) exercised
+actual CSV and TXT downloads from the same opt-in build. In addition to the
+existing 12-column portrait/landscape, 780 ordered cells, 120/121-page boundary
+and invalid quote/glyph recovery checks, CSV tests independently reopen a
+continued landscape table containing a 3,000-character cell, escaped quotes,
+embedded line breaks, accented Latin, euro sign and formula-like `=5+7` and
+`@SUM(7)` literals. All long-cell fragments remain present, repeated headers
+are intact, spans stay within page bounds and no actions/links/widgets are
+present. The deliberate content-manifest mismatch test keeps PDF bytes and
+page count intact while requiring verification rejection. The CSV-specific
+cancel-during-verifier regression verifies no stale output, then retries the
+same selected CSV in landscape and independently reopens its actual contents.
+
+The shared candidate CI introduced by #367 now runs the stacked CSV-specific
+units when present and both isolated candidate browser suites in locked
+Chromium, Firefox and Linux WebKit. The normal custom-domain build remains
+50 pages with no candidate routes. Native mobile Safari/Android downloads,
+screen readers/zoom, #367 integration and preceding R4 release dependencies
+stay open. No route release, issue closure or broad Unicode claim is implied.

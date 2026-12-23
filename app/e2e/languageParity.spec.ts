@@ -123,10 +123,23 @@ test('PT-IMP-002 published English and German no-JS copy remains readable and lo
             await expect(article.getByText('JavaScript is required to process files locally.', { exact: true })).toHaveCount(0)
             await expect(article.getByRole('link', { name: 'English version', exact: true }))
               .toHaveAttribute('href', '/pdf-tools/' + pair.path)
+          } else {
+            const german = article.getByRole('link', { name: 'Deutsche Version', exact: true })
+            await expect(german).toBeVisible()
+            await expect(german).toHaveAttribute('lang', 'de')
+            await expect(german).toHaveAttribute('hreflang', 'de')
+            await expect(german).toHaveAttribute('href', '/pdf-tools/de/' + pair.path)
+            await german.focus()
+            await expect(german).toBeFocused()
+            await german.press('Enter')
+            await expect(page).toHaveURL(new URL(localePath(pair.path, true), baseURL).href)
+            await expect(page.locator('noscript h1')).toHaveText(pair.staticDe)
           }
         })
       }
     }
+    await page.goto('compare-pdfs/')
+    await expect(page.locator('noscript').getByRole('link', { name: 'Deutsche Version', exact: true })).toHaveCount(0)
   } finally { await context.close() }
 })
 
@@ -297,4 +310,31 @@ test('PT-IMP-002 German Split reports invalid and single ranges before a success
   await expect(page.locator('.file-row')).toHaveCount(0)
   await expect(result).toHaveCount(0)
   await expect(run).toBeDisabled()
+})
+
+test('PT-IMP-002 German scan pairing explains an empty stack and recovers after replacement', async ({ page }) => {
+  await page.goto('de/merge/')
+  const empty = await PDFDocument.create()
+  const front = { name: 'vorderseiten.pdf', mimeType: 'application/pdf', buffer: await pdfOfWidths([300, 310]) }
+  const badBack = { name: 'leerer-stapel.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await empty.save({ addDefaultPage: false })) }
+  const back = { name: 'rueckseiten.pdf', mimeType: 'application/pdf', buffer: await pdfOfWidths([320]) }
+  await choose(page).setInputFiles([front, badBack])
+  await page.getByRole('checkbox', { name: 'Vorder- und Rückseiten abwechselnd zusammenfügen', exact: true }).check()
+  const run = exactButton(page, 'Scans abwechselnd zusammenfügen')
+  const error = 'Beide Stapel müssen mindestens eine Seite enthalten.'
+  await expect(page.getByRole('alert')).toHaveText(error)
+  await expect(run).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Herunterladen / })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Diese Datei entfernen: leerer-stapel.pdf', exact: true }).click()
+  await choose(page).setInputFiles(back)
+  await expect(page.getByRole('alert').getByText(error, { exact: true })).toHaveCount(0)
+  await expect(run).toBeEnabled()
+  await run.press('Enter')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('region', { name: 'Ergebnisse', exact: true }).getByRole('button', { name: /^Herunterladen / }).click(),
+  ])
+  const output = await PDFDocument.load(await readFile((await download.path())!))
+  expect(output.getPages().map(p => p.getWidth())).toEqual([300, 320, 310])
 })

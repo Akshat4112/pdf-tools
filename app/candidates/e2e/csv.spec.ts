@@ -168,3 +168,106 @@ for i, page in enumerate(doc, 1):
   await expect(page.getByRole('heading', { name: 'Verified PDF' })).toHaveCount(0)
   await expect(create).toBeEnabled()
 })
+
+test('quoted multiline and oversize cells, Unicode and literal formulas survive a real continued landscape output', async ({ page }) => {
+  await page.goto(route)
+  const csv = ['Key,Body,Value','F1,"first line\nsecond line, Grüße",=5+7','LONG,'+'W'.repeat(3000)+',@SUM(7)','TAIL,"café, quote ""yes""",€'].join('\n')
+  await page.getByLabel('Choose a .csv file').setInputFiles({ name: 'continued.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  await page.getByLabel('Page orientation').selectOption('landscape')
+  await page.getByRole('button', { name: 'Create PDF' }).click()
+  await expect(page.getByRole('heading', { name: 'Verified PDF' })).toBeVisible()
+  const pending = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Download PDF' }).click()
+  const download = await pending
+  const dir = await mkdtemp(join(tmpdir(), 'csv-continued-'))
+  try {
+    const path = join(dir, 'out.pdf')
+    await download.saveAs(path)
+    execFileSync('python3', ['-c', `
+import pymupdf, sys, re
+doc = pymupdf.open(sys.argv[1])
+assert len(doc) > 1, len(doc)
+content=[]
+for page in doc:
+    lines=page.get_text().splitlines()
+    assert lines[:3] == ['Key','Body','Value'], lines[:3]
+    content.extend(lines[3:])
+    assert not list(page.get_links()) and not list(page.annots()) and not list(page.widgets())
+    for block in page.get_text('dict')['blocks']:
+        for line in block.get('lines', []):
+            for span in line['spans']:
+                x0,y0,x1,y1=span['bbox']
+                assert 35<=x0<x1<=page.rect.width-35 and 35<=y0<y1<=page.rect.height-35, span
+long_runs = [run for run in content if re.fullmatch('W+',run)]
+assert sum(map(len,long_runs)) == 3000
+actual = [x for x in content if x not in long_runs]
+assert actual == ['F1', 'first line', 'second line, Grüße', '=5+7', 'LONG', '@SUM(7)', 'TAIL', 'café, quote "yes"', '€'], actual
+`, path], { stdio: 'pipe' })
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})
+
+test('mismatched intended CSV cell text refuses an otherwise readable PDF and leaves no download', async ({ page }) => {
+  await page.addInitScript(() => {
+    const OriginalWorker = globalThis.Worker
+    class MismatchWorker extends OriginalWorker {
+      constructor(scriptURL: string | URL, options?: WorkerOptions) {
+        super(scriptURL, options)
+        if (String(scriptURL).includes('csvWorker-')) this.addEventListener('message', event => {
+          if (event.data?.ok && Array.isArray(event.data.result?.expectedPageText)) event.data.result.expectedPageText[0] += 'unexpected cell'
+        })
+      }
+    }
+    globalThis.Worker = MismatchWorker
+  })
+  await page.goto(route)
+  await page.getByLabel('Choose a .csv file').setInputFiles({ name: 'cells.csv', mimeType: 'text/csv', buffer: Buffer.from('A,B\nGrüße,80') })
+  await page.getByRole('button', { name: 'Create PDF' }).click()
+  await expect(page.getByRole('alert')).toHaveText('The PDF did not pass verification. No file was made available.')
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Create PDF' })).toBeFocused()
+})
+
+test('cancel during independent CSV verification, then retry same selected file in a new orientation', async ({ page, context }) => {
+  let enteredVerifier = false
+  let release!: () => void
+  const pause = new Promise<void>(resolve => { release = resolve })
+  await context.route('**/assets/pdf.worker.min.mjs', async asset => {
+    enteredVerifier = true
+    await pause
+    await asset.continue().catch(() => undefined)
+  }, { times: 1 })
+  await page.goto(route)
+  const create = page.getByRole('button', { name: 'Create PDF' })
+  const cancel = page.getByRole('button', { name: 'Cancel conversion' })
+  const link = page.getByRole('link', { name: 'Download PDF' })
+  try {
+    await page.getByLabel('Choose a .csv file').setInputFiles({ name: 'retry.csv', mimeType: 'text/csv', buffer: Buffer.from('A,B\nGrüße,=5+7') })
+    await create.click()
+    await expect.poll(() => enteredVerifier).toBe(true)
+    await expect(cancel).toBeFocused()
+    await cancel.press('Enter')
+    await expect(create).toBeFocused()
+    await expect(page.getByRole('status')).toContainText('cancelled')
+    await expect(page.getByText('Selected: retry.csv')).toBeVisible()
+    await expect(link).toHaveCount(0)
+  } finally { release() }
+  await page.getByLabel('Page orientation').selectOption('landscape')
+  await create.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Verified PDF' })).toBeVisible()
+  const pending = page.waitForEvent('download')
+  await link.click()
+  const download = await pending
+  const dir = await mkdtemp(join(tmpdir(), 'csv-cancel-retry-'))
+  try {
+    const path = join(dir, 'out.pdf')
+    await download.saveAs(path)
+    execFileSync('python3', ['-c', `
+import pymupdf, sys
+doc = pymupdf.open(sys.argv[1])
+assert len(doc)==1
+page=doc[0]
+assert abs(page.rect.width-841.89)<.02 and abs(page.rect.height-595.28)<.02
+assert page.get_text().splitlines()==['A','B','Grüße','=5+7']
+`, path], { stdio: 'pipe' })
+  } finally { await rm(dir, { recursive: true, force: true }) }
+})

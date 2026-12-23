@@ -51,16 +51,19 @@ export async function makeTextPdf(bytes: Uint8Array, options: TextPdfOptions = {
   const lineWidth = width - 2 * margin - 2 // leave a small ink overhang allowance
   let page = doc.addPage([width, height]), y = height - margin
   let pageCount = 1
+  const expectedPageText: string[][] = [[]]
   function draw(line: string, size: number, step: number) {
     if (y - step < margin) {
       if (pageCount === TEXT_PDF_LIMITS.pages) throw new TextPdfError('limit', 'This layout exceeds 120 pages.')
       page = doc.addPage([width, height]); pageCount++; y = height - margin
+      expectedPageText.push([])
     }
     if (line) {
       if (font.widthOfTextAtSize(line, size) > lineWidth + 0.0001) {
         throw new TextPdfError('layout', 'Measured text exceeds the available page width.')
       }
       page.drawText(line, { x: margin, y: y - size, size, font, lineHeight: step })
+      expectedPageText[pageCount - 1].push(line)
     }
     y -= step
   }
@@ -82,5 +85,5 @@ export async function makeTextPdf(bytes: Uint8Array, options: TextPdfOptions = {
   for (const physicalLine of text.split('\n')) {
     for (const line of wrapMeasuredLine(physicalLine, lineWidth, bodyAdvance, tooWide)) draw(line, 11, 16)
   }
-  return { bytes: await doc.save({ addDefaultPage: false }), pageCount }
+  return { bytes: await doc.save({ addDefaultPage: false }), pageCount, expectedPageText: expectedPageText.map(lines => lines.join('\n')) }
 }
