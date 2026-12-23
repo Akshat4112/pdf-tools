@@ -14,7 +14,20 @@ export interface OverlayOutcome { output: VerifiedOutput; appliedPages: number[]
 interface Evidence { view: OverlayViewport; rotation: number; text: string }
 interface PaintPlan { page: number; text: string; placement: OverlayPlacement }
 async function evidence(page: PdfjsPage): Promise<Evidence> {
-  try { return { view: page.getViewport({ scale: 1 }) as OverlayViewport, rotation: page.rotate, text: (await page.getTextContent()).items.map(item=>item.str).join(' ').trim() } }
+  try {
+    const view = page.getViewport({ scale: 1 }) as OverlayViewport
+    // Read the same PDF.js chunks on WebKit builds without stream async iteration.
+    const reader = page.streamTextContent().getReader()
+    const strings: string[] = []
+    try {
+      for (;;) {
+        const chunk = await reader.read()
+        if (chunk.done) break
+        for (const item of chunk.value.items) strings.push(item.str)
+      }
+    } finally { reader.releaseLock() }
+    return { view, rotation: page.rotate, text: strings.join(' ').trim() }
+  }
   finally { page.cleanup() }
 }
 async function embedFont(doc: PDFDocument): Promise<PDFFont> {

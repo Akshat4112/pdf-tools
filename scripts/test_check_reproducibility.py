@@ -4,6 +4,29 @@ from check_reproducibility import normalized_size, structural
 
 
 class ReproducibilityTests(unittest.TestCase):
+    def test_aes256_permissions_serialization_does_not_change_f010_size(self):
+        prefix = (
+            b'%PDF-1.7\ncontent\ntrailer\n'
+            b'<</ID[<AA><BB>]/Encrypt<</CF<</StdCF<</CFM/AESV3>>>>/Perms'
+        )
+        suffix = b'>>>>\nstartxref\n100\n%%EOF'
+        hex_pdf = prefix + b'<' + b'12' * 16 + b'>' + suffix
+        # An escaped 16-byte form observed in a valid PyMuPDF 1.28.0
+        # regeneration; qpdf still independently tests real encrypted inputs.
+        literal_pdf = prefix + rb'(\321so\202OT\233\rU1TvP\343Md)' + suffix
+        self.assertNotEqual(len(hex_pdf), len(literal_pdf))
+        entry = {'id': 'F-010', 'expected': {'pages': 1}}
+        self.assertEqual(structural(entry, hex_pdf), structural(entry, literal_pdf))
+        self.assertNotEqual(normalized_size(hex_pdf), normalized_size(literal_pdf))
+        self.assertNotEqual(structural(entry, hex_pdf), structural(entry, literal_pdf.replace(b'content', b'changed-content')))
+
+    def test_f010_does_not_ignore_missing_or_wrong_length_permissions(self):
+        prefix = b'%PDF-1.7\ntrailer\n<</Encrypt<</CF<</StdCF<</CFM/AESV3>>>>/Perms'
+        suffix = b'>>>>\n%%EOF'
+        for value in [b'', b'<12>', rb'(\321x)', b'<' + b'12' * 17 + b'>']:
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, '16-byte AES-256 permissions string'):
+                structural({'id': 'F-010'}, prefix + value + suffix)
+
     def test_variable_trailer_id_lengths_do_not_change_structural_size(self):
         a = b'%PDF-1.7\ncontent\ntrailer\n<</Size 4/ID[<AA><BB>]>>\n%%EOF'
         b = a.replace(b'<AA><BB>', b'<' + b'AB' * 20 + b'><' + b'CD' * 16 + b'>')

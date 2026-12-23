@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { TOOLS, type ToolId } from '../registry.ts'
 import { hasGermanPage } from './localizedRoutes.ts'
 export { GERMAN_CATALOG_META } from './germanCatalogMeta.ts'
@@ -67,7 +68,7 @@ const escapeHtml = (value: string) =>
 
 export function germanCatalogHtml(): string {
   const items = TOOLS.filter(tool => tool.implemented).map(tool =>
-    '<li><a hreflang="' + (hasGermanPage(tool.route) ? 'de' : 'en') + '" href="/pdf-tools/' + (hasGermanPage(tool.route) ? 'de/' : '') + escapeHtml(tool.route.replace(/^\//, '')) + '/">' +
+    '<li><a hreflang="' + (hasGermanPage(tool.route) ? 'de' : 'en') + '" href="' + SITE_BASE + (hasGermanPage(tool.route) ? 'de/' : '') + escapeHtml(tool.route.replace(/^\//, '')) + '/">' +
     escapeHtml(germanTitles[tool.id]) + '</a><p>' +
     escapeHtml(descriptions[tool.id]) +
     (hasGermanPage(tool.route) ? '' : ' <small>(Werkzeug derzeit auf Englisch)</small>') + '</p></li>',
@@ -78,7 +79,7 @@ export function germanCatalogHtml(): string {
     <p>Mit PDF Tools kannst du PDFs zusammenfügen, teilen, drehen, lesen und bearbeiten. Die vorhandenen Werkzeuge verarbeiten ausgewählte Dateien auf deinem Gerät. Ein Benutzerkonto ist nicht nötig.</p>
     <p><strong>Wichtiger Hinweis:</strong> Diese deutschsprachige Übersicht führt zu Werkzeugen und Hilfeseiten, die derzeit überwiegend auf Englisch angeboten werden. Weitere deutsche Seiten werden erst nach vollständiger Übersetzung veröffentlicht.</p>
     <p>Beim Laden der Website und ihrer Dateien stellt dein Browser eine Verbindung zu GitHub Pages her. Dokumentinhalte werden für die angebotenen lokalen Werkzeuge nicht an einen Konvertierungsserver hochgeladen.</p>
-    <p><a href="/pdf-tools/">English version</a> · <a href="/pdf-tools/trust/">Nachweise ansehen</a> · <a href="https://github.com/Akshat4112/pdf-tools" rel="noopener noreferrer">Quellcode (MIT-Lizenz)</a></p>
+    <p><a href="${SITE_BASE}">English version</a> · <a href="${SITE_BASE}trust/">Nachweise ansehen</a> · <a href="https://github.com/Akshat4112/pdf-tools" rel="noopener noreferrer">Quellcode (MIT-Lizenz)</a></p>
   </header>
   <section aria-labelledby="de-tool-heading">
     <h2 id="de-tool-heading">Verfügbare PDF-Werkzeuge</h2>
@@ -88,9 +89,9 @@ export function germanCatalogHtml(): string {
     <h2 id="de-limits-heading">So funktioniert die Verarbeitung</h2>
     <ol><li>Wähle das passende Werkzeug.</li><li>Öffne Dateien von deinem Gerät und prüfe die Einstellungen.</li><li>Kontrolliere das Ergebnis und speichere die fertige Datei.</li></ol>
     <p>Die üblichen Grenzen liegen bei 50 MiB pro Datei und 300 PDF-Seiten. Einzelne Funktionen haben engere Grenzen. Gescannte Dokumente benötigen für Texterkennung OCR; diese Funktion wird hier nicht angeboten. Änderungen können digitale Signaturen oder interaktive PDF-Inhalte beeinträchtigen. Seiten entfernen ist keine sichere Schwärzung.</p>
-    <p>Weitere Informationen (auf Englisch): <a href="/pdf-tools/privacy/">Datenschutzhinweise</a>,
-    <a href="/pdf-tools/limitations/">Grenzen der Werkzeuge</a> und
-    <a href="/pdf-tools/trust/">Quellcode und technische Nachweise</a>.</p>
+    <p>Weitere Informationen (auf Englisch): <a href="${SITE_BASE}privacy/">Datenschutzhinweise</a>,
+    <a href="${SITE_BASE}limitations/">Grenzen der Werkzeuge</a> und
+    <a href="${SITE_BASE}trust/">Quellcode und technische Nachweise</a>.</p>
     <p>Teile niemals vertrauliche Dokumente in öffentlichen GitHub-Issues.</p>
   </section>`
 }

@@ -2,7 +2,7 @@
 .tool-workspace { padding:24px 0 12px; min-width:0; }
 .workspace-context { display:flex; justify-content:space-between; align-items:start; gap:12px 24px; flex-wrap:wrap; }
 .workspace-breadcrumb { display:flex; align-items:center; gap:8px; flex-wrap:wrap; color:var(--fl-muted); font-size:.875rem; }
-.workspace-breadcrumb a { display:inline-flex; align-items:center; min-height:44px; color:var(--fl-accent); text-underline-offset:3px; }
+.workspace-breadcrumb a { display:inline-flex; align-items:center; min-height:44px; min-width:44px; color:var(--fl-accent); text-underline-offset:3px; }
 .workspace-help { max-width:440px; color:var(--fl-muted); font-size:.875rem; }
 .workspace-help summary { min-height:44px; padding:10px 0; cursor:pointer; color:var(--fl-accent); }
 .workspace-help p { line-height:1.6; margin:8px 0; }

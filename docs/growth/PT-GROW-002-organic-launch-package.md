@@ -4,7 +4,7 @@ Status: **DRAFT; DO NOT PUBLISH** until PT-BQA-002 production acceptance and own
 
 ## Scope, truthful product description
 
-**PDF Tools** is a free, MIT-licensed, open-source browser-based PDF toolkit with 14 implemented tool routes at the current reviewed release. Selected documents are processed locally in the browser; site assets and ordinary hosting requests are delivered by GitHub Pages. Do not imply zero network requests, anonymous access, independent security certification, complete redaction, true electronic signatures, OCR, or support for all PDF conversions. Confirm live capability count and wording before publication.
+**PDF Tools** is a free, MIT-licensed, open-source browser-based PDF toolkit with 23 tool entries in the English catalog as checked on 2026-12-10. Selected documents are processed locally in the browser; site assets and ordinary hosting requests are delivered by GitHub Pages. Do not imply zero network requests, anonymous access, independent security certification, permanent redaction, certificate-based digital signing, OCR, or support for all PDF conversions. The current signing tool adds a visual mark, not a certificate-based signature. The MIT license covers the project; third-party components can have separate licenses. Confirm live capability count and wording before publication.
 
 Live demo (verify before posting): https://akshat4112.github.io/pdf-tools/
 Source: https://github.com/Akshat4112/pdf-tools
@@ -13,21 +13,19 @@ Source: https://github.com/Akshat4112/pdf-tools
 
 | Priority | Channel | Angle | Conditions / gate |
 | --- | --- | --- | --- |
-| 1 | Show HN | Try a genuinely usable, no-signup local-browser PDF workflow; discuss implementation boundaries | Only after independently verified public demo, full acceptance and developer available for discussion. Official guidelines: https://news.ycombinator.com/showhn.html |
+| 1 | Show HN | Try a genuinely usable, no-signup local-browser PDF workflow; discuss implementation boundaries | Only after independently verified public demo, full acceptance and developer available for discussion. The maintainer must write and post in their own words, with no generated or AI-edited text, automated posting or vote solicitation. [Show HN](https://news.ycombinator.com/showhn.html) · [HN guidelines](https://news.ycombinator.com/newsguidelines.html) |
 | 2 | Reddit r/SideProject | Screenshots of synthetic example and specific feedback questions | Re-check current community rules immediately before posting; identify yourself as creator; no repetitive cross-posts. https://www.reddit.com/r/SideProject/ |
 | 3 | Reddit r/opensource | Engineering design trade-offs, open license and privacy boundaries | Community restricts spam/excessive self-promotion; consult current sidebar and moderators where uncertain. https://www.reddit.com/r/opensource/ |
-| 4 | DEV Community | Detailed technical article about static routing, local processing, and testable output | Make useful original engineering content, not keyword-stuffed promotion; review publication policy. https://dev.to/ |
+| 4 | DEV Community | Detailed technical article about static routing, local processing, and testable output | Make useful original engineering content, not keyword-stuffed promotion; follow the [content policy](https://dev.to/terms#11-content-policy) and [disclose AI assistance if used](https://dev.to/guidelines-for-ai-assisted-articles-on-dev). |
 | 5 | GitHub repository and relevant curated directories | Accurate README, screenshots, topic tags, license, contribution and issue links | PT-GROW-001 GitHub About fields and screenshot review must be complete; comply with individual listing terms |
 
-Sources were checked as of 2026-10-27; rules can change. No launch scheduling, social posts, subreddit submissions or paid listings are performed in this task.
+HN and DEV guidance and the [production catalog](https://akshat4112.github.io/pdf-tools/) and [privacy notice](https://akshat4112.github.io/pdf-tools/privacy/) were reviewed on 2026-12-10. The public Reddit rules pages did not expose their full current rules; neither subreddit is cleared. Recheck the rules and posting conditions before any separately approved publication. No launch scheduling, social posts, subreddit submissions or paid listings are performed in this task.
 
 ## Ready-to-review drafts
 
-### Show HN — *hold until live acceptance*
+### Show HN — *maintainer-authored only; hold until live acceptance*
 
-**Title:** Show HN: PDF Tools – free open-source PDF utilities that process files in your browser
-
-**First comment:** I built PDF Tools because I wanted straightforward PDF workflows without having to upload selected documents to a processing server. It is MIT-licensed and runs implemented PDF operations in the browser; the static website itself is hosted on GitHub Pages, so serving the site still involves normal hosting requests. I've focused on clear limitations and synthetic reproducible tests rather than broad claims about security or format fidelity. I'd love feedback on whether the tool states and reset behavior are understandable, and which real-world PDF edge cases are missing. Please use synthetic files in public bug reports.
+Use the live tool, not a landing page. There is deliberately no copy-ready title or comment here. If Akshat chooses this channel, he should independently describe why he built the app, share a workflow readers can try without signing up, and be available to discuss what he learned. Do not copy, edit or post generated copy for HN.
 
 ### r/SideProject — *draft, verify rules*
 

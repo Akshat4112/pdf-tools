@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const canonicalRoot = 'https://akshat4112.github.io/pdf-tools/'
+import { SITE_URL as canonicalRoot } from '../app/src/lib/siteConfig.ts'
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 
 export function writeReleaseCanaryManifest(dist, commit) {
