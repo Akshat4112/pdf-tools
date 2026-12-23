@@ -1,16 +1,25 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { readdirSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
+import { SITE_BASE, siteHref } from '../src/lib/siteConfig'
 
 const root = process.env.PDF_TOOLS_WEBP_CANDIDATE_DIR
 test.skip(!root || process.env.PDF_TOOLS_PRODUCTION_SMOKE === '1', 'Local WebP candidate only')
 const input = async (name: string) => (await readFile(path.join(root!, name))).toString('base64')
-const testEntry = '/pdf-tools/__test-static-webp-candidate.js'
+const testEntry = siteHref('__test-static-webp-candidate.js')
 const origin = 'http://127.0.0.1:4186'
 
 async function localRoute(page: Page) {
   const unexpected: string[] = []
+  function staticAssets(directory: URL, prefix: string): string[] {
+    return readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()
+      ? staticAssets(new URL(entry.name+'/',directory),prefix+entry.name+'/') : [prefix+entry.name])
+  }
+  const allowed=new Set([testEntry,SITE_BASE,siteHref('images-to-pdf/'),siteHref('favicon.svg'),
+    ...staticAssets(new URL('../dist/assets/',import.meta.url),siteHref('assets/')),
+    ...staticAssets(new URL('../dist/brand/',import.meta.url),siteHref('brand/'))])
   const candidate = ts.transpileModule(
     await readFile(new URL('../src/engines/staticWebpCandidate.ts', import.meta.url), 'utf8'),
     { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } },
@@ -21,7 +30,7 @@ async function localRoute(page: Page) {
     const req = route.request(), url = new URL(req.url())
     if (url.protocol === 'blob:' || url.protocol === 'data:') return route.continue()
     const privateText = /opaque|lossy|alpha|oriented|animated|generated-image/i.test(url.pathname)
-    if (url.origin !== origin || !url.pathname.startsWith('/pdf-tools/') || url.search ||
+    if (url.origin !== origin || !allowed.has(url.pathname) || url.search ||
         req.method() !== 'GET' || req.postData() || privateText) {
       unexpected.push(req.method() + ' ' + url.pathname)
       return route.abort()
@@ -30,11 +39,14 @@ async function localRoute(page: Page) {
     return route.continue()
   })
   await page.goto('images-to-pdf/')
-  return { unexpected }
+  const snapshot = () => page.evaluate(() => ({local:{...localStorage},session:{...sessionStorage}}))
+  const baseline=await snapshot(), cookies=await page.context().cookies()
+  const assertPrivate=async()=>{expect(await snapshot()).toEqual(baseline);expect(await page.context().cookies()).toEqual(cookies);expect(unexpected).toEqual([])}
+  return { unexpected, assertPrivate }
 }
 
 test('normalizes four static profiles and downloads their actual PDF through the established PNG workflow', async ({ page }, testInfo) => {
-  const { unexpected } = await localRoute(page)
+  const { assertPrivate } = await localRoute(page)
   const names = ['opaque.webp', 'alpha.webp', 'lossy.webp', 'lossy-alpha.webp']
   const payloads = await Promise.all(names.map(input))
   const normalized = await page.evaluate(async ({ testEntry, payloads }) => {
@@ -55,11 +67,11 @@ test('normalizes four static profiles and downloads their actual PDF through the
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name:/^Download / }).click()
   await (await pending).saveAs(testInfo.outputPath('static-webp-candidate.pdf'))
-  expect(unexpected).toEqual([])
+  await assertPrivate()
 })
 
 test('refuses animation and EXIF before native decode and discards a late result on cancel', async ({ page }) => {
-  const { unexpected } = await localRoute(page)
+  const { assertPrivate } = await localRoute(page)
   const payloads = await Promise.all(['opaque.webp','animated.webp','oriented.webp'].map(input))
   const result = await page.evaluate(async ({ testEntry, payloads }) => {
     const { normalizeStaticWebpBatch } = await import(testEntry)
@@ -92,11 +104,11 @@ test('refuses animation and EXIF before native decode and discards a late result
   }, { testEntry,payloads })
   expect(result).toEqual({predecode:['animation','profile'],cancelled:'cancelled',decodes:1,closed:1})
   await expect(page.getByRole('button', { name:/^Download / })).toHaveCount(0)
-  expect(unexpected).toEqual([])
+  await assertPrivate()
 })
 
 test('mixed JPG, PNG and static WebP preserve input order after refusing an animated batch', async ({ page }, testInfo) => {
-  const { unexpected } = await localRoute(page)
+  const { assertPrivate } = await localRoute(page)
   const payloads = await Promise.all(['control.jpg', 'alpha.webp', 'control.png', 'animated.webp'].map(input))
   const result = await page.evaluate(async ({ testEntry, payloads }) => {
     const { normalizeStaticWebpBatch } = await import(testEntry)
@@ -152,5 +164,35 @@ test('mixed JPG, PNG and static WebP preserve input order after refusing an anim
   const pending = page.waitForEvent('download')
   await download.click()
   await (await pending).saveAs(testInfo.outputPath('mixed-webp-candidate.pdf'))
-  expect(unexpected).toEqual([])
+  await assertPrivate()
+})
+
+test('malformed RIFF lengths and truncated frames are refused before native decode; direct WebP picker remains gated',async({page})=>{
+  const {assertPrivate}=await localRoute(page)
+  const payload=await input('opaque.webp')
+  const result=await page.evaluate(async({testEntry,payload})=>{
+    const {normalizeStaticWebpBatch}=await import(testEntry)
+    const good=Uint8Array.from(atob(payload),c=>c.charCodeAt(0))
+    const forged=good.slice();new DataView(forged.buffer).setUint32(16,0xffff_ffff,true)
+    const badRiff=good.slice();new DataView(badRiff.buffer).setUint32(4,badRiff.length-7,true)
+    const truncated=good.subarray(0,good.length-1)
+    const original=window.createImageBitmap
+    let decodes=0
+    window.createImageBitmap=(async(...args:Parameters<typeof createImageBitmap>)=>{
+      decodes++;return Reflect.apply(original,window,args)
+    }) as typeof createImageBitmap
+    try{
+      const reasons=[]
+      for(const bad of [forged,badRiff,truncated]){
+        try{await normalizeStaticWebpBatch([new Blob([good]),new Blob([bad])]);reasons.push('unexpected-success')}
+        catch(error){reasons.push((error as {reason:string}).reason)}
+      }
+      return {reasons,decodes}
+    }finally{window.createImageBitmap=original}
+  },{testEntry,payload})
+  expect(result).toEqual({reasons:['container','container','container'],decodes:0})
+  await page.locator('input[type=file]').setInputFiles({name:'static-image.webp',mimeType:'image/webp',buffer:Buffer.from(payload,'base64')})
+  await expect(page.getByRole('button',{name:'Create PDF',exact:true})).toBeDisabled()
+  await expect(page.getByRole('button',{name:/^Download /})).toHaveCount(0)
+  await assertPrivate()
 })

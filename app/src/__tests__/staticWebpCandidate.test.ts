@@ -19,7 +19,7 @@ function frame(width: number, height: number) {
   return bytes
 }
 const x = (flags: number, w = 3, h = 5) => Uint8Array.of(flags, 0, 0, 0, w - 1, 0, 0, h - 1, 0, 0)
-const vp8 = Uint8Array.of(0x10, 0, 0, 0x9d, 1, 0x2a, 3, 0, 5, 0, 0)
+const vp8 = Uint8Array.of(0x30, 0, 0, 0x9d, 1, 0x2a, 3, 0, 5, 0, 0)
 const alpha = Uint8Array.of(1, 0)
 const bad = (data: Uint8Array, reason: string) => expect(() => inspectStaticWebp(data)).toThrow(expect.objectContaining({ reason }))
 
@@ -50,6 +50,59 @@ describe('static WebP candidate admission', () => {
     bad(riff(['VP8L', frame(4097, 1)]), 'limits')
     bad(riff(['VP8L', frame(2001, 2000)]), 'limits')
     expect(inspectStaticWebp(riff(['VP8L', frame(2000, 2000)]))).toEqual({ width: 2000, height: 2000 })
+  })
+  it('refuses non-displayed VP8 frames, empty partitions, forged lengths and post-frame chunks', () => {
+    const hidden = vp8.slice(); hidden[0] &= ~0x10
+    bad(riff(['VP8 ',hidden]),'container')
+    const empty = vp8.slice(); empty[0] = 0x10
+    bad(riff(['VP8 ',empty]),'container')
+    const tooBigPartition = vp8.slice(); tooBigPartition[0] = 0x50
+    bad(riff(['VP8 ',tooBigPartition]),'container')
+    const good = riff(['VP8 ',vp8])
+    const corruptLength = good.slice(); new DataView(corruptLength.buffer).setUint32(16, 0xffff_ffff, true)
+    bad(corruptLength,'container')
+    bad(riff(['VP8 ',vp8],['JUNK',Uint8Array.of(1)]),'profile')
+    bad(riff(['VP8X',x(0)],['VP8X',x(0)],['VP8 ',vp8]),'container')
+  })
+  it('rejects inconsistent Blob lengths and read errors without native decoding', async () => {
+    const bitmap = vi.fn()
+    vi.stubGlobal('createImageBitmap',bitmap)
+    const good = riff(['VP8L',frame(3,5)])
+    const inconsistent = {size:good.byteLength-1,arrayBuffer:async()=>good.buffer} as unknown as Blob
+    const broken = {size:good.byteLength,arrayBuffer:async()=>{throw Error('not available')}} as unknown as Blob
+    try {
+      await expect(normalizeStaticWebpBatch([inconsistent])).rejects.toMatchObject({reason:'container'})
+      await expect(normalizeStaticWebpBatch([broken])).rejects.toMatchObject({reason:'decode'})
+      expect(bitmap).not.toHaveBeenCalled()
+    } finally {vi.unstubAllGlobals()}
+  })
+  it('checks cumulative PNG size and discards late encoder results, releasing canvases and bitmaps', async () => {
+    const good = new Blob([Uint8Array.from(riff(['VP8L',frame(3,5)]))])
+    const bitmapClose=vi.fn()
+    const bitmap=vi.fn(async()=>({width:3,height:5,close:bitmapClose}))
+    const cancelled=new AbortController()
+    let stopDuringEncode=false
+    const canvases: Array<{width:number;height:number}>=[]
+    const canvas=vi.fn(()=>{
+      const work={width:0,height:0,getContext:()=>({drawImage:vi.fn()}),
+        toBlob:(done:(blob:Blob)=>void)=>{
+          if(stopDuringEncode)cancelled.abort()
+          // Simulate native encoder accounting without allocating a large Blob.
+          done({type:'image/png',size:WEBP_CANDIDATE_LIMITS.maxTotalPngBytes/2+1} as Blob)
+        },
+      }
+      canvases.push(work);return work
+    })
+    vi.stubGlobal('createImageBitmap',bitmap);vi.stubGlobal('document',{createElement:canvas})
+    try {
+      await expect(normalizeStaticWebpBatch([good,good,good])).rejects.toMatchObject({reason:'limits'})
+      expect(bitmap).toHaveBeenCalledTimes(2)
+      stopDuringEncode=true
+      await expect(normalizeStaticWebpBatch([good,good],cancelled.signal)).rejects.toMatchObject({reason:'cancelled'})
+      expect(bitmap).toHaveBeenCalledTimes(3)
+      expect(bitmapClose).toHaveBeenCalledTimes(3)
+      expect(canvases.every(work=>work.width===0&&work.height===0)).toBe(true)
+    } finally {vi.unstubAllGlobals()}
   })
   it('rejects compressed/aggregate size before any read and aggregate pixels before any decode', async () => {
     const arrayBuffer = vi.fn()

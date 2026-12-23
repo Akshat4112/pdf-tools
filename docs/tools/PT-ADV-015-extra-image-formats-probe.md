@@ -89,3 +89,22 @@ changed. The valid retry downloads a three-page PDF, checked independently for
 three distinct page sizes, the image order, pixel colors and the WebP alpha
 background. This is not a public mixed-input admission policy, a native device
 pass, or a change to the Formats or Limits claims.
+
+### Refresh qualification
+
+The opt-in test server now follows the actual build's configured base path;
+dedicated-domain and original GitHub Pages builds remain isolated from the
+public route registry. The local test route permits only the explicitly
+injected module, selected workspace, and packaged asset files. The stricter
+VP8 header guard rejects non-displayed frames and zero/oversized first
+partitions; inconsistent Blob lengths, malformed chunk lengths and read
+failures are refused without native decode. Synthetic encoder tests check
+combined PNG byte ceilings, cancellation after encoding, bitmap disposal and
+canvas reset. The browser test additionally confirms that malformed data
+never reaches native decoding and a direct WebP input remains refused by the
+public picker. No qualification cap has been widened.
+
+BMP/GIF/TIFF are not admitted by this candidate; BMP needs its own validated
+layout parser and budgets, GIF needs an independent bounded frame policy,
+and TIFF needs a validated multipage decoder/selection UI. HEIC is untested
+and separately gated. No support announcements or runtime picker changes.

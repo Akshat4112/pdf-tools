@@ -160,6 +160,7 @@ const words: Readonly<Record<string, string>> = {
   "Order": "Orden",
   "Merging your PDFs": "Uniendo los archivos PDF",
   "Select at least two PDFs to merge. Files merge in the order shown — use the arrows to reorder.": "Selecciona al menos dos archivos PDF. Se unirán en el orden que ves; usa las flechas para cambiarlo.",
+  "Both scan stacks must contain at least one page.": "Cada archivo escaneado debe contener al menos una página.",
   "Select at least two PDFs to merge.": "Selecciona al menos dos archivos PDF para unirlos.",
   "Add at least one more PDF to merge.": "Agrega al menos un archivo PDF más para continuar.",
   "A new file is created; your originals are untouched.": "Se crea un archivo nuevo sin modificar los originales.",

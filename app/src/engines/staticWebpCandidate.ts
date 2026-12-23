@@ -72,7 +72,7 @@ export function inspectStaticWebp(bytes: Uint8Array): WebpDimensions {
       if (size <= 10 || bytes[start + 3] !== 0x9d || bytes[start + 4] !== 1 || bytes[start + 5] !== 0x2a) return container()
       const tag = u24(bytes, start)
       const width = view.getUint16(start + 6, true), height = view.getUint16(start + 8, true)
-      if ((tag & 1) !== 0 || ((tag >>> 1) & 7) > 3 || (tag >>> 5) > size - 10 ||
+      if ((tag & 1) !== 0 || ((tag >>> 1) & 7) > 3 || (tag & 0x10) === 0 || (tag >>> 5) === 0 || (tag >>> 5) > size - 10 ||
           (width & 0xc000) !== 0 || (height & 0xc000) !== 0 || Boolean(flags & 0x10) !== alph) return container()
       frame = bounded(width, height)
     } else return unsupported()
@@ -96,8 +96,10 @@ export async function normalizeStaticWebpBatch(files: readonly Blob[], signal?: 
   let pixels = 0
   for (const file of files) {
     check(signal)
-    const data = await file.arrayBuffer()
+    let data: ArrayBuffer
+    try { data = await file.arrayBuffer() } catch { check(signal); return decode() }
     check(signal)
+    if (data.byteLength !== file.size) return container()
     const dims = inspectStaticWebp(new Uint8Array(data))
     pixels += dims.width * dims.height
     if (pixels > WEBP_CANDIDATE_LIMITS.totalPixels) return limits()

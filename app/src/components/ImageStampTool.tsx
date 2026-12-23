@@ -130,7 +130,7 @@ export default function ImageStampTool({ onText, onExit }: { onText(): void; onE
         <OverlayCanvas key={previewPage} bytes={result.output.bytes} pageNumber={previewPage} onReady={previewReady}/>
       </section>
       {renderedPage === previewPage
-        ? <ResultPanel outputs={[result.output]} onDownload={download} onRetry={adjust} retryLabel="Adjust settings" onReset={reset} onContinue={onExit}/>
+        ? <ResultPanel outputs={[result.output]} onDownload={download} onRetry={adjust} retryLabel="Adjust settings" onReset={reset} onContinue={onExit} downloadNote="This watermark does not redact the content underneath. The image may contain metadata."/>
         : <button type="button" className="btn-ghost" onClick={adjust}>Adjust settings</button>}
     </> : null}
   </div>

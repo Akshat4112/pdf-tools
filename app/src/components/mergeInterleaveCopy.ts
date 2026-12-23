@@ -34,4 +34,22 @@ const de: typeof en = {
   stale: 'Die Seitenzahlen stimmen nicht mehr mit der Vorschau überein. Prüfe die Dateien erneut.',
   cannotInspect: 'Die Stapel konnten nicht in der Vorschau angezeigt werden. Prüfe die Dateien und Seitengrenzen oder wähle die Dateien erneut aus.',
 }
-export const mergeInterleaveCopy = (locale: string) => locale === 'de' ? de : en
+const es: typeof en = {
+  legend: 'Método de unión',
+  enable: 'Alternar anversos y reversos escaneados',
+  instructions: 'Coloca primero el archivo con los anversos y después el de los reversos. Usa las flechas de la lista para cambiar el orden.',
+  reverse: 'Invertir el orden de los reversos antes de emparejar',
+  waiting: 'Contando las páginas de los archivos…',
+  choose: 'Selecciona exactamente dos archivos PDF escaneados.',
+  preview: 'Orden de las páginas alternadas',
+  explanation: 'Se alterna un anverso con un reverso. Si un archivo tiene más páginas, las que sobren quedan al final. No se elimina ninguna página.',
+  order: 'Mostrar todas las páginas de salida',
+  front: 'Anverso',
+  back: 'Reverso',
+  spare: 'sin pareja',
+  action: 'Unir páginas alternadas',
+  running: 'Uniendo las páginas alternadas',
+  stale: 'La cantidad de páginas ya no coincide con la vista previa. Revisa los archivos de nuevo.',
+  cannotInspect: 'No se pudo mostrar la vista previa. Revisa los archivos y el límite de páginas o vuelve a seleccionarlos.',
+}
+export const mergeInterleaveCopy = (locale: string) => locale === 'de' ? de : locale === 'es' ? es : en

@@ -50,3 +50,48 @@ test('PT-SEO-010: German Extract produces verified selected pages without data e
   await expect(page.locator('.file-row')).toHaveCount(0)
   expect(await page.evaluate(() => [Object.keys(localStorage), Object.keys(sessionStorage)])).toEqual([[], []])
 })
+
+test('PT-IMP-002: German Extract reports bad ranges and recovers without stale output', async ({ page }) => {
+  const doc = await PDFDocument.create()
+  for (const width of [301, 302, 303, 304]) doc.addPage([width, 400])
+  await page.goto('de/extract-pages/')
+  const picker = page.locator('input[type=file]')
+  await picker.setInputFiles({ name: 'synthetic-german-extract.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()) })
+  const field = page.getByRole('textbox', { name: 'Zu extrahierende Seiten', exact: true })
+  const status = page.locator('#page-selection-status')
+  const action = page.getByRole('button', { name: 'Ausgewählte Seiten extrahieren', exact: true })
+  await expect(field).toBeEnabled()
+  await expect(status).toHaveText('Wähle mindestens eine Seite aus, um fortzufahren.')
+  for (const [value, message] of [
+    ['5', "Der Bereich '5' ist für ein Dokument mit 4 Seiten ungültig."],
+    ['4-2', "Der Bereich '4-2' verläuft rückwärts."],
+    ['x', "'x' ist keine gültige Seite oder kein gültiger Seitenbereich."],
+  ]) {
+    await field.fill(value)
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(status).toHaveText(message)
+    await expect(action).toBeDisabled()
+    await expect(page.getByRole('region', { name: 'Ergebnisse' })).toHaveCount(0)
+  }
+
+  await field.fill('4, 2, 4')
+  await expect(field).toHaveAttribute('aria-invalid', 'false')
+  await expect(status).toHaveText('2 ausgewählt · 2 Seiten im Ergebnis')
+  await expect(page.getByText('Reihenfolge im Ergebnis: 4, 2')).toBeVisible()
+  await action.click()
+  await expect(page.getByRole('region', { name: 'Ergebnisse' })).toBeVisible()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /^Herunterladen / }).click(),
+  ])
+  const output = await PDFDocument.load(await readFile((await download.path())!))
+  expect(output.getPages().map(item => item.getWidth())).toEqual([304, 302])
+
+  await page.getByRole('button', { name: 'Einstellungen anpassen', exact: true }).click()
+  await expect(field).toHaveValue('4, 2, 4')
+  await expect(page.getByRole('region', { name: 'Ergebnisse' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Seitenauswahl löschen', exact: true }).click()
+  await expect(field).toHaveValue('')
+  await expect(status).toHaveText('Wähle mindestens eine Seite aus, um fortzufahren.')
+  await expect(action).toBeDisabled()
+})

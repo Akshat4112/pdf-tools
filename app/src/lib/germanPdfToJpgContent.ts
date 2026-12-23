@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { GERMAN_PDF_TO_JPG_COPY } from './germanToolSeo.ts'
 import { germanToolLandingHtml } from './germanToolLanding.ts'
 import { escapeHtml } from './pageMetadata.ts'
@@ -20,13 +21,13 @@ export function germanPdfToJpgArticleHtml(): string {
     <p>Die Website und erforderliche Programmdateien werden von GitHub Pages geladen. Mit „Neu beginnen“ entfernst du die Auswahl, Einstellungen und erzeugten Ergebnisse aus dem Arbeitsbereich, nicht jedoch heruntergeladene Dateien. Falls eine benötigte Datei nicht geladen werden kann, aktualisiere die Seite und wähle das Original erneut aus.</p>
   </section>
   <nav class="related-tools" aria-label="Weitere PDF-Werkzeuge"><h2>Weitere Werkzeuge</h2><ul>
-    <li><a href="/pdf-tools/de/images-to-pdf/" hreflang="de">Bilder zu PDF</a></li>
-    <li><a href="/pdf-tools/de/extract-pages/" hreflang="de">PDF-Seiten extrahieren</a></li>
-    <li><a href="/pdf-tools/pdf-to-png/" hreflang="en">PDF in PNG umwandeln (Englisch)</a></li>
+    <li><a href="${SITE_BASE}de/images-to-pdf/" hreflang="de">Bilder zu PDF</a></li>
+    <li><a href="${SITE_BASE}de/extract-pages/" hreflang="de">PDF-Seiten extrahieren</a></li>
+    <li><a href="${SITE_BASE}pdf-to-png/" hreflang="en">PDF in PNG umwandeln (Englisch)</a></li>
   </ul></nav>`
 }
 export function germanPdfToJpgStaticHtml(): string {
-  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="/pdf-tools/de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDF in JPG umwandeln</span></nav>
+  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="${SITE_BASE}de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDF in JPG umwandeln</span></nav>
   <h1>${escapeHtml(GERMAN_PDF_TO_JPG_COPY.heading)}</h1><p>${escapeHtml(GERMAN_PDF_TO_JPG_COPY.description)}</p>
   <p>Aktiviere JavaScript, um PDF-Seiten im Browser in JPG-Bilder umzuwandeln. Diese Hinweise sind auch ohne JavaScript lesbar.</p>` + germanPdfToJpgArticleHtml()
 }

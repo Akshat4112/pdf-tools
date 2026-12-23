@@ -1,7 +1,8 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { GUIDES, guideByPath, guideDirectoryHtml, guideHref, type Guide } from './guideCatalog.ts'
 import { getTool } from '../registry.ts'
 
-const sample = (file: string, label: string) => `<a class="guide-download" href="/pdf-tools/examples/${file}" download>${label}</a>`
+const sample = (file: string, label: string) => `<a class="guide-download" href="${SITE_BASE}examples/${file}" download>${label}</a>`
 const RELATED: Record<Guide['id'], Guide['id']> = {
   'combine-pdfs-in-order': 'share-selected-pages',
   'share-selected-pages': 'combine-pdfs-in-order',
@@ -67,9 +68,9 @@ const CONTENT: Record<Guide['id'], string> = {
 }
 
 export function guideHtml(path: string): string | undefined {
-  if (path === '/guides') return `<nav class="workspace-breadcrumb" aria-label="Breadcrumb"><a href="/pdf-tools/">All PDF tools</a><span aria-hidden="true">/</span><span aria-current="page">Guides</span></nav><header><h1>Practical PDF guides</h1><p>Complete a specific workflow, try small synthetic examples and check what the tools actually produce.</p></header>${guideDirectoryHtml('Choose a guide')}<p>All examples are invented and safe to download. Opening the website and downloading examples connects to GitHub Pages; processing your own documents remains in your browser.</p>`
+  if (path === '/guides') return `<nav class="workspace-breadcrumb" aria-label="Breadcrumb"><a href="${SITE_BASE}">All PDF tools</a><span aria-hidden="true">/</span><span aria-current="page">Guides</span></nav><header><h1>Practical PDF guides</h1><p>Complete a specific workflow, try small synthetic examples and check what the tools actually produce.</p></header>${guideDirectoryHtml('Choose a guide')}<p>All examples are invented and safe to download. Opening the website and downloading examples connects to GitHub Pages; processing your own documents remains in your browser.</p>`
   const guide = guideByPath(path)
   if (!guide) return undefined
   const related = GUIDES.find(item => item.id === RELATED[guide.id])!
-  return `<nav class="workspace-breadcrumb" aria-label="Breadcrumb"><a href="/pdf-tools/">All PDF tools</a><span aria-hidden="true">/</span><a href="/pdf-tools/guides/">Guides</a><span aria-hidden="true">/</span><span aria-current="page">${guide.title}</span></nav><article class="guide-content"><header><p class="fl-eyebrow">PRACTICAL GUIDE</p><h1>${guide.title}</h1><p class="guide-intro">${guide.summary}</p></header><nav class="guide-tools" aria-label="Tools used in this guide">${guide.tools.map(id => `<a href="/pdf-tools${getTool(id).route}/">${getTool(id).title}</a>`).join('')}</nav>${CONTENT[guide.id]}<aside class="guide-next"><h2>Continue with another task</h2><a href="${guideHref(related)}">${related.title}</a><a href="/pdf-tools/guides/">Browse all PDF guides</a></aside></article>`
+  return `<nav class="workspace-breadcrumb" aria-label="Breadcrumb"><a href="${SITE_BASE}">All PDF tools</a><span aria-hidden="true">/</span><a href="${SITE_BASE}guides/">Guides</a><span aria-hidden="true">/</span><span aria-current="page">${guide.title}</span></nav><article class="guide-content"><header><p class="fl-eyebrow">PRACTICAL GUIDE</p><h1>${guide.title}</h1><p class="guide-intro">${guide.summary}</p></header><nav class="guide-tools" aria-label="Tools used in this guide">${guide.tools.map(id => `<a href="${SITE_BASE}${getTool(id).route.slice(1)}/">${getTool(id).title}</a>`).join('')}</nav>${CONTENT[guide.id]}<aside class="guide-next"><h2>Continue with another task</h2><a href="${guideHref(related)}">${related.title}</a><a href="${SITE_BASE}guides/">Browse all PDF guides</a></aside></article>`
 }
