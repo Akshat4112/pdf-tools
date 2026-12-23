@@ -38,6 +38,14 @@ const expectToolError = (code: string | RegExp, fn: () => unknown) => {
   throw new Error(`expected toolError ${code}, no throw`)
 }
 
+async function sizeFixturePart(source: Uint8Array, pages: number[]) {
+  const { PDFDocument } = await import('pdf-lib')
+  const src = await PDFDocument.load(source, { updateMetadata: false })
+  const part = await PDFDocument.create({ updateMetadata: false })
+  for (const page of await part.copyPages(src, pages.map(n => n - 1))) part.addPage(page)
+  return part.save()
+}
+
 async function runSplit(input: SplitInput) {
   const job = startSplit(input)
   await job.completion
@@ -203,6 +211,82 @@ describe('startSplit flow (engine + verification + ZIP)', () => {
     expect(job.state).toBe('failed')
     expect(job.error?.code).toBe('E-CONFIG-01')
     expect(job.result).toBeUndefined()
+  })
+
+
+  it('size bound uses actual output bytes; ZIP receipts cover every page exactly once in order', async () => {
+    const source = f002, before = source.slice()
+    const singles = await Promise.all(Array.from({length:30}, (_, i) => sizeFixturePart(source, [i+1])))
+    const limit = Math.max(...singles.map(bytes => bytes.length)) + 50
+    const result = await runSplit({
+      file: {displayName:'size-limited.pdf',bytes:source}, mode:'max-size', maxPartBytes:limit,
+    })
+    expect(result.verified).toBe(true)
+    const entries = unzipSync(result.bytes)
+    const keys = Object.keys(entries)
+    expect(keys.length).toBeGreaterThan(1)
+    const receipt = (result as import('../tools/splitFlow').SplitOutcome).partReceipts!
+    expect(receipt.map(part => part.name)).toEqual(keys)
+    const originals = await pageTexts(source), output: string[] = []
+    let next = 1
+    for (const [i,name] of keys.entries()) {
+      const part = entries[name]
+      expect(part.length).toBeLessThanOrEqual(limit)
+      expect(receipt[i].actualBytes).toBe(part.length)
+      expect(receipt[i].firstPage).toBe(next)
+      const texts = await pageTexts(part)
+      expect(receipt[i].lastPage).toBe(next + texts.length - 1)
+      output.push(...texts)
+      next += texts.length
+    }
+    expect(output).toEqual(originals)
+    expect(source).toEqual(before)
+  })
+
+  it('exact equality fits and impossible single-page output fails without a download', async () => {
+    const whole = await sizeFixturePart(f002, Array.from({length:30}, (_, i) => i+1))
+    const job = startSplit({file:{displayName:'same.pdf',bytes:f002},mode:'max-size',maxPartBytes:whole.length})
+    await job.completion
+    expect(job.state).toBe('done')
+    expect(job.result?.partReceipts).toHaveLength(1)
+    expect(job.result?.partReceipts?.[0].actualBytes).toBe(whole.length)
+    const impossible = startSplit({file:{displayName:'small.pdf',bytes:f002},mode:'max-size',maxPartBytes:1})
+    await impossible.completion
+    expect(impossible.state).toBe('failed')
+    expect(impossible.error?.message).toMatch(/^Page 1 alone needs \d+ bytes, above the 1-byte limit/)
+    expect(impossible.result).toBeUndefined()
+  })
+
+  it('late oversized page and invalid/cancelled jobs expose no partial ZIP', async () => {
+    const {PDFDocument} = await import('pdf-lib')
+    const pdf = await PDFDocument.create()
+    pdf.addPage([180,220]).drawText('First')
+    const second = pdf.addPage([180,220])
+    // Large deterministic uncompressed stream uniquely attached to the second page.
+    const padding = new TextEncoder().encode('%' + 'x'.repeat(10000) + '\n')
+    const stream = pdf.context.stream(padding)
+    second.node.addContentStream(pdf.context.register(stream))
+    const source = await pdf.save()
+    const [first, oversized] = await Promise.all([sizeFixturePart(source,[1]),sizeFixturePart(source,[2])])
+    expect(oversized.length).toBeGreaterThan(first.length)
+    const limit = first.length
+    const impossible = startSplit({file:{displayName:'later.pdf',bytes:source},mode:'max-size',maxPartBytes:limit})
+    await impossible.completion
+    expect(impossible.error?.message).toBe(`Page 2 alone needs ${oversized.length} bytes, above the ${limit}-byte limit. Increase the limit or use a separately compressed copy.`)
+    expect(impossible.result).toBeUndefined()
+    for (const maxPartBytes of [undefined,0,1.5,52428801,NaN]) {
+      const bad = startSplit({file:{displayName:'bad.pdf',bytes:f002},mode:'max-size',maxPartBytes})
+      await bad.completion
+      expect(bad.error?.code).toBe('E-CONFIG-01')
+      expect(bad.result).toBeUndefined()
+    }
+    const parts = await Promise.all(Array.from({length:30}, (_,i)=>sizeFixturePart(f002,[i+1])))
+    const cancelling = startSplit({file:{displayName:'cancel.pdf',bytes:f002},mode:'max-size',maxPartBytes:Math.max(...parts.map(p=>p.length))+50}, {
+      onProgress: progress => { if (progress.fraction > 0) cancelling.cancel() },
+    })
+    await cancelling.completion
+    expect(cancelling.state).toBe('cancelled')
+    expect(cancelling.result).toBeUndefined()
   })
 
   it('encrypted input fails with E-INPUT-02 before any output', async () => {
