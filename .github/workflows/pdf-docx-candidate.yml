@@ -1,0 +1,80 @@
+name: Gated PDF-to-DOCX text candidate verification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pdf-docx-candidate.yml'
+      - 'app/prototypes/pdf-docx/**'
+      - 'app/spikes/pdf-docx-candidate/**'
+      - 'app/src/__tests__/pdfDocxCandidate.test.ts'
+      - 'app/tsconfig.pdf-docx-candidate.json'
+      - 'app/vite.pdf-docx-candidate.config.ts'
+      - 'app/playwright.pdf-docx-candidate.config.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/security/pdfPolicy.ts'
+      - 'app/src/assets/overlayFont.ts'
+      - 'app/package-lock.json'
+      - 'fixtures/pdf/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pdf-docx-candidate.yml'
+      - 'app/prototypes/pdf-docx/**'
+      - 'app/spikes/pdf-docx-candidate/**'
+      - 'app/src/__tests__/pdfDocxCandidate.test.ts'
+      - 'app/tsconfig.pdf-docx-candidate.json'
+      - 'app/vite.pdf-docx-candidate.config.ts'
+      - 'app/playwright.pdf-docx-candidate.config.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/security/pdfPolicy.ts'
+      - 'app/src/assets/overlayFont.ts'
+      - 'app/package-lock.json'
+      - 'fixtures/pdf/**'
+
+permissions:
+  contents: read
+
+jobs:
+  pdf-docx-candidate:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked app dependencies
+        run: npm ci
+      - name: Install independent target readers, Noble Python
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv libreoffice-writer poppler-utils fonts-liberation
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/pdf-docx-reader"
+          "$RUNNER_TEMP/pdf-docx-reader/bin/python3" -m pip install python-docx==1.2.0 lxml==6.1.1 typing-extensions==4.16.0
+          "$RUNNER_TEMP/pdf-docx-reader/bin/python3" -c 'from docx import Document'
+          printf '%s\n' "$RUNNER_TEMP/pdf-docx-reader/bin" >> "$GITHUB_PATH"
+      - name: Typecheck and build isolated candidate
+        run: |
+          npx tsc -p tsconfig.pdf-docx-candidate.json
+          npx vite build --config vite.pdf-docx-candidate.config.ts
+      - name: Unit and real browser output verification
+        run: |
+          npx vitest run src/__tests__/pdfDocxCandidate.test.ts
+          npx playwright test -c playwright.pdf-docx-candidate.config.ts
+      - name: Check normal custom-domain app does not publish this candidate
+        env:
+          PDF_TOOLS_CUSTOM_DOMAIN: '1'
+        run: |
+          npm run build
+          node ../scripts/verify-custom-domain.mjs dist
+          test ! -e dist/spikes/pdf-docx-candidate
+          test ! -e dist/pdf-to-docx
