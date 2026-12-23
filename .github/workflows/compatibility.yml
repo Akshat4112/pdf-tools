@@ -41,3 +41,18 @@ jobs:
         run: npm run build
       - name: Compatibility smoke — no private fixtures/artifacts
         run: npx playwright test --config playwright.compat.config.ts --max-failures=1
+
+      # Use Noble's own Python inside the container. Host-cached Python can
+      # start but lack a usable SSL module when the host and image differ.
+      - name: Install independent PDF reader for R2 outputs
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/r2-pdf-reader"
+          "$RUNNER_TEMP/r2-pdf-reader/bin/python3" -c 'import ssl'
+          "$RUNNER_TEMP/r2-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/r2-pdf-reader/bin/python3" -c 'import pymupdf'
+          printf '%s\n' "$RUNNER_TEMP/r2-pdf-reader/bin" >> "$GITHUB_PATH"
+
+      - name: Firefox and WebKit R2 output matrix — synthetic downloads only
+        run: npx playwright test --config playwright.r2-outputs.config.ts

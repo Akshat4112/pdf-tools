@@ -1,6 +1,6 @@
 export type CandidateOptions = Record<string, string>
 export type CandidateRequest = { file: File; options: CandidateOptions }
-export type CandidateResult = { bytes: Uint8Array<ArrayBufferLike>; pageCount: number }
+export type CandidateResult = { bytes: Uint8Array<ArrayBufferLike>; pageCount: number; expectedPageText: string[] }
 export type CandidateResponse = { ok: true; result: CandidateResult } | { ok: false; message: string }
 
 type CandidateWorkerHost = {

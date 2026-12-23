@@ -19,6 +19,9 @@ test('unsupported characters in content and headings are refused by name, never 
   await expect(makeTextPdf(utf8('ok 😀'))).rejects.toMatchObject({ code: 'glyph', message: expect.stringContaining('U+1F600') })
   await expect(makeTextPdf(utf8('ok'), { heading: 'Ł' })).rejects.toMatchObject({ code: 'glyph', message: expect.stringContaining('U+0141') })
   await expect(makeTextPdf(utf8('Cafe\u0301'))).rejects.toMatchObject({ code: 'glyph', message: expect.stringContaining('U+0301') })
+  for (const [source, codepoint] of [['हिन्दी','U+0939'],['العربية','U+0627'],['漢字','U+6F22'],['x\u202ey','U+202E']]) {
+    await expect(makeTextPdf(utf8(source))).rejects.toMatchObject({ code: 'glyph', message: expect.stringContaining(codepoint) })
+  }
   await expect(makeTextPdf(utf8('ok'), { heading: 'heading\nline' })).rejects.toMatchObject({ code: 'input' })
 })
 
@@ -48,4 +51,11 @@ test('embedded project font and mapped text export on both page sizes; long line
 
 test('page ceiling refuses excessive blank lines instead of returning a partial PDF', async () => {
   await expect(makeTextPdf(utf8('A' + '\n'.repeat(8_000)))).rejects.toMatchObject({ code: 'limit', message: expect.stringContaining('120 pages') })
+})
+
+test('intended per-page text records preserve heading and original non-whitespace content', async () => {
+  const source = 'Grüße\n' + 'LongABC0123456789'.repeat(60) + '\n' + 'Audit row\n'.repeat(100)
+  const data = await makeTextPdf(utf8(source), { heading: 'Résumé' })
+  expect(data.expectedPageText).toHaveLength(data.pageCount)
+  expect(data.expectedPageText.join('').replace(/\s/gu, '')).toEqual(('Résumé' + source).replace(/\s/gu, ''))
 })

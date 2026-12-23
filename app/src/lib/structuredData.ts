@@ -29,10 +29,21 @@ export function pageStructuredData(canonical: string): { '@context': string; '@g
       info ? { name: info.title, item: canonical } : hub ? { name: hub.title, item: hubPageMeta(hub).canonical } : { name: 'Guides', item: GUIDE_INDEX_META.canonical },
       ...(tool ? [{ name: tool.title, item: canonical }] : guide ? [{ name: guide.title, item: canonical }] : []),
     ]
-    graph.push({ '@type': 'BreadcrumbList', '@id': `${canonical}#breadcrumb`,
+    const breadcrumb = { '@id': `${canonical}#breadcrumb` }
+    graph.push({ '@type': 'BreadcrumbList', ...breadcrumb,
       itemListElement: trail.map((entry, index) => ({ '@type': 'ListItem', position: index + 1, ...entry })),
     })
-    if (tool) graph.push(application(canonical, tool.title, page.description))
+    const pageNode: SchemaNode = {
+      '@type': (!tool && hub) || canonical === GUIDE_INDEX_META.canonical ? 'CollectionPage' : 'WebPage',
+      '@id': `${canonical}#webpage`, url: canonical, name: page.title, description: page.description,
+      inLanguage: 'en', isPartOf: site, breadcrumb,
+    }
+    if (tool) {
+      const app = application(canonical, tool.title, page.description)
+      pageNode.mainEntity = { '@id': app['@id'] }
+      graph.push(app)
+    }
+    graph.push(pageNode)
   }
   return { '@context': 'https://schema.org', '@graph': graph }
 }
