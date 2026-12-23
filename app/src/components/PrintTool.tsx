@@ -185,7 +185,7 @@ export default function PrintTool({ onExit }: { onExit(): void }) {
       <h1 className="tool-heading">Pages per Sheet</h1>
       <p className="tool-subtitle">Place two or four pages on each printable sheet, or arrange a duplex booklet. Your file stays in this browser.</p>
     </header>
-    <p className="panel-hint">For static PDFs only. Files with forms, annotations (including links), layers, page-level transparency groups, or detected digital signatures are not supported. Bookmarks and document metadata are not copied.</p>
+    <p className="panel-hint">For static PDFs only. Files with forms, annotations (including links), layers, page-level transparency groups, or detected digital signatures are not supported. Bookmarks and document metadata are not copied. The visible page clipping is for layout only: underlying content can remain embedded. Do not use this tool as redaction or confidential content isolation.</p>
     {phase === 'configure' ? <>
       <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} pickerButtonRef={pickerRef}/>
       {selected && !current ? <p role="status">Reading PDF pages…</p> : null}

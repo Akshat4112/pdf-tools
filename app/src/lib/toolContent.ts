@@ -239,7 +239,7 @@ export const TOOL_CONTENT = {
   'print-layout': {
     intro: 'Arrange two or four PDF pages on A4 or US Letter paper, or impose a folded duplex booklet.',
     steps: ['Choose a static PDF.', 'Select two/four pages or Duplex booklet, stock and margin. For a booklet, choose binding and flip edge, then preview both sides.', 'Create and download a printable PDF. Match the paper size and use actual size; for booklet output, print one PDF page per side, double-sided with the selected flip edge.'],
-    formats: 'A new PDF from static pages. Forms, annotations, layers, page transparency groups and detected digital signatures are unsupported. Bookmarks and metadata are not copied.',
+    formats: 'A new PDF from static pages. Forms, annotations, layers, page transparency groups and detected digital signatures are unsupported. Bookmarks and metadata are not copied. Page clipping is layout-only and can retain hidden source content; not redaction.',
     limit: 'Up to 50 MiB and 300 pages. Paper margins can be from 0 to 144 points and the slot gap is 12 points.',
     example: 'A five-page PDF at 4-up makes two sheets. Pages 1 to 4 fill the first sheet left to right, top to bottom. Page 5 occupies just the first slot on the last sheet.',
     faq: { question: 'Does this make a folded booklet?', answer: 'Choose Duplex booklet to arrange front/back pairs for folding, with left/right binding and end padding to a multiple of four. Use landscape, actual size, one PDF page per side and the selected duplex flip edge in the printer dialog. Do not select booklet or N-up printing again. Ordinary two/four-page output stays in source order.' },

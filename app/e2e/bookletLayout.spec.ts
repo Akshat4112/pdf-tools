@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { PDFDocument, degrees, rgb } from 'pdf-lib'
+import { explicitSignatureFixture,indirectStreamLengthFixture } from '../src/__tests__/rewriteSafetyFixtures'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -111,3 +112,14 @@ for (const scenario of [
     expect((await preview(page)).map(slot=>slot.page)).toEqual(Array.from({length:Math.min(4,scenario.count)},(_,i)=>i+1))
   })
 }
+
+
+test('unsafe parsed source refuses both N-up and booklet before any output',async({page})=>{
+  for(const [bytes,expected] of [[await explicitSignatureFixture(undefined,true),'digitally signed'],[indirectStreamLengthFixture(),'stream length']] as const){
+    await page.goto('print-layout/')
+    await page.locator('input[type=file]').setInputFiles({name:'guard.pdf',mimeType:'application/pdf',buffer:Buffer.from(bytes)})
+    await expect(page.getByRole('alert')).toContainText(expected)
+    await expect(page.getByRole('button',{name:'Create printable PDF',exact:true})).toBeDisabled()
+    await expect(page.getByRole('button',{name:/^Download /})).toHaveCount(0)
+  }
+})

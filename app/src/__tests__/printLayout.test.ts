@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { startPrintLayout } from '../tools/printLayoutFlow'
+import { explicitSignatureFixture,indirectStreamLengthFixture } from './rewriteSafetyFixtures'
+import { openDocument } from '../engines/pdfjs'
 import { planPrintSheets, uprightMatrix, type PrintOptions, type PrintPage } from '../tools/printLayoutPlan'
 
 const options: PrintOptions = {paper:'letter', perSheet:4, landscape:true, margin:30}
@@ -89,5 +92,15 @@ describe('duplex booklet imposition', () => {
     expect(()=>planPrintSheets(pages(4),{...book,perSheet:4})).toThrow('booklet')
     expect(()=>planPrintSheets(pages(4),{...book,booklet:{binding:'invalid' as 'left',flip:'short'}})).toThrow('booklet')
     expect(()=>planPrintSheets([],book)).toThrow('no readable pages')
+  })
+})
+
+
+describe('print source rewrite safety',()=>{
+  it('refuses explicit signature indicators, even orphan signature dictionaries, and the valid indirect Length truncation fixture in both modes',async()=>{
+    const source=indirectStreamLengthFixture(),reader=await openDocument(source,{strict:true,quiet:true});try{const p=await reader.getPage(1),text=(await p.getTextContent()).items.map(item=>item.str).join(' ');expect(text).toContain('First');expect(text).toContain('Second');p.cleanup()}finally{await reader.destroy()}
+    for(const mode of [{...options,perSheet:2 as const},{...options,perSheet:2 as const,booklet:{binding:'left' as const,flip:'short' as const}}]){
+      for(const [bytes,expected] of [[source,'stream length'],[await explicitSignatureFixture(undefined,true),'digitally signed']] as const){const job=startPrintLayout({file:{displayName:'fixture.pdf',bytes},options:mode});await job.completion;expect(job.result).toBeUndefined();expect(job.error?.message).toContain(expected)}
+    }
   })
 })
