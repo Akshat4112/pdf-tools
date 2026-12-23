@@ -91,9 +91,14 @@ test.describe('Spanish static entry links', () => {
       await expect(spanish).toHaveAttribute('lang', 'es')
       await expect(spanish).toHaveAttribute('hreflang', 'es')
       await expect(spanish).toHaveAttribute('href', '/pdf-tools/es/' + path)
-      await spanish.focus()
+      // Exercise the real tab order: focusing the link directly hides regressions
+      // where keyboard users must traverse the entire English catalogue first.
+      for (let press = 0; press < 4; press++) {
+        await page.keyboard.press('Tab')
+        if (await spanish.evaluate(link => link === document.activeElement)) break
+      }
       await expect(spanish).toBeFocused()
-      await spanish.press('Enter')
+      await page.keyboard.press('Enter')
       await expect(page).toHaveURL(url => url.pathname === '/pdf-tools/es/' + path)
       await expect(page.locator('noscript h1')).toHaveText(title)
     }

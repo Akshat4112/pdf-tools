@@ -1,3 +1,4 @@
+import { SITE_BASE, SITE_ORIGIN, siteHref } from '../../src/lib/siteConfig'
 import { expect, type BrowserContext, type Page } from '@playwright/test'
 import { readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -7,11 +8,11 @@ function files(directory: URL, prefix: string): string[] {
     ? files(new URL(`${entry.name}/`, directory), `${prefix}${entry.name}/`) : [prefix + entry.name])
 }
 const assets = new Set([
-  ...files(new URL('../../dist/assets/', import.meta.url), '/pdf-tools/assets/'),
-  '/pdf-tools/brand/apple-touch-icon.png', '/pdf-tools/favicon.svg', '/pdf-tools/brand/logo-light.svg', '/pdf-tools/brand/logo-dark.svg',
+  ...files(new URL('../../dist/assets/', import.meta.url), siteHref('assets/')),
+  ...['brand/apple-touch-icon.png', 'favicon.svg', 'brand/logo-light.svg', 'brand/logo-dark.svg'].map(siteHref),
 ])
 const origin = process.env.PDF_TOOLS_PRODUCTION_SMOKE === '1'
-  ? 'https://akshat4112.github.io' : 'http://127.0.0.1:4178'
+  ? SITE_ORIGIN : 'http://127.0.0.1:4178'
 
 interface AuditState {
   urls: Set<string>; workers: Set<Worker>; writes: string[]; channels: string[]
@@ -34,7 +35,7 @@ export async function installPrivacyAudit(page: Page, context: BrowserContext, r
     const req = request.request(), url = new URL(req.url())
     if (['blob:', 'data:'].includes(url.protocol)) return request.continue()
     const allowed = url.origin === origin && !url.search &&
-      (assets.has(url.pathname) || url.pathname === '/pdf-tools/' || url.pathname === `/pdf-tools/${route}/`)
+      (assets.has(url.pathname) || url.pathname === SITE_BASE || url.pathname === siteHref(route + '/'))
     // No POST/Beacon/form bodies, query strings, private path names, or telemetry URLs.
     if (!allowed || req.method() !== 'GET' || req.postDataBuffer() !== null) {
       violations.push('unexpected-request'); return request.abort()
@@ -50,7 +51,7 @@ export async function installPrivacyAudit(page: Page, context: BrowserContext, r
     const preload = /^The resource (https?:\/\/[^ ]+) was preloaded using link preload but not used within a few seconds from the window's load event\. Please make sure it wasn't preloaded for nothing\.$/.exec(text)
     if (context.browser()?.browserType().name() === 'webkit' && message.type() === 'warning' && message.location().url === '' && preload) {
       const url = new URL(preload[1])
-      if (url.origin === origin && !url.search && !url.hash && assets.has(url.pathname) && /^\/pdf-tools\/assets\/index-[\w-]+\.js$/.test(url.pathname)) return
+      if (url.origin === origin && !url.search && !url.hash && assets.has(url.pathname) && /^assets\/index-[\w-]+\.js$/.test(url.pathname.slice(SITE_BASE.length))) return
     }
     logs.push(text)
   })
@@ -122,7 +123,7 @@ export async function installPrivacyAudit(page: Page, context: BrowserContext, r
     expect(logs).toEqual([])
     expect(await page.evaluate(() => ({ writes: window.privacyAudit.writes, channels: window.privacyAudit.channels,
       verbosity: window.privacyAudit.workerVerbosity.filter(level => level !== 0) }))).toEqual({ writes: [], channels: [], verbosity: [] })
-    expect(page.url()).toBe(`${origin}/pdf-tools/${route}/`)
+    expect(page.url()).toBe(`${origin}${siteHref(route + "/")}`)
     expect(await page.evaluate(() => history.state)).toBeNull()
     await expect(page).toHaveTitle(/PDF Tools/)
     expect(await page.title()).not.toContain('PRIVATE_')

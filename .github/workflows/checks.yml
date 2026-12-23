@@ -19,6 +19,32 @@ permissions:
   contents: read
 
 jobs:
+  custom-domain:
+    name: Dedicated domain build and browser smoke
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+      PDF_TOOLS_CUSTOM_DOMAIN: '1'
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: node ../scripts/check_supply_chain.mjs --self-test --write-notices
+      - run: npm run build
+      - run: node ../scripts/verify-custom-domain.mjs dist
+      - run: node ../scripts/write-release-canary-manifest.mjs dist "$GITHUB_SHA"
+      - name: Browser routes, outputs and privacy
+        run: npm run test:pages-ui -- customDomain.spec.ts productionPdfToJpg.spec.ts privacy.spec.ts --project=desktop-chromium --max-failures=1
+
   app:
     name: app checks (lint, test, build)
     runs-on: ubuntu-24.04

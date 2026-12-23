@@ -134,3 +134,70 @@ for (const flow of [
     expect(output.getPage(23).getRotation().angle).toBe(0)
   })
 }
+
+for (const flow of [
+  { path: 'de/organize/', action: 'Organisierte PDF-Kopie erstellen', organize: true, widths: [310, 300, 320] },
+  { path: 'de/rotate/', action: 'Gedrehte Kopie erstellen', organize: false, widths: [300, 310, 320] },
+]) {
+  test(`PT-IMP-002: ${flow.path} cancels and retries the same preview plan in German`, async ({ page }) => {
+    const source = await PDFDocument.create()
+    for (const width of [300, 310, 320]) source.addPage([width, 400])
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    let armed = false
+    let requestsHeld = 0
+    const workerRoute = '**/assets/pdf.worker.min.mjs'
+    // Install routing before the initial preview so the retry is not affected by its HTTP cache.
+    await page.route(workerRoute, async route => {
+      if (armed) {
+        requestsHeld++
+        await gate
+      }
+      await route.continue()
+    })
+
+    const run = page.getByRole('button', { name: flow.action, exact: true })
+    const cancelled = page.getByRole('status', { name: 'Abgebrochen', exact: true })
+    const results = page.getByRole('region', { name: 'Ergebnisse', exact: true })
+    const download = page.getByRole('button', { name: /^(Herunterladen|Download) / })
+    try {
+      await page.goto(flow.path)
+      await page.locator('input[type=file]').setInputFiles({
+        name: 'synthetic-retry.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()),
+      })
+      await expect(page.locator('.organize-card')).toHaveCount(3)
+      if (flow.organize) await page.getByRole('button', { name: 'Seite an Position 2 früher platzieren' }).press('Enter')
+      await page.locator('.page-pick').first().click()
+      await page.getByRole('button', { name: 'Ausgewählte nach rechts drehen', exact: true }).press('Enter')
+      await expect(run).toBeEnabled()
+      armed = true
+      await run.press('Enter')
+      await expect.poll(() => requestsHeld).toBeGreaterThan(0)
+      await expect(page.getByRole('region', { name: 'Verarbeitung', exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Abbrechen', exact: true }).press('Enter')
+      await expect(cancelled).toContainText('Es steht kein Teilergebnis')
+      await expect(download).toHaveCount(0)
+    } finally {
+      armed = false
+      release()
+      await page.unrouteAll({ behavior: 'wait' })
+    }
+
+    await expect(cancelled).toBeVisible()
+    await cancelled.getByRole('button', { name: 'Einstellungen anpassen', exact: true }).press('Enter')
+    await expect(page.locator('.file-row .file-name')).toHaveText('synthetic-retry.pdf')
+    await expect(page.locator('.organize-card')).toHaveCount(3)
+    await expect(download).toHaveCount(0)
+    await expect(run).toBeEnabled()
+
+    await run.press('Enter')
+    await expect(results).toBeVisible()
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      results.getByRole('button', { name: /^Herunterladen / }).press('Enter'),
+    ])
+    const output = await PDFDocument.load(await readFile((await file.path())!))
+    expect(output.getPages().map(p => p.getWidth())).toEqual(flow.widths)
+    expect(output.getPages().map(p => p.getRotation().angle)).toEqual([90, 0, 0])
+  })
+}

@@ -3,8 +3,9 @@
  * Callers must gate alternate links on fully translated/prerendered pages.
  */
 export type PageLocale = 'en' | 'de' | 'es'
-export const LOCALE_BASE = '/pdf-tools/'
-export const PUBLIC_ORIGIN = 'https://akshat4112.github.io'
+import { SITE_BASE, SITE_ORIGIN } from './siteConfig.ts'
+export const LOCALE_BASE = SITE_BASE
+export const PUBLIC_ORIGIN = SITE_ORIGIN
 
 /** Locale -> canonical English route keys for complete, prerendered translations.
  * Adding a locale here also requires physical pages and matching head metadata.
@@ -103,12 +104,12 @@ export function localizedPath(path: string, locale: PageLocale): string {
 
 /** Get the path and language from a public route, without altering user files. */
 export function parseLocalizedPath(pathname: string): { locale: PageLocale; path: string } | null {
-  if (pathname !== '/pdf-tools' && !pathname.startsWith(LOCALE_BASE)) return null
-  if (pathname === '/pdf-tools') return { locale: 'en', path: '/' }
-  const prefix = /^\/pdf-tools\/(de|es)(?=\/|$)/.exec(pathname)
+  const base = LOCALE_BASE.slice(0, -1)
+  if (pathname !== base && !pathname.startsWith(LOCALE_BASE)) return null
+  const rest = pathname.slice(base.length) || '/'
+  const prefix = /^\/(de|es)(?=\/|$)/.exec(rest)
   const locale = (prefix?.[1] ?? 'en') as PageLocale
-  const base = prefix?.[0] ?? '/pdf-tools'
-  const path = pathname.slice(base.length).replace(/\/$/, '') || '/'
+  const path = rest.slice(prefix?.[0].length ?? 0).replace(/\/$/, '') || '/'
   return { locale, path }
 }
 
@@ -117,7 +118,7 @@ export function alternatesForApprovedPair(englishPath: string): readonly { hrefl
   const en = localizedPath(englishPath, 'en')
   const de = localizedPath(englishPath, 'de')
   return [
-    { hreflang: 'en', href: 'https://akshat4112.github.io' + en },
-    { hreflang: 'de', href: 'https://akshat4112.github.io' + de },
+    { hreflang: 'en', href: PUBLIC_ORIGIN + en },
+    { hreflang: 'de', href: PUBLIC_ORIGIN + de },
   ] as const
 }
