@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { GERMAN_MERGE_COPY } from './germanToolSeo.ts'
 import { germanToolLandingHtml } from './germanToolLanding.ts'
 import { escapeHtml } from './pageMetadata.ts'
@@ -23,16 +24,16 @@ export function germanMergeArticleHtml(): string {
     <h2>Weitere Werkzeuge und Anleitungen</h2>
     <p>PDF teilen ist auf Deutsch verfügbar. Weitere Seiten sind derzeit auf Englisch:</p>
     <ul>
-      <li><a href="/pdf-tools/tools/organize/" hreflang="en">PDF-Seiten organisieren (Englisch)</a></li>
-      <li><a href="/pdf-tools/de/split/" hreflang="de">PDF teilen</a></li>
-      <li><a href="/pdf-tools/guides/" hreflang="en">Praktische PDF-Anleitungen (Englisch)</a></li>
-      <li><a href="/pdf-tools/help/" hreflang="en">Hilfe und FAQ (Englisch)</a></li>
+      <li><a href="${SITE_BASE}tools/organize/" hreflang="en">PDF-Seiten organisieren (Englisch)</a></li>
+      <li><a href="${SITE_BASE}de/split/" hreflang="de">PDF teilen</a></li>
+      <li><a href="${SITE_BASE}guides/" hreflang="en">Praktische PDF-Anleitungen (Englisch)</a></li>
+      <li><a href="${SITE_BASE}help/" hreflang="en">Hilfe und FAQ (Englisch)</a></li>
     </ul>
   </nav>`
 }
 
 export function germanMergeStaticHtml(): string {
-  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="/pdf-tools/de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDFs zusammenfügen</span></nav>
+  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="${SITE_BASE}de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDFs zusammenfügen</span></nav>
   <h1>PDF-Dateien zusammenfügen</h1>
   <p>${escapeHtml(GERMAN_MERGE_COPY.description)}</p>
   <p>Aktiviere JavaScript, um Dateien lokal in deinem Browser zusammenzufügen. Die Anleitung und Hinweise kannst du auch ohne JavaScript lesen.</p>` + germanMergeArticleHtml()

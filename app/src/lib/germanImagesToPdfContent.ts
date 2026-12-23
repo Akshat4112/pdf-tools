@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { GERMAN_IMAGES_TO_PDF_COPY } from './germanToolSeo.ts'
 import { germanToolLandingHtml } from './germanToolLanding.ts'
 import { escapeHtml } from './pageMetadata.ts'
@@ -20,13 +21,13 @@ export function germanImagesToPdfArticleHtml(): string {
     <p>Mit „Neu beginnen“ werden Eingabedateien, Einstellungen und Ergebnisse aus der Anwendung entfernt; bereits heruntergeladene Dateien bleiben auf deinem Gerät. Falls eine benötigte Programmdatei nicht geladen werden kann, aktualisiere die Seite und wähle deine Bilder erneut aus.</p>
   </section>
   <nav class="related-tools" aria-label="Weitere PDF-Werkzeuge"><h2>Weitere Werkzeuge</h2><ul>
-    <li><a href="/pdf-tools/de/merge/" hreflang="de">PDFs zusammenfügen</a></li>
-    <li><a href="/pdf-tools/de/organize/" hreflang="de">PDF-Seiten organisieren</a></li>
-    <li><a href="/pdf-tools/de/pdf-to-jpg/" hreflang="de">PDF in JPG umwandeln</a></li>
+    <li><a href="${SITE_BASE}de/merge/" hreflang="de">PDFs zusammenfügen</a></li>
+    <li><a href="${SITE_BASE}de/organize/" hreflang="de">PDF-Seiten organisieren</a></li>
+    <li><a href="${SITE_BASE}de/pdf-to-jpg/" hreflang="de">PDF in JPG umwandeln</a></li>
   </ul></nav>`
 }
 export function germanImagesToPdfStaticHtml(): string {
-  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="/pdf-tools/de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">Bilder in PDF umwandeln</span></nav>
+  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="${SITE_BASE}de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">Bilder in PDF umwandeln</span></nav>
     <h1>${escapeHtml(GERMAN_IMAGES_TO_PDF_COPY.heading)}</h1><p>${escapeHtml(GERMAN_IMAGES_TO_PDF_COPY.description)}</p>
     <p>Aktiviere JavaScript, um Bilder im Browser in PDF umzuwandeln. Diese Hinweise sind auch ohne JavaScript lesbar.</p>` + germanImagesToPdfArticleHtml()
 }

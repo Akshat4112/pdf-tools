@@ -1,3 +1,4 @@
+import { SITE_BASE } from './lib/siteConfig.ts'
 import { useLocale } from './i18n'
 import { infoPageMeta } from './lib/pageMetadata'
 import { categoryHubHtml, hubByPath, hubDirectoryHtml } from './lib/categoryHubs'
@@ -112,7 +113,7 @@ function App() {
           <span className="fl-home-detail">{t("Open source · MIT")}</span>
           <span>{t("Files processed in your browser")}</span>
           <span className="fl-home-detail">{t("No account required")}</span>
-          <a className="fl-trust-evidence-link" href="/pdf-tools/trust/">{t("View trust evidence")}</a>
+          <a className="fl-trust-evidence-link" href={SITE_BASE + "trust/"}>{t("View trust evidence")}</a>
         </section>
 
         <section className="fl-featured" aria-labelledby="quick-heading">

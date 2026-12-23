@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { GERMAN_DELETE_COPY } from './germanToolSeo.ts'
 import { germanToolLandingHtml } from './germanToolLanding.ts'
 import { escapeHtml } from './pageMetadata.ts'
@@ -22,14 +23,14 @@ export function germanDeleteArticleHtml(): string {
   </section>
   <nav class="related-tools" aria-label="Weitere PDF-Werkzeuge"><h2>Weitere Werkzeuge</h2>
     <ul>
-      <li><a href="/pdf-tools/de/rotate/" hreflang="de">PDF drehen</a></li>
-      <li><a href="/pdf-tools/de/split/" hreflang="de">PDF teilen</a></li>
-      <li><a href="/pdf-tools/de/extract-pages/" hreflang="de">PDF-Seiten extrahieren</a></li>
-      <li><a href="/pdf-tools/help/" hreflang="en">Hilfe und FAQ (Englisch)</a></li>
+      <li><a href="${SITE_BASE}de/rotate/" hreflang="de">PDF drehen</a></li>
+      <li><a href="${SITE_BASE}de/split/" hreflang="de">PDF teilen</a></li>
+      <li><a href="${SITE_BASE}de/extract-pages/" hreflang="de">PDF-Seiten extrahieren</a></li>
+      <li><a href="${SITE_BASE}help/" hreflang="en">Hilfe und FAQ (Englisch)</a></li>
     </ul></nav>`
 }
 export function germanDeleteStaticHtml(): string {
-  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="/pdf-tools/de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDF-Seiten entfernen</span></nav>
+  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="${SITE_BASE}de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDF-Seiten entfernen</span></nav>
   <h1>${escapeHtml(GERMAN_DELETE_COPY.heading)}</h1><p>${escapeHtml(GERMAN_DELETE_COPY.description)}</p>
   <p>Aktiviere JavaScript, um ganze PDF-Seiten lokal im Browser zu entfernen. Diese Hinweise sind auch ohne JavaScript lesbar.</p>` + germanDeleteArticleHtml()
 }
