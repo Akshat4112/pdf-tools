@@ -20,6 +20,24 @@ permissions:
   id-token: write
 
 jobs:
+  site-target:
+    name: Resolve approved Pages target
+    runs-on: ubuntu-latest
+    outputs:
+      custom_domain: ${{ steps.target.outputs.custom_domain }}
+    steps:
+      - uses: actions/configure-pages@v5
+        id: pages
+      - id: target
+        env:
+          CONFIGURED_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          case "${CONFIGURED_URL%/}" in
+            https://akshat4112.github.io/pdf-tools) echo "custom_domain=0" >> "$GITHUB_OUTPUT" ;;
+            https://mypdfplace.de) echo "custom_domain=1" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unexpected Pages URL; refusing to publish" >&2; exit 1 ;;
+          esac
+
   # gate: reuse the checks workflow's jobs by re-running them here
   checks-app:
     name: app checks (lint, test, build)
@@ -41,13 +59,22 @@ jobs:
       - run: node ../scripts/check_supply_chain.mjs --self-test --write-notices
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
-      - name: Verify base path
+      - name: Verify legacy base path
         run: grep -q '/pdf-tools/assets/' dist/index.html
+      - name: Verify dedicated-domain build
+        env:
+          PDF_TOOLS_CUSTOM_DOMAIN: '1'
+        run: |
+          npm run build
+          node ../scripts/verify-custom-domain.mjs dist
+          node ../scripts/write-release-canary-manifest.mjs dist "$GITHUB_SHA"
 
   build-site:
     name: build site artifact
     runs-on: ubuntu-latest
-    needs: [checks-app]
+    needs: [checks-app, site-target]
+    env:
+      PDF_TOOLS_CUSTOM_DOMAIN: ${{ needs.site-target.outputs.custom_domain }}
     outputs:
       canary_receipt_sha256: ${{ steps.canary-receipt.outputs.sha256 }}
     steps:
@@ -90,7 +117,6 @@ jobs:
           receipt_sha256=$(node scripts/write-release-canary-manifest.mjs app/dist "$GITHUB_SHA")
           echo "sha256=$receipt_sha256" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist
@@ -109,7 +135,9 @@ jobs:
   production-privacy:
     name: PT-IMP-009 deployed privacy smoke
     runs-on: ubuntu-24.04
-    needs: [deploy]
+    needs: [deploy, site-target]
+    env:
+      PDF_TOOLS_CUSTOM_DOMAIN: ${{ needs.site-target.outputs.custom_domain }}
     permissions:
       contents: read
     defaults:
@@ -149,8 +177,9 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     env:
       HOME: /root
+      PDF_TOOLS_CUSTOM_DOMAIN: ${{ needs.site-target.outputs.custom_domain }}
     timeout-minutes: 12
-    needs: [build-site, deploy]
+    needs: [build-site, deploy, site-target]
     permissions:
       contents: read
     defaults:
