@@ -1,6 +1,6 @@
 """Run with python -m unittest discover -s scripts -p test_measure_office_layout.py."""
 import unittest
-from measure_office_layout import measure, measure_chart_bars
+from measure_office_layout import inspect_writer_columns, measure, measure_chart_bars
 
 
 class LayoutTest(unittest.TestCase):
@@ -29,6 +29,40 @@ class LayoutTest(unittest.TestCase):
             measure('<html><page width="100" height="200">'
                     '<word xMin="20" yMin="10" xMax="10" yMax="20">Bad</word>'
                     '</page></html>')
+
+
+
+class WriterColumnsTest(unittest.TestCase):
+    def measure(self, *, right_x=315, right_y=72, beta_y=72, duplicate=False):
+        words = [
+            ("TableAlpha", 73, 72), ("TableBeta", 173, beta_y),
+            ("ColumnLeft", 72, 105), ("ColumnRight", right_x, right_y),
+        ]
+        if duplicate:
+            words.append(("ColumnLeft", 90, 130))
+        xml = '<html><page width="612" height="792">' + "".join(
+            f'<word xMin="{x}" yMin="{y}" xMax="{x + 50}" yMax="{y + 10}">{name}</word>'
+            for name, x, y in words
+        ) + '</page></html>'
+        return inspect_writer_columns(measure(xml))["checks"]
+
+    def test_explicit_column_break_and_table_cells(self):
+        self.assertTrue(all(self.measure().values()))
+
+    def test_side_by_side_markers_at_the_same_height_pass(self):
+        # LibreOffice 26.2.7.3 placed the two markers on the same row.
+        self.assertTrue(all(self.measure(right_x=324, right_y=105).values()))
+        self.assertTrue(self.measure(right_x=324, right_y=106)["columns_separate"])
+        self.assertFalse(self.measure(right_x=324, right_y=110)["columns_separate"])
+
+    def test_flattened_column_and_stacked_cells_fail(self):
+        self.assertFalse(self.measure(right_x=72)["columns_separate"])
+        self.assertFalse(self.measure(right_y=130)["columns_separate"])
+        self.assertFalse(self.measure(beta_y=112)["table_cells_side_by_side"])
+
+    def test_repeated_or_clipped_markers_fail(self):
+        self.assertFalse(self.measure(duplicate=True)["each_marker_once"])
+        self.assertFalse(self.measure(right_x=580)["words_within_page"])
 
 
 class ChartTest(unittest.TestCase):

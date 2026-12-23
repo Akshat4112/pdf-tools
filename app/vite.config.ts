@@ -1,3 +1,4 @@
+import { CUSTOM_DOMAIN, SITE_BASE } from './src/lib/siteConfig.ts'
 import { spanishStaticHtml } from './src/lib/spanishPilotContent.ts'
 import { spanishMeta, type SpanishPath } from './src/lib/spanishPilot.ts'
 import { publicInfoHtml } from './src/lib/publicInfo.ts'
@@ -23,7 +24,7 @@ import { guideHtml } from './src/lib/guideContent.ts'
 import { guideDirectoryHtml, relatedGuidesHtml } from './src/lib/guideCatalog.ts'
 import { createGuideExamples } from './src/lib/guideExamples.ts'
 import { hubByPath, categoryHubHtml, hubDirectoryHtml, breadcrumbHtml, hubForTool, relatedToolsHtml } from './src/lib/categoryHubs.ts'
-import { PUBLISHED_LOCALIZED_PATHS, publishedLocalizedUrl } from './src/lib/localizedRoutes.ts'
+import { hasGermanPage, hasPublishedLocale, localizedPath, PUBLISHED_LOCALIZED_PATHS, publishedLocalizedUrl } from './src/lib/localizedRoutes.ts'
 import { TOOLS } from './src/registry.ts'
 import { toolArticleHtml } from './src/lib/toolContent.ts'
 import { CATALOG_META, NOT_FOUND_META, PUBLIC_PAGES, SITE_URL, withPageMetadata, type PageMeta } from './src/lib/pageMetadata.ts'
@@ -49,6 +50,8 @@ function copyPdfjsAssets(): Plugin {
         resolve(process.cwd(), 'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs'),
         resolve(dist, 'pdf.worker.min.mjs'),
       )
+      // Preserve the full upstream license alongside the shipped PDF.js worker.
+      cpSync(resolve(process.cwd(), 'node_modules/pdfjs-dist/LICENSE'), resolve(dist, 'LICENSE_PDFJS'))
       cpSync(
         resolve(process.cwd(), 'node_modules/pdfjs-dist/standard_fonts'),
         resolve(dist, 'standard_fonts'),
@@ -109,7 +112,19 @@ function prerenderRoutes(): Plugin {
             : `<h1>${title.split(' — ')[0]}</h1><p>${description}</p><p>JavaScript is required to process files locally. <a href="${ORIGIN}">Browse all PDF tools</a>.</p>`)
         const tool = TOOLS.find(tool => tool.implemented && tool.route.slice(1) === dir)
         const article = tool ? breadcrumbHtml(hubForTool(tool), tool) + toolArticleHtml(tool.id, tool.title) + relatedToolsHtml(tool) + relatedGuidesHtml(tool.id) : ''
-        html = html.replace('<div id="root"></div>', `<div id="root"></div><noscript><main id="main-content" tabindex="-1"${guide || info ? ' class="tool-workspace guide-page"' : ''}>${noJs}${article}</main></noscript>`)
+        const englishPath = dir === '.' ? '/' : `/${dir}`
+        const germanLink = hasGermanPage(englishPath)
+          ? `<p><a href="${localizedPath(englishPath, 'de')}" lang="de" hreflang="de">Deutsche Version</a></p>`
+          : ''
+        const spanishLink = hasPublishedLocale(englishPath, 'es')
+          ? `<p><a href="${localizedPath(englishPath, 'es')}" lang="es" hreflang="es">Versión en español</a></p>`
+          : ''
+        // Offer the locale switch before the catalogue or guide links. In the
+        // no-script home page, the catalogue alone has dozens of tab stops.
+        const staticContent = spanishLink
+          ? noJs.replace('</h1>', `</h1>${germanLink}${spanishLink}`)
+          : noJs + germanLink
+        html = html.replace('<div id="root"></div>', `<div id="root"></div><noscript><main id="main-content" tabindex="-1"${guide || info ? ' class="tool-workspace guide-page"' : ''}>${staticContent}${article}</main></noscript>`)
         return html
       }
 
@@ -130,16 +145,16 @@ function prerenderRoutes(): Plugin {
       mkdirSync(germanDir, { recursive: true })
       const germanEntry = (meta: PageMeta, article: string): string => withPageMetadata(indexHtml, meta)
           .replace('<html lang="en">', '<html lang="de">')
-          .replaceAll('href="/pdf-tools/"', 'href="/pdf-tools/de/"')
-          .replaceAll('href="/pdf-tools/merge/"', 'href="/pdf-tools/de/merge/"')
-          .replaceAll('href="/pdf-tools/split/"', 'href="/pdf-tools/de/split/"')
-          .replaceAll('href="/pdf-tools/rotate/"', 'href="/pdf-tools/de/rotate/"')
-          .replaceAll('href="/pdf-tools/delete-pages/"', 'href="/pdf-tools/de/delete-pages/"')
-          .replaceAll('href="/pdf-tools/extract-pages/"', 'href="/pdf-tools/de/extract-pages/"')
-          .replaceAll('href="/pdf-tools/organize/"', 'href="/pdf-tools/de/organize/"')
-          .replaceAll('href="/pdf-tools/images-to-pdf/"', 'href="/pdf-tools/de/images-to-pdf/"')
-          .replaceAll('href="/pdf-tools/pdf-to-jpg/"', 'href="/pdf-tools/de/pdf-to-jpg/"')
-          .replace(/<a\b[^>]*href="\/pdf-tools\/de\/(?:(?:merge|split|rotate|delete-pages|extract-pages|organize|images-to-pdf|pdf-to-jpg)\/)?"[^>]*>/g, tag => tag.replace(/\s+hreflang="[^"]*"/g, '').replace('>', ' hreflang="de">'))
+          .replaceAll(`href="${SITE_BASE}"`, `href="${SITE_BASE}de/"`)
+          .replaceAll(`href="${SITE_BASE}merge/"`, `href="${SITE_BASE}de/merge/"`)
+          .replaceAll(`href="${SITE_BASE}split/"`, `href="${SITE_BASE}de/split/"`)
+          .replaceAll(`href="${SITE_BASE}rotate/"`, `href="${SITE_BASE}de/rotate/"`)
+          .replaceAll(`href="${SITE_BASE}delete-pages/"`, `href="${SITE_BASE}de/delete-pages/"`)
+          .replaceAll(`href="${SITE_BASE}extract-pages/"`, `href="${SITE_BASE}de/extract-pages/"`)
+          .replaceAll(`href="${SITE_BASE}organize/"`, `href="${SITE_BASE}de/organize/"`)
+          .replaceAll(`href="${SITE_BASE}images-to-pdf/"`, `href="${SITE_BASE}de/images-to-pdf/"`)
+          .replaceAll(`href="${SITE_BASE}pdf-to-jpg/"`, `href="${SITE_BASE}de/pdf-to-jpg/"`)
+          .replace(new RegExp(`<a\\b[^>]*href="${SITE_BASE}de/(?:(?:merge|split|rotate|delete-pages|extract-pages|organize|images-to-pdf|pdf-to-jpg)/)?"[^>]*>`, 'g'), tag => tag.replace(/\s+hreflang="[^"]*"/g, '').replace('>', ' hreflang="de">'))
           .replace('aria-label="PDF Tools links"', 'aria-label="Links zu PDF Tools"')
           .replace('<div id="root"></div>', `<div id="root"></div><noscript><main id="main-content" class="tool-workspace category-hub" tabindex="-1">${article}</main></noscript>`)
       writeFileSync(resolve(germanDir, 'index.html'), germanEntry(GERMAN_CATALOG_META, germanCatalogHtml()))
@@ -175,8 +190,8 @@ function prerenderRoutes(): Plugin {
         const html = withPageMetadata(indexHtml, spanishMeta(path)!)
           .replace('<html lang="en">', '<html lang="es">')
           .replace('aria-label="PDF Tools links"', 'aria-label="Enlaces de PDF Tools"')
-          .replace(/<a\b[^>]*href="\/pdf-tools\/(?:(?:merge|split)\/)?"[^>]*>/g, tag =>
-            tag.replace('href="/pdf-tools/', 'href="/pdf-tools/es/').replace(/\s+hreflang="[^"]*"/g, '').replace('>', ' hreflang="es">'))
+          .replace(new RegExp(`<a\\b[^>]*href="${SITE_BASE}(?:(?:merge|split)/)?"[^>]*>`, 'g'), tag =>
+            tag.replace(`href="${SITE_BASE}`, `href="${SITE_BASE}es/`).replace(/\s+hreflang="[^"]*"/g, '').replace('>', ' hreflang="es">'))
           .replace('<div id="root"></div>', `<div id="root"></div><noscript><main id="main-content" tabindex="-1">${spanishStaticHtml(path)}</main></noscript>`)
         writeFileSync(resolve(out, 'index.html'), html)
       }
@@ -213,7 +228,9 @@ function prerenderRoutes(): Plugin {
         `\n</urlset>\n`
       writeFileSync(resolve(dist, 'sitemap.xml'), sitemap)
       // Project-folder robots.txt is NOT the shared origin's /robots.txt.
-      // Publish sitemap here; origin robots is owned by Akshat4112.github.io.
+      // On the shared origin robots is owned by the portfolio. On the dedicated
+      // domain this project owns the root and can publish its sitemap location.
+      if (CUSTOM_DOMAIN) writeFileSync(resolve(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}sitemap.xml\n`)
 
 
       const pages = readdirSync(dist).filter((f) => f === '404.html' || f.endsWith('.html') || f.endsWith('.xml') || f.endsWith('.txt'))
@@ -223,7 +240,8 @@ function prerenderRoutes(): Plugin {
 }
 
 export default defineConfig({
-  base: '/pdf-tools/',
+  base: SITE_BASE,
+  define: { __PDF_TOOLS_CUSTOM_DOMAIN__: JSON.stringify(CUSTOM_DOMAIN) },
   plugins: [react(), copyPdfjsAssets(), prerenderRoutes()],
   build: {
     manifest: true,
