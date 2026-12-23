@@ -9,6 +9,7 @@ import { restrictPdfLinks } from '../security/pdfPolicy'
 import { toolError, type ToolError } from '../registry'
 import { clearPrintFrame, prepareReaderPrint } from '../tools/readerPrint'
 import type { ReaderNavigationPanelProps } from './ReaderNavigationPanel'
+import type { ReaderLayersPanelProps } from './ReaderLayersPanel'
 import type { ComponentType } from 'react'
 
 interface ReaderSearchMatch { pageIndex: number; matchIndex: number; ordinal: number }
@@ -52,6 +53,21 @@ function ReaderWorkspace({ file }: { file: WorkspaceFile }) {
   const [navigationError, setNavigationError] = useState(false)
   const [NavigationPanel, setNavigationPanel] = useState<ComponentType<ReaderNavigationPanelProps> | null>(null)
   const navigationRegion = useRef<HTMLDivElement>(null)
+  const [layersOpen, setLayersOpen] = useState(false), [layersLoading, setLayersLoading] = useState(false), [layersError, setLayersError] = useState(false)
+  const [LayersPanel, setLayersPanel] = useState<ComponentType<ReaderLayersPanelProps> | null>(null)
+  const [layerDocument, setLayerDocument] = useState<PDFDocumentProxy | null>(null)
+  const layersRegion = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (layersOpen && LayersPanel) layersRegion.current?.focus() }, [layersOpen, LayersPanel])
+  const openLayers = async () => {
+    const source = documentRef.current
+    if (!source) return
+    setLayerDocument(source as unknown as PDFDocumentProxy)
+    setLayersOpen(true)
+    if (LayersPanel || layersLoading) return
+    setLayersLoading(true); setLayersError(false)
+    try { const loaded = await import('./ReaderLayersPanel'); setLayersPanel(() => loaded.ReaderLayersPanel) }
+    catch { setLayersError(true) } finally { setLayersLoading(false) }
+  }
   useEffect(() => { if (navigationOpen && NavigationPanel) navigationRegion.current?.focus() }, [navigationOpen, NavigationPanel])
   const openNavigation = async () => {
     setNavigationOpen(true)
@@ -209,6 +225,12 @@ function ReaderWorkspace({ file }: { file: WorkspaceFile }) {
       {navigationLoading ? <p role="status">Loading navigation tools…</p> : null}
       {navigationError ? <><p role="alert">Navigation tools could not load. The reader is still available.</p><button className="btn-ghost" onClick={() => void openNavigation()}>Retry navigation tools</button></> : null}
       {NavigationPanel ? <NavigationPanel file={file} readerPage={page} navigate={navigate} visualRect={visualRect}/> : null}
+    </div>
+    {ready ? <button type="button" className="btn-ghost" aria-controls="reader-layers-panel" aria-expanded={layersOpen} onClick={() => { if (layersOpen) setLayersOpen(false); else void openLayers() }}>PDF layers</button> : null}
+    <div id="reader-layers-panel" hidden={!layersOpen} tabIndex={-1} ref={layersRegion}>
+      {layersLoading ? <p role="status">Loading layer tools…</p> : null}
+      {layersError ? <><p role="alert">Layer tools could not load. The reader is still available.</p><button className="btn-ghost" onClick={() => void openLayers()}>Retry layer tools</button></> : null}
+      {layersOpen && LayersPanel && layerDocument ? <LayersPanel file={file} readerPage={page} native={layerDocument} /> : null}
     </div>
     {ready ? <div className="reader-print"><h2 className="panel-title">{t("Print")}</h2><p className="panel-hint">Print copies are rendered locally at 96 DPI with a 64 MB pixel budget. Choose a smaller range for long documents. Page sizes and rotation are retained; browser paper settings can scale pages. Interactive controls are read-only and PDF scripts are never run.</p><label htmlFor="reader-print-range">{t("Pages to print")}<input id="reader-print-range" value={printRange} disabled={printing} onChange={event => { cancelPrint(); setPrintRange(event.target.value) }} /></label><div className="panel-actions"><button className="btn-ghost" disabled={printing} onClick={() => { cancelPrint(); setPrintRange(String(page)) }}>{t("Use current page")}</button><button className="btn-ghost" disabled={printing} onClick={() => { cancelPrint(); setPrintRange(count === 1 ? '1' : `1-${count}`) }}>{t("Use all pages")}</button><button className="btn-primary" disabled={printing} onClick={() => void preparePrint()}>{t("Prepare print pages")}</button>{printReady ? <button className="btn-primary" onClick={print}>{t("Open print dialog")}</button> : null}{printing || printReady ? <button className="btn-ghost" onClick={cancelPrint}>{printing ? 'Cancel print preparation' : 'Clear print copy'}</button> : null}</div><p role="status" aria-label="Print status" className="panel-hint">{printStatus}</p></div> : null}
   </section>
