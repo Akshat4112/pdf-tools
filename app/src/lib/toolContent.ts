@@ -237,12 +237,12 @@ export const TOOL_CONTENT = {
     faq: { question: 'Does resizing distort the contents?', answer: 'No. Scale to fit preserves the aspect ratio; Keep current size centers contents without changing their size and requires a large enough canvas.' },
   },
   'print-layout': {
-    intro: 'Arrange two or four PDF pages on one A4 or US Letter sheet for printing.',
-    steps: ['Choose a static PDF.', 'Select pages per sheet, stock, orientation and margin. Preview the page order and placement.', 'Create and download a printable PDF. Check the paper size and use actual size in your print dialog.'],
+    intro: 'Arrange two or four PDF pages on A4 or US Letter paper, or impose a folded duplex booklet.',
+    steps: ['Choose a static PDF.', 'Select two/four pages or Duplex booklet, stock and margin. For a booklet, choose binding and flip edge, then preview both sides.', 'Create and download a printable PDF. Match the paper size and use actual size; for booklet output, print one PDF page per side, double-sided with the selected flip edge.'],
     formats: 'A new PDF from static pages. Forms, annotations, layers, page transparency groups and detected digital signatures are unsupported. Bookmarks and metadata are not copied.',
     limit: 'Up to 50 MiB and 300 pages. Paper margins can be from 0 to 144 points and the slot gap is 12 points.',
     example: 'A five-page PDF at 4-up makes two sheets. Pages 1 to 4 fill the first sheet left to right, top to bottom. Page 5 occupies just the first slot on the last sheet.',
-    faq: { question: 'Does this make a folded booklet?', answer: 'No. The output follows the source page order; it does not rearrange pages for folding or apply any duplex settings.' },
+    faq: { question: 'Does this make a folded booklet?', answer: 'Choose Duplex booklet to arrange front/back pairs for folding, with left/right binding and end padding to a multiple of four. Use landscape, actual size, one PDF page per side and the selected duplex flip edge in the printer dialog. Do not select booklet or N-up printing again. Ordinary two/four-page output stays in source order.' },
   },
   'extract-images': {
     intro: 'Extract Original Images saves supported embedded JPEGs without resizing or re-encoding. PDF to JPG instead renders complete page images.',

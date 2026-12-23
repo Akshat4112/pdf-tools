@@ -49,18 +49,19 @@ export async function inspectPrintSource(file: PrintInput['file'], signal: Abort
 }
 
 async function drawSheets(source: PDFDocument, pages: PrintPage[], plan: ReturnType<typeof planPrintSheets>, cancelled: () => boolean, report: (fraction: number) => void) {
-  const { PDFDocument, PDFName } = await import('pdf-lib')
+  const { PDFDocument, PDFName, degrees } = await import('pdf-lib')
   const output = await PDFDocument.create()
   for (const [i, slots] of plan.sheets.entries()) {
     if (cancelled()) throw new CancelledError()
     const sheet = output.addPage([plan.width, plan.height])
     for (const slot of slots) {
+      if (slot.page === null) continue // explicit booklet padding: leave this cell white
       const sourcePage = source.getPage(slot.page - 1)
       if (!sourcePage.node.has(PDFName.of('Contents'))) continue // an intentional blank still occupies its slot
       const geometry = pages[slot.page - 1]
       const [left, bottom, right, top] = geometry.box
       const form = await output.embedPage(sourcePage, { left, bottom, right, top }, uprightMatrix(geometry))
-      sheet.drawPage(form, { x: slot.x, y: slot.y, xScale: slot.scale, yScale: slot.scale })
+      sheet.drawPage(form, { x: slot.x + (slot.rotation ? slot.width : 0), y: slot.y + (slot.rotation ? slot.height : 0), xScale: slot.scale, yScale: slot.scale, ...(slot.rotation ? { rotate: degrees(slot.rotation) } : {}) })
     }
     report((i + 1) / plan.sheets.length)
     // Let cancellation/progress paint between sheets, even for simple vector PDFs.
@@ -70,7 +71,7 @@ async function drawSheets(source: PDFDocument, pages: PrintPage[], plan: ReturnT
 }
 
 export function startPrintLayout(input: PrintInput, events: JobEvents = {}) {
-  const request = { file: { ...input.file }, options: { ...input.options } }
+  const request = { file: { ...input.file }, options: { ...input.options, booklet: input.options.booklet && { ...input.options.booklet } } }
   return runJob('print-layout', request, async ({ file, options }, ctx) => {
     const controller = new AbortController()
     const timer = setInterval(() => { if (ctx.isCancelled()) controller.abort() }, 20)
@@ -90,7 +91,7 @@ export function startPrintLayout(input: PrintInput, events: JobEvents = {}) {
         }
       } finally { await reader.destroy() }
       if (ctx.isCancelled()) throw new CancelledError()
-      return verifyOutput({ name: `${readableOutputStem(file.displayName, 'document')}-${options.perSheet}-up.pdf`, mimeType: 'application/pdf', bytes, expectedPages: plan.sheets.length })
+      return verifyOutput({ name: `${readableOutputStem(file.displayName, 'document')}-${options.booklet ? `booklet-${options.booklet.binding}-${options.booklet.flip}-edge` : `${options.perSheet}-up`}.pdf`, mimeType: 'application/pdf', bytes, expectedPages: plan.sheets.length })
     } finally { clearInterval(timer) }
   }, events)
 }

@@ -5,7 +5,7 @@ import type { VerifiedOutput } from '../outputs/verify'
 import type { ToolError } from '../registry'
 import { FileSession } from '../session/fileSession'
 import { inspectPrintSource, startPrintLayout } from '../tools/printLayoutFlow'
-import { planPrintSheets, type Placement, type PrintOptions, type PrintPage, type PrintPlan } from '../tools/printLayoutPlan'
+import { planPrintSheets, rotatePrintSide, type Placement, type PrintOptions, type PrintPage, type PrintPlan } from '../tools/printLayoutPlan'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { phaseFromJobState } from './screenPhase'
 import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
@@ -37,10 +37,12 @@ const PREVIEW_STYLE = `.print-sheet {
 
 const DEFAULT: PrintOptions = { perSheet: 2, paper: 'a4', landscape: false, margin: 24 }
 
-function SheetPreview({ bytes, plan, index }: { bytes: Uint8Array; plan: PrintPlan; index: number }) {
+function SheetPreview({ bytes, plan, index, flipped }: { bytes: Uint8Array; plan: PrintPlan; index: number; flipped: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('Rendering page previews…')
-  const slots = plan.sheets[index]
+  const backSide = Boolean(plan.booklet && index % 2)
+  const slots = useMemo(() => flipped && backSide && plan.booklet?.flip === 'long'
+    ? rotatePrintSide(plan.sheets[index],plan.width,plan.height) : plan.sheets[index], [flipped,backSide,plan,index])
   useEffect(() => {
     const controller = new AbortController()
     const canvases = box.current?.querySelectorAll('canvas')
@@ -51,6 +53,7 @@ function SheetPreview({ bytes, plan, index }: { bytes: Uint8Array; plan: PrintPl
         doc = await openDocument(bytes, { strict: true, signal: controller.signal, maxCanvasBytes: 4_000_000 })
         for (const [i, slot] of slots.entries()) {
           if (controller.signal.aborted) return
+          if (slot.page === null) continue // padding has no source page
           const page = await doc.getPage(slot.page), canvas = canvases[i]
           try {
             if (controller.signal.aborted) return
@@ -81,10 +84,10 @@ function SheetPreview({ bytes, plan, index }: { bytes: Uint8Array; plan: PrintPl
   })
   return <>
     <style>{PREVIEW_STYLE}</style>
-    <p className="panel-hint">Sheet {index + 1} of {plan.sheets.length}: source {slots.length === 1 ? 'page' : 'pages'} {slots.map(slot => slot.page).join(', ')}.</p>
+    {plan.booklet ? <p className="panel-hint">Sheet {Math.floor(index/2)+1} of {plan.booklet.physicalSheets}, {backSide ? 'back' : 'front'} · {flipped && backSide ? 'view after turning the sheet' : 'PDF output orientation'}. Left: {slots[0].page ?? 'blank padding'}, right: {slots[1].page ?? 'blank padding'}.{backSide && plan.booklet.flip === 'long' && !flipped ? ' Back side is rotated 180° for long-edge printing.' : ''}</p> : <p className="panel-hint">Sheet {index + 1} of {plan.sheets.length}: source {slots.length === 1 ? 'page' : 'pages'} {slots.map(slot => slot.page).join(', ')}.</p>}
     <div ref={box} className="print-sheet" aria-hidden="true" style={{ aspectRatio: plan.width / plan.height }}>
-      {slots.map(slot => <div key={slot.page} className="print-slot" data-source-page={slot.page} style={placement(slot)}>
-        <span>{slot.page}</span><canvas width={0} height={0}/>
+      {slots.map((slot,i) => <div key={i} className="print-slot" data-source-page={slot.page ?? 'blank'} data-print-rotation={slot.rotation ?? 0} style={placement(slot)}>
+        <span>{slot.page ?? 'Blank padding'}</span><canvas width={0} height={0} style={slot.rotation ? {transform:'rotate(180deg)'} : undefined}/>
       </div>)}
     </div>
     <p className="panel-hint" role="status">{message}</p>
@@ -96,6 +99,7 @@ export default function PrintTool({ onExit }: { onExit(): void }) {
   const [source, setSource] = useState<{ id: number; pages?: PrintPage[]; error?: ToolError } | null>(null)
   const [options, setOptions] = useState<PrintOptions>(DEFAULT)
   const [sheet, setSheet] = useState(0)
+  const [flipped, setFlipped] = useState(false)
   const [state, setState] = useState<JobState | null>(null)
   const [progress, setProgress] = useState<JobProgress>({ fraction: 0 })
   const [result, setResult] = useState<VerifiedOutput | null>(null)
@@ -145,7 +149,7 @@ export default function PrintTool({ onExit }: { onExit(): void }) {
     setState(null); setProgress({ fraction: 0 }); setResult(null); setFailure(null)
   }
   function changeFiles(next: WorkspaceFile[]) {
-    adjust(); setFiles(next); setSource(null); setSheet(0)
+    adjust(); setFiles(next); setSource(null); setSheet(0); setFlipped(false)
     if (!next.length) setOptions(DEFAULT)
   }
   function returnToSettings() {
@@ -179,7 +183,7 @@ export default function PrintTool({ onExit }: { onExit(): void }) {
   return <div className="tool-screen">
     <header className="tool-header">
       <h1 className="tool-heading">Pages per Sheet</h1>
-      <p className="tool-subtitle">Place two or four pages on each printable sheet. Your file stays in this browser.</p>
+      <p className="tool-subtitle">Place two or four pages on each printable sheet, or arrange a duplex booklet. Your file stays in this browser.</p>
     </header>
     <p className="panel-hint">For static PDFs only. Files with forms, annotations (including links), layers, page-level transparency groups, or detected digital signatures are not supported. Bookmarks and document metadata are not copied.</p>
     {phase === 'configure' ? <>
@@ -189,28 +193,36 @@ export default function PrintTool({ onExit }: { onExit(): void }) {
       {selected && pages ? <section className="panel" aria-label="Print layout settings">
         <h2 className="panel-title">Set the print layout</h2>
         <div className="overlay-settings">
-          <label>Pages per sheet <select ref={settingsRef} value={options.perSheet} onChange={event => { update({perSheet: event.target.value === '4' ? 4 : 2}); setSheet(0) }}>
-            <option value="2">2 pages</option><option value="4">4 pages</option>
+          <label>Pages per sheet <select ref={settingsRef} value={options.booklet ? 'booklet' : options.perSheet} onChange={event => {
+            update(event.target.value === 'booklet' ? {perSheet:2,booklet:{binding:'left',flip:'short'}} : {perSheet:event.target.value === '4' ? 4 : 2,booklet:undefined}); setSheet(0); setFlipped(false)
+          }}>
+            <option value="2">2 pages</option><option value="4">4 pages</option><option value="booklet">Duplex booklet (2 pages per side)</option>
           </select></label>
           <label>Paper size <select value={options.paper} onChange={event => update({paper: event.target.value === 'letter' ? 'letter' : 'a4'})}>
             <option value="a4">A4</option><option value="letter">US Letter</option>
           </select></label>
-          <label>Orientation <select value={options.landscape ? 'landscape' : 'portrait'} onChange={event => update({landscape: event.target.value === 'landscape'})}>
+          <label>Orientation <select disabled={Boolean(options.booklet)} value={options.booklet || options.landscape ? 'landscape' : 'portrait'} onChange={event => update({landscape: event.target.value === 'landscape'})}>
             <option value="portrait">Portrait</option><option value="landscape">Landscape</option>
           </select></label>
+          {options.booklet ? <>
+            <label>Booklet binding <select value={options.booklet.binding} onChange={event => { update({booklet:{...options.booklet!,binding:event.target.value === 'right' ? 'right' : 'left'}}); setFlipped(false) }}><option value="left">Left binding</option><option value="right">Right binding</option></select></label>
+            <label>Duplex flip edge <select value={options.booklet.flip} onChange={event => { update({booklet:{...options.booklet!,flip:event.target.value === 'long' ? 'long' : 'short'}}); setFlipped(false) }}><option value="short">Short edge (recommended)</option><option value="long">Long edge (rotate backs)</option></select></label>
+          </> : null}
           <label>Outer margin (pt) <input type="number" step="any" min={0} max={144}
             value={Number.isNaN(options.margin) ? '' : options.margin} onChange={event => update({margin: event.target.valueAsNumber})}/></label>
         </div>
         {invalid ? <p role="alert">{invalid}</p> : null}
-        <p className="panel-hint">Pages keep their proportions and read left to right, then top to bottom. A 12 pt gap separates slots. This is not a booklet layout.</p>
+        {options.booklet ? <><p className="panel-hint">Pages are arranged in folding order, with blank pages added to a multiple of four. Left binding places page 1 in the right slot of the outer front; right binding mirrors the page pairs. Every PDF page is one side of a landscape sheet. Fold and nest sheets from outermost to innermost.</p>
+          <p className="panel-hint">Print the downloaded PDF at actual size, in landscape, one PDF page per printed side, double-sided with <strong>{options.booklet.flip}-edge flip</strong>. Do not choose booklet or multiple-pages-per-sheet again in your print dialog. Disable automatic rotation or blank-page skipping. Printer behavior varies: test one sheet first. The app cannot set your printer's options or test physical printing.</p></> : <p className="panel-hint">Pages keep their proportions and read left to right, then top to bottom. A 12 pt gap separates slots. This is not a booklet layout.</p>}
         {plan ? <>
-          <div className="overlay-settings"><label>Preview sheet <select value={index} onChange={event => setSheet(Number(event.target.value))}>
-            {plan.sheets.map((_, i) => <option key={i} value={i}>Sheet {i + 1}</option>)}
+          <div className="overlay-settings"><label>Preview sheet <select value={index} onChange={event => {setSheet(Number(event.target.value)); setFlipped(false)}}>
+            {plan.sheets.map((_, i) => <option key={i} value={i}>{plan.booklet ? `Sheet ${Math.floor(i/2)+1} · ${i%2 ? 'back' : 'front'}` : `Sheet ${i+1}`}</option>)}
           </select></label></div>
-          <SheetPreview key={`${selected.id}:${index}:${JSON.stringify(options)}`} bytes={selected.bytes} plan={plan} index={index}/>
+          {plan.booklet && index%2 === 1 ? <label><input type="checkbox" checked={flipped} onChange={event => setFlipped(event.target.checked)}/> Preview after turning the sheet</label> : null}
+          <SheetPreview key={`${selected.id}:${index}:${JSON.stringify(options)}:${flipped}`} bytes={selected.bytes} plan={plan} index={index} flipped={flipped}/>
         </> : null}
       </section> : null}
-      <PreviewPanel title="Create a printable copy" summary={plan ? `${pages?.length} source pages on ${plan.sheets.length} printable sheets.` : 'Choose a PDF and valid print layout options.'}
+      <PreviewPanel title="Create a printable copy" summary={plan ? plan.booklet ? `${pages?.length} source pages, ${plan.booklet.paddedPages-(pages?.length ?? 0)} padding pages, ${plan.booklet.physicalSheets} physical sheets (${plan.sheets.length} PDF sides).` : `${pages?.length} source pages on ${plan.sheets.length} printable sheets.` : 'Choose a PDF and valid print layout options.'}
         actionLabel="Create printable PDF" onConfirm={run} onCancel={onExit} disabled={!plan} disabledReason="A PDF and valid print settings are required."/>
     </> : null}
     {phase === 'processing' ? <ProcessingPanel label="Arranging and verifying sheets" progress={progress} onCancel={() => job.current?.cancel()}/> : null}
