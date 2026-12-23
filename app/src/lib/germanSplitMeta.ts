@@ -1,3 +1,4 @@
+import { SITE_URL } from './siteConfig.ts'
 import type { PageMeta } from './pageMetadata.ts'
 import { GERMAN_SPLIT_COPY } from './germanToolSeo.ts'
 
@@ -5,6 +6,6 @@ import { GERMAN_SPLIT_COPY } from './germanToolSeo.ts'
 export const GERMAN_SPLIT_META: PageMeta = {
   title: GERMAN_SPLIT_COPY.title,
   description: GERMAN_SPLIT_COPY.description,
-  canonical: 'https://akshat4112.github.io/pdf-tools/de/split/',
+  canonical: SITE_URL + 'de/split/',
   ogType: 'website',
 }

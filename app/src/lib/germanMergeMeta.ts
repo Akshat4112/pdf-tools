@@ -1,3 +1,4 @@
+import { SITE_URL } from './siteConfig.ts'
 import type { PageMeta } from './pageMetadata.ts'
 import { GERMAN_MERGE_COPY } from './germanToolSeo.ts'
 
@@ -5,6 +6,6 @@ import { GERMAN_MERGE_COPY } from './germanToolSeo.ts'
 export const GERMAN_MERGE_META: PageMeta = {
   title: GERMAN_MERGE_COPY.title,
   description: GERMAN_MERGE_COPY.description,
-  canonical: 'https://akshat4112.github.io/pdf-tools/de/merge/',
+  canonical: SITE_URL + 'de/merge/',
   ogType: 'website',
 }
