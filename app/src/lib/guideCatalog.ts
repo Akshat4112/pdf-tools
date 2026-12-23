@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import type { ToolId } from '../registry.ts'
 
 /** Published, public editorial metadata only. Unpublished ideas live in the backlog. */
@@ -12,11 +13,11 @@ export type Guide = typeof GUIDES[number]
 export const guidePath = (guide: Guide) => `/guides/${guide.id}`
 export const guideByPath = (path: string) => GUIDES.find(guide => guidePath(guide) === path)
 export const isGuidePath = (path: string) => path === '/guides' || Boolean(guideByPath(path))
-export const guideHref = (guide: Guide) => `/pdf-tools${guidePath(guide)}/`
+export const guideHref = (guide: Guide) => `${SITE_BASE}${guidePath(guide).slice(1)}/`
 const esc = (text: string) => text.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))
 
 export function guideDirectoryHtml(heading = 'Practical PDF guides') {
-  return `<section class="guide-directory" aria-labelledby="guides-heading"><h2 id="guides-heading">${esc(heading)}</h2><p>Work through a specific task with small synthetic examples and checks you can repeat.</p><ul>${GUIDES.map(guide => `<li><a href="${guideHref(guide)}">${esc(guide.title)}</a><p>${esc(guide.summary)}</p></li>`).join('')}</ul><a href="/pdf-tools/guides/">Browse all PDF guides</a></section>`
+  return `<section class="guide-directory" aria-labelledby="guides-heading"><h2 id="guides-heading">${esc(heading)}</h2><p>Work through a specific task with small synthetic examples and checks you can repeat.</p><ul>${GUIDES.map(guide => `<li><a href="${guideHref(guide)}">${esc(guide.title)}</a><p>${esc(guide.summary)}</p></li>`).join('')}</ul><a href="${SITE_BASE}guides/">Browse all PDF guides</a></section>`
 }
 
 export function relatedGuidesHtml(tool: ToolId) {

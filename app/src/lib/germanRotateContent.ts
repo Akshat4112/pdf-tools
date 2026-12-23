@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { GERMAN_ROTATE_COPY } from './germanToolSeo.ts'
 import { germanToolLandingHtml } from './germanToolLanding.ts'
 import { escapeHtml } from './pageMetadata.ts'
@@ -25,15 +26,15 @@ export function germanRotateArticleHtml(): string {
   <nav class="related-tools" aria-label="Weitere PDF-Werkzeuge">
     <h2>Weitere Werkzeuge</h2>
     <ul>
-      <li><a href="/pdf-tools/de/merge/" hreflang="de">PDFs zusammenfügen</a></li>
-      <li><a href="/pdf-tools/de/split/" hreflang="de">PDF teilen</a></li>
-      <li><a href="/pdf-tools/de/organize/" hreflang="de">PDF-Seiten organisieren</a></li>
-      <li><a href="/pdf-tools/help/" hreflang="en">Hilfe und FAQ (Englisch)</a></li>
+      <li><a href="${SITE_BASE}de/merge/" hreflang="de">PDFs zusammenfügen</a></li>
+      <li><a href="${SITE_BASE}de/split/" hreflang="de">PDF teilen</a></li>
+      <li><a href="${SITE_BASE}de/organize/" hreflang="de">PDF-Seiten organisieren</a></li>
+      <li><a href="${SITE_BASE}help/" hreflang="en">Hilfe und FAQ (Englisch)</a></li>
     </ul>
   </nav>`
 }
 export function germanRotateStaticHtml(): string {
-  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="/pdf-tools/de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDF drehen</span></nav>
+  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="${SITE_BASE}de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDF drehen</span></nav>
   <h1>${escapeHtml(GERMAN_ROTATE_COPY.heading)}</h1>
   <p>${escapeHtml(GERMAN_ROTATE_COPY.description)}</p>
   <p>Aktiviere JavaScript, um PDF-Seiten lokal im Browser zu drehen. Die Hinweise kannst du auch ohne JavaScript lesen.</p>` + germanRotateArticleHtml()

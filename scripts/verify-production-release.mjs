@@ -8,8 +8,9 @@
  */
 import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
+import { SITE_URL } from '../app/src/lib/siteConfig.ts'
 
-export async function verifyProductionRelease({ site = process.env.PDF_TOOLS_PRODUCTION_URL ?? 'https://akshat4112.github.io/pdf-tools/', fetchImpl = fetch } = {}) {
+export async function verifyProductionRelease({ site = process.env.PDF_TOOLS_PRODUCTION_URL ?? SITE_URL, fetchImpl = fetch } = {}) {
   const root = new URL(site)
   if (root.protocol !== 'https:') throw Error('Production URL must use HTTPS')
   if (!root.pathname.endsWith('/')) root.pathname += '/'
