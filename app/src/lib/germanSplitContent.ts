@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { GERMAN_SPLIT_COPY } from './germanToolSeo.ts'
 import { germanToolLandingHtml } from './germanToolLanding.ts'
 import { escapeHtml } from './pageMetadata.ts'
@@ -13,7 +14,7 @@ export function germanSplitArticleHtml(): string {
       <li><strong>Eine Datei pro Seite:</strong> Jede Seite wird zu einer eigenen PDF-Datei.</li>
       <li><strong>Ungerade und gerade Seiten:</strong> Die physische Position ab Seite 1 bestimmt den Teil, unabhängig von gedruckten Seitenzahlen. Jede Gruppe behält ihre Reihenfolge. Bei einem einseitigen Dokument enthält die ZIP-Datei nur den Teil mit ungeraden Seiten.</li>
     </ul>
-    <p>Prüfe die Vorschau und die Seiten jedes Teils vor dem Start. Für nur eine Seite oder einen einzelnen Bereich nutze <a href="/pdf-tools/de/extract-pages/">PDF-Seiten extrahieren</a>. Seitenzahlen beginnen bei 1. Rückwärtsbereiche und Seiten außerhalb des Dokuments sind ungültig.</p>
+    <p>Prüfe die Vorschau und die Seiten jedes Teils vor dem Start. Für nur eine Seite oder einen einzelnen Bereich nutze <a href="${SITE_BASE}de/extract-pages/">PDF-Seiten extrahieren</a>. Seitenzahlen beginnen bei 1. Rückwärtsbereiche und Seiten außerhalb des Dokuments sind ungültig.</p>
   </section>
   <section aria-labelledby="split-formats-de">
     <h2 id="split-formats-de">Formate, Download und Grenzen</h2>
@@ -33,16 +34,16 @@ export function germanSplitArticleHtml(): string {
   <nav class="related-tools" aria-label="Weitere PDF-Werkzeuge">
     <h2>Weitere Werkzeuge und Anleitungen</h2>
     <ul>
-      <li><a href="/pdf-tools/de/merge/" hreflang="de">PDFs zusammenfügen</a></li>
-      <li><a href="/pdf-tools/de/extract-pages/" hreflang="de">PDF-Seiten extrahieren</a></li>
-      <li><a href="/pdf-tools/guides/share-selected-pages/" hreflang="en">Ausgewählte Seiten weitergeben (Englisch)</a></li>
-      <li><a href="/pdf-tools/help/" hreflang="en">Hilfe und FAQ (Englisch)</a></li>
+      <li><a href="${SITE_BASE}de/merge/" hreflang="de">PDFs zusammenfügen</a></li>
+      <li><a href="${SITE_BASE}de/extract-pages/" hreflang="de">PDF-Seiten extrahieren</a></li>
+      <li><a href="${SITE_BASE}guides/share-selected-pages/" hreflang="en">Ausgewählte Seiten weitergeben (Englisch)</a></li>
+      <li><a href="${SITE_BASE}help/" hreflang="en">Hilfe und FAQ (Englisch)</a></li>
     </ul>
   </nav>`
 }
 
 export function germanSplitStaticHtml(): string {
-  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="/pdf-tools/de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDF teilen</span></nav>
+  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="${SITE_BASE}de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDF teilen</span></nav>
   <h1>PDF in mehrere Dateien aufteilen</h1>
   <p>${escapeHtml(GERMAN_SPLIT_COPY.description)}</p>
   <p>Aktiviere JavaScript, um Dateien lokal in deinem Browser aufzuteilen. Die Anleitung und Hinweise kannst du auch ohne JavaScript lesen.</p>` + germanSplitArticleHtml()
