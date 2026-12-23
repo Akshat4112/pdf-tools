@@ -16,6 +16,8 @@ type ProbeOptions = {
   onPage?: (page: number, total: number) => void
   /** Optional probe consumer. A true return keeps the object out of the JPEG path. */
   onImageObject?: (object: PDFRawStream, imageObjectIndex: number) => boolean
+  /** Optional narrower payload ceiling for the isolated mixed prototype. */
+  maxEncodedBytes?: number
 }
 
 type Unsupported = 'masked' | 'colorspace' | 'external' | 'filter' | 'decode-override' | 'invalid-jpeg' | 'image-limit'
@@ -76,6 +78,8 @@ export async function probeEmbeddedJpegs(input: { displayName: string; bytes: Ui
   const check = () => { if (signal?.aborted) throw new CancelledError(); options.check?.() }
   check()
   const file = validateFile(input.displayName, input.bytes, 'pdf')
+  const maxEncodedBytes = options.maxEncodedBytes ?? EMBEDDED_JPEG_LIMITS.encodedBytes
+  if (!Number.isSafeInteger(maxEncodedBytes) || maxEncodedBytes < 1 || maxEncodedBytes > EMBEDDED_JPEG_LIMITS.encodedBytes) throw new RangeError('Invalid embedded JPEG payload limit')
   if (options.decode && typeof createImageBitmap !== 'function') throw toolError('E-SYS-01', 'This browser cannot verify embedded JPEGs.', 'suggest-browser')
   let document: PDFDocument
   try {
@@ -121,7 +125,7 @@ export async function probeEmbeddedJpegs(input: { displayName: string; bytes: Ui
       if (reason) { omit(reason); continue }
       const bytes = object.getContents()
       // Refuse the job before allocating copies or opening a large decoder.
-      if (encodedBytes + bytes.length > EMBEDDED_JPEG_LIMITS.encodedBytes) throw limit()
+      if (encodedBytes + bytes.length > maxEncodedBytes) throw limit()
       const width = number(object.dict, 'Width'), height = number(object.dict, 'Height')
       try {
         const metadata = readImageMetadata(bytes)

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js'
 import { probeEmbeddedJpegs } from '../engines/embeddedJpeg'
 import { buildZip, verifyOutput, zipEntryName } from '../outputs/verify'
@@ -14,6 +14,7 @@ async function fixture(values: number[], options: Record<string, unknown> = {}, 
     Type: 'XObject', Subtype: 'Image', ColorSpace: 'DeviceRGB', Width: 2, Height: 2,
     BitsPerComponent: 8, ...options,
   })
+  stream.updateDict() // direct fixture streams need the same length declaration as serialized PDFs
   if ('Filter' in options) stream.dict.set(PDFName.of('Filter'), doc.context.obj(['FlateDecode']))
   if (!roundTrip) return stream
   doc.addPage([180, 90]).node.newXObject('Sample', doc.context.register(stream))
@@ -44,7 +45,7 @@ describe('isolated embedded Flate to PNG feasibility', () => {
   it.each([
     { SMask: 'None' }, { Mask: [0, 1] }, { ImageMask: true }, { Decode: [1, 0] },
     { DecodeParms: { Predictor: 12 } }, { ColorSpace: 'DeviceCMYK' }, { ColorSpace: ['Indexed'] },
-    { Filter: ['FlateDecode'] }, { BitsPerComponent: 4 }, { F: 'external' },
+    { Filter: ['FlateDecode'] }, { BitsPerComponent: 4 }, { F: 'external' }, { Type: 'Other' },
   ])('does not silently reinterpret %o', async options => {
     expect(await decodeEmbeddedFlatePng(await fixture(sample, options))).toEqual({ kind: 'unsupported' })
   })
@@ -54,6 +55,22 @@ describe('isolated embedded Flate to PNG feasibility', () => {
   it('rejects an oversized declared image before decoding', async () => {
     expect(await decodeEmbeddedFlatePng(await fixture(sample, { Width: FLATE_PNG_LIMITS.pixels + 1, Height: 1 })))
       .toEqual({ kind: 'over-limit' })
+  })
+  it('refuses a declared length mismatch or missing length before decoding', async () => {
+    const stream = await fixture(sample)
+    stream.dict.delete(PDFName.of('Length'))
+    expect(await decodeEmbeddedFlatePng(stream)).toEqual({ kind: 'invalid' })
+    stream.dict.set(PDFName.of('Length'), stream.dict.context.obj(stream.getContentsSize() + 1))
+    expect(await decodeEmbeddedFlatePng(stream)).toEqual({ kind: 'invalid' })
+  })
+  it('rejects a browser-unfriendly narrow but extremely tall image', async () => {
+    expect(await decodeEmbeddedFlatePng(await fixture(sample, { Width: 1, Height: FLATE_PNG_LIMITS.dimension + 1 }))).toEqual({ kind: 'over-limit' })
+  })
+  it('reports an unavailable deflate codec without returning a partial PNG', async () => {
+    const stream = await fixture(sample)
+    vi.stubGlobal('DecompressionStream', class { constructor() { throw new Error('Unsupported codec') } })
+    try { expect(await decodeEmbeddedFlatePng(stream)).toEqual({ kind: 'unavailable' }) }
+    finally { vi.unstubAllGlobals() }
   })
   it('honors an already aborted job', async () => {
     await expect(decodeEmbeddedFlatePng(await fixture(sample), AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' })
@@ -86,6 +103,14 @@ describe('isolated Flate PNG batch limits', () => {
     expect(await probeEmbeddedFlateBatch([valid, ...short.slice(0, 2)]))
       .toMatchObject({ kind: 'complete', skipped: { invalid: 2 } })
     expect(await probeEmbeddedFlateBatch([valid, ...short])).toEqual({ kind: 'over-limit' })
+  })
+  it('honors a narrower combined-archive payload retention budget', async () => {
+    const valid = await fixture(sample)
+    const reference = await decodeEmbeddedFlatePng(valid)
+    if (reference.kind !== 'png') throw new Error('Expected PNG')
+    expect(await probeEmbeddedFlateBatch([valid], undefined, reference.bytes.length)).toMatchObject({ kind: 'complete' })
+    expect(await probeEmbeddedFlateBatch([valid], undefined, reference.bytes.length - 1)).toEqual({ kind: 'over-limit' })
+    expect(await probeEmbeddedFlateBatch([valid], undefined, 0)).toEqual({ kind: 'over-limit' })
   })
   it('propagates cancellation and never returns a partial batch', async () => {
     const valid = await fixture(sample)

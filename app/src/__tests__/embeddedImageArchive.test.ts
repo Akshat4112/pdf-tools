@@ -58,6 +58,7 @@ describe('isolated mixed embedded-image ZIP budget', () => {
       { ...inputs[0], name: '../unsafe.jpg' },
       { ...inputs[0], name: inputs[0].name.toLowerCase() },
       { ...inputs[0], bytes: new Uint8Array() },
+      { ...inputs[1], bytes: Uint8Array.of(1,2,3,4) },
       { ...inputs[0], mimeType: 'application/pdf', name: 'wrong.pdf' },
     ]) {
       await expect(buildEmbeddedImageArchive([inputs[0], entry])).rejects.toMatchObject({ code: 'E-OUT-01' })

@@ -1,9 +1,12 @@
 .editor-tools,
 .editor-properties,
+.editor-add-content,
 .editor-add-text {
   display: grid;
   gap: .75rem;
 }
+.editor-add-content { min-inline-size: 0; }
+.editor-add-content h3 { margin: 0; font-size: 1rem; }
 .editor-buttons,
 .editor-inputs {
   display: flex;
@@ -15,6 +18,7 @@
 .editor-image-picker input {
   min-height: 2.75rem;
 }
+.editor-image-picker input { max-inline-size: 100%; }
 .editor-inputs input { inline-size: 7rem; max-inline-size: 100%; }
 .editor-inputs label,
 .editor-buttons label,

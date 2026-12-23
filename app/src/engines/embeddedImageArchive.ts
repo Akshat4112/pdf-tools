@@ -1,6 +1,6 @@
 import { toolError } from '../registry'
 import { safeDownloadName } from '../security/fileNames'
-import type { ZipEntry } from '../outputs/verify'
+import { verifyOutput, type ZipEntry } from '../outputs/verify'
 
 export const EMBEDDED_IMAGE_ARCHIVE_LIMITS = { entries: 64, bytes: 16 * 1024 * 1024 } as const
 
@@ -29,6 +29,7 @@ export async function buildEmbeddedImageArchive(
         entry.name !== safeDownloadName(entry.name, entry.mimeType)) {
       throw toolError('E-OUT-01', 'An archive entry failed verification.', 'retry-job')
     }
+    await verifyOutput(entry) // magic/format checks even for standalone archive callers
     const key = entry.name.normalize('NFC').toLowerCase()
     if (names.has(key)) throw toolError('E-OUT-01', 'Duplicate archive entry name.', 'retry-job')
     names.add(key)

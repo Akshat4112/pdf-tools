@@ -108,3 +108,60 @@ the synthetic input and mixed ZIP for an independent readback. The four-entry
 archive has an exact copied JPEG, an RGB PNG, a distinct duplicate RGB image,
 and a grayscale PNG. The test verifies per-entry CRC and every PNG sample,
 then forces a one-byte-below refusal and retries at the exact limit.
+
+## Refreshed isolated prototype and reproducible browser receipts
+
+The refreshed candidate remains **unwired from the public JPEG-only extractor**.
+The Flate subset now also rejects a non-XObject type, an absent/inconsistent
+encoded `/Length`, a zero-length stream, or either image dimension above 8,192
+pixels (the existing 2-million-pixel and 8 MiB per-object caps also remain).
+If a browser exposes the `DecompressionStream` constructor but cannot start its
+deflate codec, the attempted object is reported as unavailable instead of
+producing a partial PNG. Only plain unmasked 8-bit RGB/grayscale samples with
+one FlateDecode and no predictor, Decode override, transforms or other keys are
+eligible; PNG files contain newly encoded sample pixels, not original PNG bytes.
+
+The mixed candidate's selected payload ceiling now also applies while collecting
+JPEG copies and retaining PNGs: the JPEG probe uses a narrower optional limit
+in this prototype only; PNG retention is capped by the remaining selected ZIP
+payload budget (and the existing 12 MiB PNG retention ceiling). The complete
+stored ZIP still must fit its independently enforced 16 MiB ceiling including
+headers and directory. A standalone archive entry also has to pass the existing
+image magic/format check; independent ZIP CRC and Pillow reads in tests verify
+actual contents. These are bounded candidate outputs, not a pre-parse memory or
+browser decompressor/worker timebox guarantee. No public JPEG default changes.
+
+`app/e2e/images-engine/mixedEmbeddedHarness.html` is a test-only Vite dev-server
+entry, exercised by the existing image-engine Playwright suite. It is not in the
+production route registry or manifest. Its browser test creates real synthetic
+alpha-masked RGB and CMYK images (both refused), a plain RGB stream repeated on
+another page, an independent identical RGB stream, grayscale, and a repeated
+JPEG object. It checks unique object encounter order, numbering gaps for skipped
+objects, exact JPEG bytes and lossless PNG scanlines, rejects a ZIP cap one byte
+below the real complete archive, retries at the exact cap in the same tab, and
+saves browser ZIP receipts. The production extractor regression separately
+asserts its JPEG-only warning and that the mixed/Flate prototype is not loaded.
+
+To reproduce with synthetic receipts from the repository root (the dev harness
+uses the legacy local base URL; do not enable the custom-domain flag for that
+step):
+
+```sh
+mkdir -p /tmp/embedded-image-receipts
+(cd app && npm run build && \
+  PDF_FLATE_RECEIPT_DIR=/tmp/embedded-image-receipts npx vitest run \
+    src/__tests__/embeddedFlatePng.test.ts src/__tests__/embeddedImageArchive.test.ts \
+    src/__tests__/mixedEmbeddedImageCandidate.test.ts && \
+  npx playwright test e2e/embeddedImageScope.spec.ts --output ../browser-output && \
+  npx playwright test --config playwright.images.config.ts \
+    e2e/images-engine/mixedEmbedded.spec.ts --output ../prototype-output)
+python scripts/verify-embedded-image-scope.py browser-output \
+  --prototype-browser-output prototype-output --unit-receipts /tmp/embedded-image-receipts
+```
+
+The independent script checks original JPEG raw bytes, the actual soft-mask
+sample values, CMYK source samples, deterministic ZIP filenames and CRCs, and
+all returned RGB/grayscale PNG pixels. The alpha-bearing and CMYK objects are
+not exported or silently flattened/recolored. The broader #205 mask/color-space
+scope, native device verification, parser/memory/worker integration, and public
+release approval remain open. No production PNG capability is claimed.

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, drawObject, popGraphicsState, pushGraphicsState, scale, translate } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { buildMixedEmbeddedImageCandidate } from '../engines/mixedEmbeddedImageCandidate'
 import { probeEmbeddedJpegs } from '../engines/embeddedJpeg'
@@ -73,6 +73,28 @@ describe('isolated combined embedded-image scanner and ZIP', () => {
     expect(unchanged.images.map(image => image.name)).toEqual(['Mixed_samples-002.jpg'])
     expect(unchanged.images[0].bytes).toEqual(JPEG)
     expect(unchanged.skipped).toEqual({ filter: 4 })
+  })
+
+  it('skips real alpha and CMYK streams without flattening or recoloring; keeps original JPEG and plain RGB PNG', async () => {
+    const doc = await PDFDocument.create(), page = doc.addPage([180, 90])
+    const alpha = flate(doc, [0, 85, 170, 255], { ColorSpace: 'DeviceGray' })
+    const opaque = flate(doc, RGB), masked = flate(doc, RGB, { SMask: alpha })
+    const cmyk = flate(doc, [0,255,255,0,255,0,255,0,255,255,0,0,0,0,0,127], { ColorSpace: 'DeviceCMYK' })
+    for (const [i, ref] of [masked, cmyk, opaque].entries()) {
+      const key = page.node.newXObject('Sample', ref)
+      page.pushOperators(pushGraphicsState(), translate(10 + 25*i, 10), scale(18,30), drawObject(key), popGraphicsState())
+    }
+    page.drawImage(await doc.embedJpg(JPEG), { x: 90, y: 10, width: 80, height: 40 })
+    const input = { displayName: 'Alpha refusal.pdf', bytes: await doc.save() }
+    const result = await buildMixedEmbeddedImageCandidate(input)
+    if (result.kind !== 'complete') throw new Error('Expected supported subset archive')
+    expect(result.diagnostics).toEqual({ imageObjects: 4, skippedJpeg: {}, skippedFlate: { unsupported: 2 } })
+    expect(result.images.map(image => image.name)).toEqual(['Alpha_refusal-003.png','Alpha_refusal-004.jpg'])
+    expect(samples(result.images[0].bytes)).toEqual([0,...RGB.slice(0,6),0,...RGB.slice(6)])
+    expect(result.images[1].bytes).toEqual(JPEG)
+    expect(await buildMixedEmbeddedImageCandidate(input,{maxArchiveBytes: JPEG.length-1})).toEqual({ kind: 'over-limit' })
+    expect(await buildMixedEmbeddedImageCandidate(input,{maxArchiveBytes: JPEG.length})).toEqual({ kind: 'over-limit' })
+    if (path) { writeFileSync(`${path}/alpha-refusal-source.pdf`,input.bytes); writeFileSync(`${path}/alpha-refusal-images.zip`,new Uint8Array(await result.blob.arrayBuffer())) }
   })
 
   it('fails closed on Flate budget exhaustion, even after reaching a valid JPEG', async () => {

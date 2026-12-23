@@ -2,7 +2,7 @@ import { PDFName, type PDFRawStream } from 'pdf-lib'
 import { verifyOutput, zipEntryName, type VerifiedOutput } from '../outputs/verify'
 import { QUOTAS } from '../registry'
 import { sanitizeFileName } from '../security/fileNames'
-import { probeEmbeddedFlateBatch } from './embeddedFlatePng'
+import { FLATE_PNG_BATCH_LIMITS, probeEmbeddedFlateBatch } from './embeddedFlatePng'
 import { buildEmbeddedImageArchive, EMBEDDED_IMAGE_ARCHIVE_LIMITS } from './embeddedImageArchive'
 import { probeEmbeddedJpegs, type EmbeddedJpegProbe } from './embeddedJpeg'
 
@@ -33,6 +33,7 @@ export async function buildMixedEmbeddedImageCandidate(
   try {
     jpeg = await probeEmbeddedJpegs(input, signal, {
       decode: verifyJpegDecode,
+      maxEncodedBytes: maxArchiveBytes,
       onImageObject(object, imageObjectIndex) {
         if (imageObjectIndex > EMBEDDED_IMAGE_ARCHIVE_LIMITS.entries) throw new CandidateLimit()
         const filter = object.dict.lookup(PDFName.of('Filter'))
@@ -46,7 +47,9 @@ export async function buildMixedEmbeddedImageCandidate(
     if (error instanceof CandidateLimit || (error as { code?: string })?.code === 'E-PROC-02') return { kind: 'over-limit' }
     throw error
   }
-  const png = await probeEmbeddedFlateBatch(flate.map(entry => entry.object), signal)
+  const jpegBytes = jpeg.images.reduce((total, image) => total + image.bytes.length, 0)
+  const pngBudget = Math.min(FLATE_PNG_BATCH_LIMITS.retainedBytes, maxArchiveBytes - jpegBytes)
+  const png = await probeEmbeddedFlateBatch(flate.map(entry => entry.object), signal, pngBudget)
   if (png.kind === 'over-limit') return { kind: 'over-limit' }
   const diagnostics = { imageObjects: jpeg.imageObjects, skippedJpeg: jpeg.skipped, skippedFlate: png.skipped }
   const images: Image[] = [...jpeg.images]

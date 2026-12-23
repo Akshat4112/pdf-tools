@@ -47,7 +47,10 @@ async function imageScopeFixture(withJpeg: boolean) {
 test('mixed embedded objects keep JPEG identity and explain all out-of-scope images', async ({ page }, testInfo) => {
   const { file, jpegBytes } = await imageScopeFixture(true)
   await writeFile(testInfo.outputPath('mixed.pdf'), file.buffer)
+  const requests: string[] = []
+  page.on('request', request => requests.push(new URL(request.url()).pathname))
   await page.goto('extract-images/')
+  await expect(page.getByText('Only unmasked 8-bit RGB and grayscale JPEG image objects are supported. This does not render page appearance.')).toBeVisible()
   await page.locator('input[type=file]').setInputFiles(file)
   await page.getByRole('button', { name: 'Extract images', exact: true }).click()
   const summary = page.getByRole('status', { name: 'Extraction summary' })
@@ -71,6 +74,7 @@ test('mixed embedded objects keep JPEG identity and explain all out-of-scope ima
       expect(Buffer.from(bytes)).toEqual(jpegBytes)
     }
   } finally { await zip.close() }
+  expect(requests.some(url => /mixedEmbeddedImageCandidate|embeddedFlatePng|mixedEmbeddedHarness/.test(url))).toBe(false)
 })
 
 test('non-JPEG embedded objects alone never produce a download', async ({ page }, testInfo) => {

@@ -15,7 +15,18 @@ export interface OrganizeInput {
 async function pageEvidence(page: PdfjsPage, rotation = page.rotate) {
   try {
     const size = page.getViewport({ scale: 1, rotation })
-    const text = (await page.getTextContent()).items.map((item) => item.str).join(' ').trim()
+    // Some WebKit releases support stream readers but not async iteration.
+    // Read the same PDF.js text chunks without weakening the export comparison.
+    const reader = page.streamTextContent().getReader()
+    const strings: string[] = []
+    try {
+      for (;;) {
+        const chunk = await reader.read()
+        if (chunk.done) break
+        for (const item of chunk.value.items) strings.push(item.str)
+      }
+    } finally { reader.releaseLock() }
+    const text = strings.join(' ').trim()
     return { width: size.width, height: size.height, rotation, text }
   } finally { page.cleanup() }
 }

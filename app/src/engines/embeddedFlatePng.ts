@@ -2,7 +2,7 @@ import { zlibSync } from 'fflate'
 import { PDFName, PDFNumber, type PDFRawStream } from 'pdf-lib'
 
 // Experimental single-object conversion. Not wired to the public extractor.
-export const FLATE_PNG_LIMITS = { encodedBytes: 8 * 1024 * 1024, pixels: 2_000_000 } as const
+export const FLATE_PNG_LIMITS = { encodedBytes: 8 * 1024 * 1024, pixels: 2_000_000, dimension: 8192 } as const
 export const FLATE_PNG_BATCH_LIMITS = {
   candidates: 64,
   encodedBytes: 16 * 1024 * 1024,
@@ -58,6 +58,7 @@ async function decode(object: PDFRawStream, signal?: AbortSignal, reserve?: (cos
   const name = (key: string) => { const v = lookup(key); return v instanceof PDFName ? v.decodeText() : undefined }
   const integer = (key: string) => { const v = lookup(key); return v instanceof PDFNumber ? v.asNumber() : NaN }
   if (object.dict.keys().some(key => !allowedKeys.has(key.decodeText())) ||
+      (object.dict.has(PDFName.of('Type')) && name('Type') !== 'XObject') ||
       name('Subtype') !== 'Image' || name('Filter') !== 'FlateDecode' ||
       integer('BitsPerComponent') !== 8) return { kind: 'unsupported' }
   const colors = name('ColorSpace')
@@ -66,15 +67,19 @@ async function decode(object: PDFRawStream, signal?: AbortSignal, reserve?: (cos
   const width = integer('Width'), height = integer('Height')
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) return { kind: 'invalid' }
   const encoded = object.getContents()
-  if (width > Math.floor(FLATE_PNG_LIMITS.pixels / height) ||
+  if (width > FLATE_PNG_LIMITS.dimension || height > FLATE_PNG_LIMITS.dimension ||
+      width > Math.floor(FLATE_PNG_LIMITS.pixels / height) ||
       encoded.length > FLATE_PNG_LIMITS.encodedBytes) return { kind: 'over-limit' }
+  if (!Number.isSafeInteger(integer('Length')) || integer('Length') !== encoded.length || encoded.length === 0) return { kind: 'invalid' }
   if (typeof DecompressionStream !== 'function') return { kind: 'unavailable' }
 
   const stride = width * channels, expected = stride * height
   if (reserve && !reserve({ encoded: encoded.length, rows: expected + height })) return { kind: 'over-limit' }
   const rows = new Uint8Array(expected + height) // each row starts with PNG filter 0
-  const reader = new Blob([Uint8Array.from(encoded).buffer]).stream()
-    .pipeThrough(new DecompressionStream('deflate')).getReader()
+  let reader: ReadableStreamDefaultReader<Uint8Array>
+  // Some browser engines expose the constructor without supporting this codec.
+  try { reader = new Blob([Uint8Array.from(encoded).buffer]).stream().pipeThrough(new DecompressionStream('deflate')).getReader() }
+  catch { signal?.throwIfAborted(); return { kind: 'unavailable' } }
   const cancel = () => { void reader.cancel().catch(() => undefined) }
   signal?.addEventListener('abort', cancel, { once: true })
   let offset = 0
@@ -103,7 +108,9 @@ async function decode(object: PDFRawStream, signal?: AbortSignal, reserve?: (cos
     reader.releaseLock()
   }
   signal?.throwIfAborted()
-  return { kind: 'png', bytes: png(rows, width, height, channels), width, height }
+  const bytes = png(rows, width, height, channels)
+  signal?.throwIfAborted()
+  return { kind: 'png', bytes, width, height }
 }
 
 type Png = Extract<Result, { kind: 'png' }>
@@ -116,8 +123,9 @@ type BatchResult =
  * Unwired batch experiment. The caller supplies already-enumerated objects;
  * this neither bounds PDF parsing nor replaces the public JPEG scanner.
  */
-export async function probeEmbeddedFlateBatch(objects: readonly PDFRawStream[], signal?: AbortSignal): Promise<BatchResult> {
+export async function probeEmbeddedFlateBatch(objects: readonly PDFRawStream[], signal?: AbortSignal, maxRetainedBytes: number = FLATE_PNG_BATCH_LIMITS.retainedBytes): Promise<BatchResult> {
   signal?.throwIfAborted()
+  if (!Number.isSafeInteger(maxRetainedBytes) || maxRetainedBytes < 0 || maxRetainedBytes > FLATE_PNG_BATCH_LIMITS.retainedBytes) throw new RangeError('Invalid embedded PNG retention limit')
   if (objects.length > FLATE_PNG_BATCH_LIMITS.candidates) return { kind: 'over-limit' }
   const images: Array<Png & { candidateIndex: number }> = []
   const skipped: Partial<Record<Skipped, number>> = {}
@@ -139,7 +147,7 @@ export async function probeEmbeddedFlateBatch(objects: readonly PDFRawStream[], 
     signal?.throwIfAborted()
     if (result.kind === 'over-limit') return { kind: 'over-limit' }
     if (result.kind === 'png') {
-      if (result.bytes.length > FLATE_PNG_BATCH_LIMITS.retainedBytes - retained) return { kind: 'over-limit' }
+      if (result.bytes.length > maxRetainedBytes - retained) return { kind: 'over-limit' }
       retained += result.bytes.length
       images.push({ ...result, candidateIndex: index + 1 })
     } else {
