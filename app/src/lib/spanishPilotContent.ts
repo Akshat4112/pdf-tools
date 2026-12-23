@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { escapeHtml } from './pageMetadata.ts'
 import { localizedPath } from './localizedRoutes.ts'
 import { spanishHeading, spanishMeta, type SpanishPath } from './spanishPilot.ts'
@@ -23,7 +24,7 @@ export function spanishStaticHtml(path: SpanishPath, staticMode = true) {
   const js = !staticMode ? '' : '<p>Activa JavaScript para procesar archivos en tu navegador. GitHub Pages sirve la página y sus recursos.</p>'
   const publicTools = `<nav aria-label="Herramientas disponibles en español"><ul>${tools.map(tool => `<li>${link(tool)}</li>`).join('')}</ul></nav>`
   const locales = `<p><a href="${localizedPath(path, 'en')}" hreflang="en">Versión en inglés</a> · <a href="${localizedPath(path, 'de')}" hreflang="de">Versión en alemán</a></p>`
-  if (path === '/') return intro + js + publicTools + '<p><a href="/pdf-tools/" hreflang="en">Ver el catálogo completo (en inglés)</a></p>' + locales
+  if (path === '/') return intro + js + publicTools + `<p><a href="${SITE_BASE}" hreflang="en">Ver el catálogo completo (en inglés)</a></p>` + locales
   return intro + js + '<h2>Cómo usar esta herramienta</h2>' + toolInstructions(path) + `<p>${link('/')}</p>` + locales
 }
 

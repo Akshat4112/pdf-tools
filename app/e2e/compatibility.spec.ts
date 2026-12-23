@@ -338,3 +338,25 @@ test('PT-IMP-004: localized raster downloads work without the native share API',
   }
   expect(escaped).toEqual([])
 })
+
+test('PT-QA-002: rotate preserves readable text without stream async iteration', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(ReadableStream.prototype, Symbol.asyncIterator, { value: undefined, configurable: true })
+  })
+  await page.goto('de/rotate/')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'synthetic-stream-reader.pdf', mimeType: 'application/pdf', buffer: await fixture(),
+  })
+  await page.locator('.page-pick').first().click()
+  await page.getByRole('button', { name: 'Ausgewählte nach rechts drehen', exact: true }).press('Enter')
+  await page.getByRole('button', { name: 'Gedrehte Kopie erstellen', exact: true }).press('Enter')
+  const result = page.getByRole('region', { name: 'Ergebnisse', exact: true })
+  await expect(result).toBeVisible()
+  const pending = page.waitForEvent('download')
+  await result.getByRole('button', { name: /^Herunterladen / }).press('Enter')
+  const output = await PDFDocument.load(await readFile((await (await pending).path())!))
+  expect(output.getPageCount()).toBe(1)
+  expect(output.getPage(0).getRotation().angle).toBe(90)
+  expect(output.getPage(0).node.Contents()).toBeDefined()
+})
