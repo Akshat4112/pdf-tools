@@ -130,3 +130,38 @@ test('Apply waits for the rendered preview',async({page})=>{
   await page.evaluate(()=>{const gate=(window as unknown as {overlayFrames:{hold:boolean;pending:FrameRequestCallback[]}}).overlayFrames;gate.hold=false;gate.pending.splice(0).forEach(callback=>requestAnimationFrame(callback))})
   await preview(page);await expect(page.getByRole('button',{name:'Apply page numbers',exact:true})).toBeEnabled()
 })
+
+for (const mode of ['page-numbers', 'watermark'] as const) {
+  test(`${mode} exports with no ReadableStream async iterator`, async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(ReadableStream.prototype, Symbol.asyncIterator, { value: undefined, configurable: true })
+    })
+    await page.goto(`${mode}/`)
+    const input = await PDFDocument.create()
+    input.addPage([340, 480]).drawText('UNCHANGED CONTROL', { x: 45, y: 240 })
+    const rotated = input.addPage([350, 500])
+    rotated.setRotation(degrees(270))
+    rotated.setCropBox(30, 40, 260, 350)
+    rotated.drawText('SOURCE FORM PAGE', { x: 65, y: 260 })
+    const field = input.getForm().createTextField('synthetic-field')
+    field.addToPage(rotated, { x: 60, y: 120, width: 165, height: 36 })
+    field.setText('synthetic value')
+    await choose(page, Buffer.from(await input.save()))
+    if (mode === 'page-numbers') {
+      await page.getByLabel('Starting number', { exact: true }).fill('73')
+    } else {
+      await page.getByLabel('Watermark text', { exact: true }).fill('Example text')
+    }
+    await page.getByLabel('Pages to modify', { exact: true }).fill('2')
+    await page.getByLabel('Preview page', { exact: true }).fill('2')
+    await preview(page)
+    await page.getByRole('button', { name: mode === 'page-numbers' ? 'Apply page numbers' : 'Apply watermark', exact: true }).press('Enter')
+    const result = await download(page)
+    expect(result.name).toBe(mode === 'page-numbers' ? 'local-numbered.pdf' : 'local-watermarked.pdf')
+    const output = await PDFDocument.load(result.bytes)
+    expect(output.getPageCount()).toBe(2)
+    expect(output.getPage(1).getRotation().angle).toBe(270)
+    expect(output.getPage(1).getCropBox()).toEqual({ x: 30, y: 40, width: 260, height: 350 })
+    expect(output.getForm().getTextField('synthetic-field').getText()).toBe('synthetic value')
+  })
+}

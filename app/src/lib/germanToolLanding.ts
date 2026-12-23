@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { toolByRoute, type ToolDefinition } from '../registry.ts'
 
 /**
@@ -37,9 +38,9 @@ export function germanToolLandingHtml(
     !copy.limitation.trim()
   ) throw new Error('Incomplete German tool content')
   const toolPath = tool.route.slice(1)
-  const englishHref = `/pdf-tools/${toolPath}/`
+  const englishHref = `${SITE_BASE}${toolPath}/`
   const header = `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation">
-    <a href="/pdf-tools/de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span>
+    <a href="${SITE_BASE}de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span>
     <span aria-current="page">${htmlEscape(copy.heading)}</span>
   </nav>
   <header class="tool-header">
@@ -56,8 +57,8 @@ export function germanToolLandingHtml(
     <p>Die Verarbeitung erfolgt in deinem Browser. Beim Laden der Website
        werden Ressourcen von GitHub Pages angefordert. Prüfe das Ergebnis und
        bewahre das Original auf.</p>
-    <p>Weitere Informationen: <a href="/pdf-tools/privacy/" hreflang="en">Datenschutz (Englisch)</a>
-       und <a href="/pdf-tools/limitations/" hreflang="en">Funktionsgrenzen (Englisch)</a>.</p>
+    <p>Weitere Informationen: <a href="${SITE_BASE}privacy/" hreflang="en">Datenschutz (Englisch)</a>
+       und <a href="${SITE_BASE}limitations/" hreflang="en">Funktionsgrenzen (Englisch)</a>.</p>
   </section>
   <p><a href="${englishHref}" lang="en">English version</a></p>`
 }
