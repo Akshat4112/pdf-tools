@@ -1,4 +1,5 @@
 import { useLocale } from '../i18n'
+import { SupportReportControl } from './SupportReportPreview'
 /**
  * Preview, progress and result screens — PT-UX-003.
  *
@@ -86,10 +87,12 @@ export function PreviewPanel({
 export function ProcessingPanel({
   label,
   progress,
+  formatDetail,
   onCancel,
 }: {
   label: string
   progress: JobProgress
+  formatDetail?: (message: string) => string
   onCancel(): void
 }) {
   const { t } = useLocale()
@@ -98,6 +101,7 @@ export function ProcessingPanel({
   // Unknown startup work and final checks are indeterminate; do not invent progress.
   const determinate = pct > 0 && pct < 100
   const detail = pct === 100 ? 'Finishing checks…' : progress.detail || 'Preparing and checking your files…'
+  const detailText = t(formatDetail?.(detail) ?? detail)
   return (
     <section className="panel state-panel is-processing" aria-label={t("Processing")}>
       <h2 ref={heading} tabIndex={-1} className="panel-title">{t(label)}</h2>
@@ -105,7 +109,7 @@ export function ProcessingPanel({
         className="progress-track"
         role="progressbar"
         aria-label={t(label)}
-        aria-valuetext={determinate ? `${pct}% — ${t(detail)}` : t(detail)}
+        aria-valuetext={determinate ? `${pct}% — ${detailText}` : detailText}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={determinate ? pct : undefined}
@@ -113,7 +117,7 @@ export function ProcessingPanel({
         <div className={`progress-fill${determinate ? '' : ' is-indeterminate'}`} style={{ width: determinate ? `${pct}%` : '35%' }} />
       </div>
       <p className="panel-summary">
-        {t(detail)}{determinate ? ` · ${pct}%` : ''}
+        {detailText}{determinate ? ` · ${pct}%` : ''}
       </p>
       <p className="panel-hint">{t("Processing on your device. Downloads appear after the result passes verification.")}</p>
       <div className="panel-actions">
@@ -153,7 +157,7 @@ export function FailurePanel({
     'suggest-browser': 'Try a current browser with the required features.',
   }
   return (
-    <section className="panel state-panel is-error" aria-label={t("Something went wrong")} role="alert">
+    <><section className="panel state-panel is-error" aria-label={t("Something went wrong")} role="alert">
       <h2 ref={heading} tabIndex={-1} className="panel-title">{t("That didn't work")}</h2>
       <p className="panel-summary">{t(formatError?.(error.message) ?? error.message)}</p>
       <p className="panel-hint">{t(recovery[error.recovery])} {t('No download is available from this attempt.')}</p>
@@ -167,7 +171,7 @@ export function FailurePanel({
         </button>
       </div>
       <WorkspaceCleanupNote />
-    </section>
+    </section><SupportReportControl errorCode={error.code} /></>
   )
 }
 
@@ -188,6 +192,7 @@ export function ResultPanel({
   onContinue,
   retryLabel = 'Run again with other files',
   singlePdf = false,
+  downloadNote,
 }: {
   outputs: VerifiedOutput[]
   onDownload(output: VerifiedOutput): void
@@ -197,9 +202,12 @@ export function ResultPanel({
   retryLabel?: string
   /** Offer one prominent PDF download before supporting guidance. */
   singlePdf?: boolean
+  /** Optional tool-specific caveat rendered before and linked to each download. */
+  downloadNote?: string
 }) {
   const { t } = useLocale()
   const heading = usePanelHeading()
+  const downloadNoteId = useId()
   const ready = outputs.length > 0 && outputs.every(output => output.verified && output.actualBytes > 0 && output.actualBytes === output.bytes.byteLength)
   if (!ready) return <section className="panel state-panel" aria-label={t("Results")}><h2 ref={heading} tabIndex={-1} className="panel-title">{t("No verified result available")}</h2><p>{t("Start over and create a new result before downloading.")}</p><button type="button" className="btn-ghost" onClick={onReset}>{t("Start over")}</button></section>
   const downloadLabel = t(singlePdf ? "Download PDF" : "Download")
@@ -213,6 +221,7 @@ export function ResultPanel({
       </p>
       <p className="panel-hint" role="status">{t('Ready to download')} · {formatBytes(outputs.reduce((sum, output) => sum + output.actualBytes, 0))} {t('total. Sizes are the actual generated files, not estimates.')}</p>
       {singlePdf ? null : <MobileDownloadHint />}
+      {downloadNote ? <p id={downloadNoteId} className="panel-hint">{downloadNote}</p> : null}
       <ul className="result-list">
         {outputs.map((o) => (
           <li key={o.name} className="result-row">
@@ -224,6 +233,7 @@ export function ResultPanel({
               type="button"
               className="btn-primary btn-download"
               onClick={() => onDownload(o)}
+              aria-describedby={downloadNote ? downloadNoteId : undefined}
               aria-label={`${downloadLabel} ${o.name} (${formatBytes(o.actualBytes)})`}
             >
               {downloadLabel}

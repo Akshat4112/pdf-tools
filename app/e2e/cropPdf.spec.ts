@@ -76,8 +76,14 @@ cropped = output[0].get_pixmap()
 for x in range(3, cropped.width - 3, 5):
     for y in range(3, cropped.height - 3, 7):
         assert cropped.pixel(x, y) == whole.pixel(x + 30, y + 15), (x, y)
-# The removed text is still in the unchanged content stream (not redaction).
+# Crop hides the fixture marker without deleting it. Restoring the original
+# visible area in the independent reader must recover the text.
+marker = 'Recoverable hidden margin'
+assert marker in original[0].get_text()
+assert marker not in output[0].get_text()
 assert output[0].read_contents() == original[0].read_contents()
+output[0].set_cropbox(original[0].cropbox)
+assert marker in output[0].get_text()
 `, join(dir, 'source.pdf'), join(dir, 'out.pdf')], { stdio: 'pipe' })
   } finally { await rm(dir, { recursive: true, force: true }) }
   await page.getByRole('button', { name: 'Start over', exact: true }).click()
@@ -109,4 +115,5 @@ test('Crop PDF rejects a PDF above the page limit without loading a preview', as
   await expect(page.getByRole('alert')).toContainText('limit is 300')
   await expect(page.getByRole('button', { name: 'Crop PDF', exact: true })).toBeDisabled()
   await expect(page.locator('canvas')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Download / })).toHaveCount(0)
 })

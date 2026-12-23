@@ -1,3 +1,4 @@
+import { SITE_BASE } from './siteConfig.ts'
 import { GERMAN_ORGANIZE_COPY } from './germanToolSeo.ts'
 import { germanToolLandingHtml } from './germanToolLanding.ts'
 import { escapeHtml } from './pageMetadata.ts'
@@ -21,15 +22,15 @@ export function germanOrganizeArticleHtml(): string {
     <p>Mit „Neu beginnen“ werden Dateien, Einstellungen und Arbeitsergebnisse aus diesem Arbeitsbereich entfernt, nicht aber bereits gespeicherte Downloads. Falls eine Programmdatei nicht lädt, aktualisiere die Seite und wähle das PDF erneut aus.</p>
   </section>
   <nav class="related-tools" aria-label="Weitere PDF-Werkzeuge"><h2>Weitere Werkzeuge</h2><ul>
-    <li><a href="/pdf-tools/de/rotate/" hreflang="de">PDF drehen</a></li>
-    <li><a href="/pdf-tools/de/delete-pages/" hreflang="de">PDF-Seiten entfernen</a></li>
-    <li><a href="/pdf-tools/de/extract-pages/" hreflang="de">PDF-Seiten extrahieren</a></li>
-    <li><a href="/pdf-tools/de/split/" hreflang="de">PDF teilen</a></li>
+    <li><a href="${SITE_BASE}de/rotate/" hreflang="de">PDF drehen</a></li>
+    <li><a href="${SITE_BASE}de/delete-pages/" hreflang="de">PDF-Seiten entfernen</a></li>
+    <li><a href="${SITE_BASE}de/extract-pages/" hreflang="de">PDF-Seiten extrahieren</a></li>
+    <li><a href="${SITE_BASE}de/split/" hreflang="de">PDF teilen</a></li>
   </ul></nav>`
 }
 
 export function germanOrganizeStaticHtml(): string {
-  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="/pdf-tools/de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDF-Seiten organisieren</span></nav>
+  return `<nav class="workspace-breadcrumb" aria-label="Brotkrumennavigation"><a href="${SITE_BASE}de/">Alle PDF-Werkzeuge</a><span aria-hidden="true">/</span><span aria-current="page">PDF-Seiten organisieren</span></nav>
   <h1>${escapeHtml(GERMAN_ORGANIZE_COPY.heading)}</h1><p>${escapeHtml(GERMAN_ORGANIZE_COPY.description)}</p>
   <p>Aktiviere JavaScript, um PDF-Seiten direkt im Browser zu bearbeiten. Diese Hinweise sind auch ohne JavaScript lesbar.</p>` + germanOrganizeArticleHtml()
 }

@@ -88,6 +88,7 @@ test('resize keeps size explicitly or fits the same visible area proportionally'
   await page.getByLabel('Content scaling').selectOption('keep')
   await expect(page.getByText(/cannot fit at its current size/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Create PDF', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Download / })).toHaveCount(0)
   await page.getByLabel('Content scaling').selectOption('fit')
   await expect(page.getByText('100 × 220 pt · 50% content scale')).toBeVisible()
   await expect(page.getByText('Preview ready', { exact: true })).toBeVisible()
@@ -135,4 +136,5 @@ test('rejects a signature-marked document even when only inserting a blank page'
   await page.locator('input[type=file]').setInputFiles({ name: 'signed.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await document.save()) })
   await expect(page.getByRole('alert')).toContainText('digital signature indicator')
   await expect(page.getByRole('button', { name: 'Create PDF', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Download / })).toHaveCount(0)
 })
