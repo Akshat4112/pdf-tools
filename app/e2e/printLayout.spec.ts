@@ -109,7 +109,7 @@ test('interactive and signed PDF refuses the operation with no result',async({pa
   pdf.addPage()
   pdf.catalog.set(PDFName.of('AcroForm'),pdf.context.obj({Fields:[],SigFlags:1}))
   await page.locator('input[type=file]').setInputFiles({name:'form.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())})
-  await expect(page.getByRole('alert')).toContainText('Interactive or digitally signed PDFs are not supported')
+  await expect(page.getByRole('alert')).toContainText('digital signature indicator')
   await expect(page.getByRole('button',{name:'Create printable PDF',exact:true})).toBeDisabled()
   await expect(page.getByRole('button',{name:/^Download /})).toHaveCount(0)
 })

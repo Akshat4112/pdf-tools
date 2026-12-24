@@ -117,7 +117,7 @@ export function FacingPageSplit({onExit,onBack}:{onExit():void;onBack():void}){
   return <div className="tool-screen">
     <header className="tool-header">
       <h1 ref={heading} tabIndex={-1} className="tool-heading">Split facing-page scans</h1>
-      <p className="tool-subtitle">Create two visible PDF pages from each scan spread on your device. Up to 150 source spreads.</p>
+      <p className="tool-subtitle">Create two visible PDF pages from each scan spread on your device. Up to 20 source spreads.</p>
     </header>
     <p className="panel-hint" role="note">{WARNING}</p>
     {phase==='configure'?<>
@@ -137,7 +137,7 @@ export function FacingPageSplit({onExit,onBack}:{onExit():void;onBack():void}){
               <option value="left-right">Left then right</option><option value="right-left">Right then left</option>
             </select></label>
           </div>
-          <p className="panel-hint">Divider and symmetric gutter are measured across each spread’s visible, rotated width. The same percentages apply to all source spreads. Two output pages per spread; maximum 150 source spreads. Plain unsigned scans only.</p>
+          <p className="panel-hint">Divider and symmetric gutter are measured across each spread’s visible, rotated width. The same percentages apply to all source spreads. Two output pages per spread; maximum 20 source spreads. Plain unsigned scans only.</p>
           {configurationError?<p role="status">{configurationError.message}</p>:null}
         </section>
         <section className="panel" aria-label="Facing-page preview">
