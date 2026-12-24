@@ -5,7 +5,7 @@ import compatibility from './playwright.compat.config'
 // Reuse the same built artifact, loopback origin and privacy-audit boundary.
 export default defineConfig({
   ...compatibility,
-  testMatch: ['**/cropPdf.spec.ts', '**/resizePages.spec.ts', '**/imageStamp.spec.ts'],
+  testMatch: ['**/cropPdf.spec.ts', '**/resizePages.spec.ts', '**/imageStamp.spec.ts', '**/splitPageGraph.spec.ts'],
   projects: compatibility.projects?.filter(({ name }) => (
     name === 'firefox-desktop-compat' || name === 'webkit-desktop-compat'
   )),
