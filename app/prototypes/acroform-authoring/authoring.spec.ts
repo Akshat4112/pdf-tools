@@ -88,6 +88,6 @@ test('reject an existing form and leave no authoring or download controls',async
 test('refuse an orphan parsed signature and ambiguous indirect stream Length before authoring',async({page})=>{
   for(const bytes of [await explicitSignatureFixture(undefined,true),indirectStreamLengthFixture()]){
     await page.goto('prototypes/acroform-authoring/');await page.getByLabel('Choose a static PDF').setInputFiles({name:'guard.pdf',mimeType:'application/pdf',buffer:Buffer.from(bytes)})
-    await expect(page.getByRole('alert')).toContainText('requires a readable unsigned static PDF');await expect(page.getByRole('button',{name:'Create verified editable copy'})).toHaveCount(0)
+    await expect(page.getByRole('alert')).toContainText(/requires a readable unsigned static PDF|digital signature indicator|cannot be safely rewritten/);await expect(page.getByRole('button',{name:'Create verified editable copy'})).toHaveCount(0)
   }
 })

@@ -22,6 +22,7 @@ import {
 } from './ToolScreens'
 import { phaseFromJobState } from './screenPhase'
 import { startSplit, resolveSplitGroups, type SplitMode } from '../tools/splitFlow'
+import { formatPageCopyGuardMessage, pageCopyLimitations } from '../engines/pageCopyGuard'
 import { FileSession } from '../session/fileSession'
 import { getTool, type ToolError } from '../registry'
 import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
@@ -204,6 +205,7 @@ export function SplitTool({ onExit }: { onExit?: () => void }) {
           {selected ? (
             <section className="panel" aria-label={t('Split configuration')}>
               <h2 className="panel-title">{t("How should it be split?")}</h2>
+              <p className="panel-hint">{pageCopyLimitations(locale)}</p>
               <div className="split-modes" role="radiogroup" aria-label={t('Split mode')}>
                 {MODES.map((m) => (
                   <label key={m.id} className={`split-mode${mode === m.id ? ' is-active' : ''}`}>
@@ -298,7 +300,7 @@ export function SplitTool({ onExit }: { onExit?: () => void }) {
       ) : null}
 
       {phase === 'failed' && error ? (
-        <FailurePanel error={error} onRetry={adjust} onReset={reset} />
+        <FailurePanel error={error} formatError={message => formatPageCopyGuardMessage(message, locale)} onRetry={adjust} onReset={reset} />
       ) : null}
 
       {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={adjust} /> : null}
