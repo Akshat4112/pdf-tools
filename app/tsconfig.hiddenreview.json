@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.test.json","include":["prototypes/hidden-data-review","vite.hiddenreview.config.ts","vitest.hiddenreview.config.ts","playwright.hiddenreview.config.ts"]}
