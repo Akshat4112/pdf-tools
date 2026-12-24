@@ -5,6 +5,7 @@ import { mkdirSync,writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { parseMarkdownSubset,renderMarkdownSubset,renderEmailProbe,LIMIT } from './markdownProbe'
+import { exportKnownTaggedMarkdown } from './taggedMarkdownProof'
 import { openDocument } from '../../src/engines/pdfjs'
 import { startPdfToText } from '../../src/tools/pdfToTextFlow'
 const encode=(s:string)=>new TextEncoder().encode(s)
@@ -96,7 +97,14 @@ describe('Structured conversion research only',()=>{
    const texts:string[]=[]
    for(const bytes of [plain,tagged]){const before=bytes.slice();const job=startPdfToText({file:{displayName:'synthetic.pdf',bytes}});await job.completion;expect(job.error).toBeUndefined();texts.push(job.result!.preview);expect(bytes).toEqual(before)}
    expect(texts[0].replace(/\s+/gu,' ').trim()).toBe(texts[1].replace(/\s+/gu,' ').trim());expect(texts[0]).toContain('Project status');expect(texts[0]).toContain('Team A');expect(texts[0]).not.toContain('https://example.invalid')
-   // No Markdown output inferred from these text sequences or declarations.
+   // Only the project-built fixture is eligible; output follows independently
+   // observed declared order and actual marked content, never visual guessing.
+   const before=tagged.slice(),out=await exportKnownTaggedMarkdown(tagged)
+   expect(tagged).toEqual(before)
+   expect(new TextDecoder().decode(out)).toBe('# Project status\n\n| Item | Owner |\n| --- | --- |\n| Draft | Team A |\n\n[Reference](https://example.invalid/brief)\n')
+   artifact('tagged-output.md',out)
+   await expect(exportKnownTaggedMarkdown(plain)).rejects.toThrow('unsupported')
+   const changed=tagged.slice();changed[changed.length-1]^=1;await expect(exportKnownTaggedMarkdown(changed)).rejects.toThrow('unsupported')
  })
  it('offline email parser qualifies synthetic plain metadata/body only and refuses HTML, multipart/attachments and duplicate/oversized input',async()=>{
    const all=JSON.parse(execFileSync('python3',['../spike/pt-structured-406/email_probe.py'],{encoding:'utf8'}))
@@ -110,6 +118,16 @@ describe('Structured conversion research only',()=>{
    expect(JSON.stringify(all.attachment)).not.toContain('SYNTHETIC_ATTACHMENT_ONLY')
    const result=await renderEmailProbe(all.plain);expect(result.verified).toBe(true);artifact('email.pdf',result.bytes)
    expect((await inspect(result.bytes)).links).toBe(0)
+ })
+ it('explicit fixed inert attachment label representation omits payload and embedded file',async()=>{
+   const all=JSON.parse(execFileSync('python3',['../spike/pt-structured-406/email_probe.py'],{encoding:'utf8'}))
+   expect(all.selected).toMatchObject({status:'eligible-synthetic-attachment-label',attachments:1,selectedLabel:'note.txt',declaredType:'text/plain',contentIncluded:false})
+   expect(all.unselected).toEqual({status:'attachment-label-not-confirmed'})
+   expect(()=>renderEmailProbe(all.unselected)).toThrow('no PDF prepared')
+   expect(()=>renderEmailProbe({...all.selected,contentIncluded:true})).toThrow('no PDF prepared')
+   expect(()=>renderEmailProbe({...all.selected,selectedLabel:'other.txt'})).toThrow('no PDF prepared')
+   expect(JSON.stringify(all.selected)).not.toContain('SYNTHETIC_SELECTED_ATTACHMENT_BODY')
+   const out=await renderEmailProbe(all.selected);expect(out.verified).toBe(true);artifact('email-selected.pdf',out.bytes);expect((await inspect(out.bytes)).links).toBe(0)
  })
  it('refuses MIME name/filename metadata and raw duplicate, encoded, folded, malformed header/date/address cases before rendering',()=>{
    const all=JSON.parse(execFileSync('python3',['../spike/pt-structured-406/email_probe.py'],{encoding:'utf8'}))
