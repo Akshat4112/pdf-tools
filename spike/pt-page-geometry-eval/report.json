@@ -1,0 +1,23 @@
+{
+  "orientation_exact_pages": 5,
+  "mirror-x": {
+    "flipped_pages": 5,
+    "restored_pages": 5,
+    "max_mean_absolute_channel_delta": 0.013542
+  },
+  "mirror-y": {
+    "flipped_pages": 5,
+    "restored_pages": 5,
+    "max_mean_absolute_channel_delta": 0.013244
+  },
+  "exact_corner_samples": 32,
+  "stitch": {
+    "size_points": [
+      144,
+      552
+    ],
+    "exact_source_regions": 5,
+    "text_order_preserved": true,
+    "raster_images": 0
+  }
+}

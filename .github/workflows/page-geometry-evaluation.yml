@@ -1,0 +1,83 @@
+name: Synthetic page geometry evaluation (#399)
+
+# Fixed labeled fixtures; no document discovery, deployment or receipt upload.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/page-geometry-evaluation.yml'
+      - 'app/src/__tests__/pageGeometry399Evaluation.test.ts'
+      - 'app/src/__tests__/rewriteSafetyFixtures.ts'
+      - 'app/src/engines/pdflib.ts'
+      - 'app/src/engines/pdfRewriteSafety.ts'
+      - 'app/src/engines/pageCopyGuard.ts'
+      - 'app/src/tools/printLayoutPlan.ts'
+      - 'app/src/registry.ts'
+      - 'app/package*.json'
+      - 'app/vitest.config.ts'
+      - 'spike/pt-page-geometry-eval/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/page-geometry-evaluation.yml'
+      - 'app/src/__tests__/pageGeometry399Evaluation.test.ts'
+      - 'app/src/__tests__/rewriteSafetyFixtures.ts'
+      - 'app/src/engines/pdflib.ts'
+      - 'app/src/engines/pdfRewriteSafety.ts'
+      - 'app/src/engines/pageCopyGuard.ts'
+      - 'app/src/tools/printLayoutPlan.ts'
+      - 'app/src/registry.ts'
+      - 'app/package*.json'
+      - 'app/vitest.config.ts'
+      - 'spike/pt-page-geometry-eval/**'
+
+concurrency:
+  group: page-geometry-evaluation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-geometry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PDF_TOOLS_CUSTOM_DOMAIN: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked app dependencies
+        working-directory: app
+        run: npm ci
+      - name: Install independent pinned PDF and image readers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/geometry-reader"
+          "$RUNNER_TEMP/geometry-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0 Pillow==13.0.0
+          "$RUNNER_TEMP/geometry-reader/bin/python3" -c 'import fitz, PIL; print(fitz.VersionBind, PIL.__version__)'
+      - name: Generate fixed synthetic PDF receipts and exercise bounds
+        working-directory: app
+        run: |
+          receipts=$(mktemp -d "$RUNNER_TEMP/pdf-geometry399.XXXXXX")
+          printf 'PDF_GEOMETRY399_RECEIPTS=%s\n' "$receipts" >> "$GITHUB_ENV"
+          PDF_GEOMETRY399_RECEIPTS="$receipts" npx vitest run src/__tests__/pageGeometry399Evaluation.test.ts --maxWorkers=2
+      - name: Independently verify orientation, both mirror axes, and long-page stitching
+        run: |
+          "$RUNNER_TEMP/geometry-reader/bin/python3" spike/pt-page-geometry-eval/verify.py "$PDF_GEOMETRY399_RECEIPTS"
+      - name: Build ordinary production target and confirm synthetic probe exclusion
+        working-directory: app
+        run: |
+          npm run build
+          test ! -e dist/spike
+          test -f dist/.vite/manifest.json
+          if grep -E 'pageGeometry399Evaluation|pt-page-geometry-eval|rewriteSafetyFixtures' dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
+          if grep -R -F -l --include='*.js' --include='*.html' 'Evaluation output byte limit' dist; then exit 1; else test "$?" -eq 1; fi
+          if grep -R -F -l --include='*.js' --include='*.html' 'Explicit reviewed choices required' dist; then exit 1; else test "$?" -eq 1; fi
