@@ -4,6 +4,7 @@ import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { rewriteSafetyFixture } from '../src/__tests__/sharedRewriteGateFixtures'
 
 async function source(form = false) {
   const d = await PDFDocument.create()
@@ -159,4 +160,18 @@ for (const mode of ['preserve', 'raster'] as const) test(`refuses a structural s
   await expect(modeControl).toBeFocused()
   await expect(modeControl).toHaveValue(mode)
   await expect(page.getByRole('button', { name: 'Download PDF', exact: true })).toHaveCount(0)
+})
+
+for (const mode of ['preserve', 'raster'] as const) test(`refuses an unsafe stream boundary and indirect signature field in ${mode} mode`, async ({ page }) => {
+  for (const kind of ['visual', 'sigref'] as const) {
+    await page.goto('compress/')
+    await pick(page, Buffer.from(rewriteSafetyFixture(kind)))
+    if (mode === 'raster') {
+      await page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption('raster')
+      await page.getByRole('checkbox', { name: 'I accept an image-only PDF copy' }).check()
+    }
+    await page.getByRole('button', { name: 'Compress PDF', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText(kind === 'visual' ? 'cannot be safely repacked' : 'digital signature indicator')
+    await expect(page.getByRole('button', { name: /^Download / })).toHaveCount(0)
+  }
 })
