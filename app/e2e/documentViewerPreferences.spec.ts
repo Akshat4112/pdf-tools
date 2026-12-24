@@ -100,7 +100,7 @@ test('refuse unsupported opening action without download and allow clearing the 
 
 
 test('refuse explicit parsed signature indicators and indirect stream length ambiguity without exposing a copy',async({page})=>{
-  for(const [bytes,expected] of [[await explicitSignatureFixture(0),'digital signature indicators'],[indirectStreamLengthFixture(),'stream length']] as const){
+  for(const [bytes,expected] of [[await explicitSignatureFixture(0),'digital signature indicator'],[indirectStreamLengthFixture(),'cannot be safely rewritten']] as const){
     await page.goto('doc-info/')
     await page.locator('input[type=file]').setInputFiles({name:'guard.pdf',mimeType:'application/pdf',buffer:Buffer.from(bytes)})
     await page.getByRole('button',{name:'Inspect PDF',exact:true}).click()

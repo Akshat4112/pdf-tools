@@ -114,18 +114,18 @@ describe('Document viewer preferences', () => {
     page.node.set(N('Annots'),source.context.obj([field]))
     source.catalog.set(N('AcroForm'),source.context.obj({SigFlags:3,Fields:[field]}))
     const signed=await edit(await source.save({updateFieldAppearances:false}),{layout:'SinglePage'})
-    expect(signed.error?.message).toContain('digital signature indicators'); expect(signed.result).toBeUndefined()
+    expect(signed.error?.message).toContain('digital signature indicator'); expect(signed.result).toBeUndefined()
     for (const name of ['F-010-encrypted-aes256.pdf','F-011-malformed-truncated.pdf']) {
       const result = await edit(new Uint8Array(await readFile(`../fixtures/pdf/${name}`)),{layout:'SinglePage'})
       expect(result.state, name).toBe('failed'); expect(result.result, name).toBeUndefined()
     }
   })
   it('refuses explicit parsed signature dictionaries/widgets even when PDF.js does not report a cryptographic signature',async()=>{
-    for(const input of [await explicitSignatureFixture(undefined,true),await explicitSignatureFixture(),await explicitSignatureFixture(0),await explicitSignatureFixture(3)]){const result=await edit(input,{layout:'SinglePage'});expect(result.result).toBeUndefined();expect(result.error?.message).toContain('digital signature indicators')}
+    for(const input of [await explicitSignatureFixture(undefined,true),await explicitSignatureFixture(),await explicitSignatureFixture(0),await explicitSignatureFixture(3)]){const result=await edit(input,{layout:'SinglePage'});expect(result.result).toBeUndefined();expect(result.error?.message).toContain('digital signature indicator')}
   })
   it('refuses a valid indirect stream Length whose PDF-lib fallback truncates at an endstream comment',async()=>{
     const source=indirectStreamLengthFixture(),text=await textPages(source);expect(text[0].join(' ')).toContain('First');expect(text[0].join(' ')).toContain('Second')
-    const result=await edit(source,{layout:'SinglePage'});expect(result.result).toBeUndefined();expect(result.error?.message).toContain('stream length')
+    const result=await edit(source,{layout:'SinglePage'});expect(result.result).toBeUndefined();expect(result.error?.message).toContain('cannot be safely rewritten')
   })
   it('gates the editor using the inspection report and unknown signature/encryption state', async () => {
     const job = startDocumentInfo({file:{displayName:'test.pdf',bytes:await fixture()}}); await job.completion
