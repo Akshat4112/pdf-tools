@@ -17,7 +17,9 @@
  * this module owns flow logic so unit tests and the UI share one truth.
  */
 
+import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { splitPdf } from '../engines/pdflib'
+import { independentContentEvidence, MAX_DOCUMENT_EVIDENCE } from '../engines/pdfRewriteSafety'
 import { parseRangeGroups, splitEveryN, splitOnePerPage } from '../lib/pageRanges'
 import { runJob, CancelledError } from '../jobs/orchestrator'
 import type { Job, JobProgress } from '../jobs/orchestrator'
@@ -25,8 +27,9 @@ import { buildZip, verifyOutput, verifyPdfPageCount, zipEntryName, type Verified
 import { openDocument } from '../engines/pdfjs'
 import { QUOTAS, toolError } from '../registry'
 import { readableOutputStem } from '../security/fileNames'
+import { splitByMaximumBytes, validateMaxSplitBytes } from './splitBySize'
 
-export type SplitMode = 'ranges' | 'every' | 'single' | 'odd-even'
+export type SplitMode = 'ranges' | 'every' | 'single' | 'odd-even' | 'max-size'
 
 export interface SplitInput {
   /** original PDF bytes (never mutated — a copy is written) */
@@ -36,6 +39,8 @@ export interface SplitInput {
   rangesExpr?: string
   /** mode 'every': chunk size; ignored otherwise */
   everyN?: number
+  /** mode 'max-size': exact byte cap per final PDF, not the ZIP */
+  maxPartBytes?: number
 }
 
 /** Resolved 1-based page groups for a split request (pure — unit tested). */
@@ -58,13 +63,18 @@ export function resolveSplitGroups(input: SplitInput, pageCount: number): number
       for (let position = 1; position <= pageCount; position++) (position % 2 ? odd : even).push(position)
       return even.length ? [odd, even] : [odd]
     }
+    case 'max-size':
+      throw toolError('E-CONFIG-01', 'Size-based parts are measured during processing.', 'fix-field')
     default:
       throw toolError('E-CONFIG-01', 'Unknown split mode.', 'fix-field')
   }
 }
 
+export interface SplitPartReceipt { name: string; firstPage: number; lastPage: number; actualBytes: number }
 export interface SplitOutcome extends VerifiedOutput {
-  /** the ZIP with all split parts; parts were each verified before packing */
+  /** Exact serialized PDF sizes and contiguous page spans for size-based mode. */
+  partReceipts?: SplitPartReceipt[]
+  maxPartBytes?: number
 }
 
 /**
@@ -98,21 +108,43 @@ export function startSplit(
     onProgress?: (p: JobProgress) => void
     onState?: (s: string) => void
   } = {},
-): Job<SplitInput, VerifiedOutput> {
+): Job<SplitInput, SplitOutcome> {
   return runJob(
     'split',
     input,
     async (inp, ctx) => {
-      // page count probe (independent reader) — also validates the PDF early
-      const doc = await openDocument(inp.file.bytes)
+      const maxBytes = inp.mode === 'max-size' ? validateMaxSplitBytes(inp.maxPartBytes) : undefined
+      const check = () => { if (ctx.isCancelled()) throw new CancelledError() }
+      check()
+      // The size-based mode independently records bounded text/operator
+      // evidence before rewriting. Existing non-size modes keep their flow.
+      const doc = await openDocument(inp.file.bytes, { strict: maxBytes !== undefined, quiet: maxBytes !== undefined })
       const pageCount = doc.numPages
-      await doc.destroy()
-      if (pageCount < 1) {
-        throw toolError('E-INPUT-03', 'This PDF has no pages.', 'retry-file')
-      }
+      const contentEvidence: string[] = []
+      const evidenceLimit = () => toolError('E-CONFIG-01', 'The PDF page-content preservation check exceeds the supported inspection limit.', 'reduce-scope')
+      try {
+        if (pageCount < 1) throw toolError('E-INPUT-03', 'This PDF has no pages.', 'retry-file')
+        if (maxBytes !== undefined) {
+          let total=0
+          for(let index=1;index<=pageCount;index++){
+            check()
+            const page=await doc.getPage(index) as unknown as PDFPageProxy
+            try {
+              const evidence=await independentContentEvidence(page, check)
+              total+=evidence.length
+              if(total>MAX_DOCUMENT_EVIDENCE)throw evidenceLimit()
+              contentEvidence.push(evidence)
+            } finally { page.cleanup() }
+          }
+        }
+      } finally { await doc.destroy() }
+      check()
+      const measured = maxBytes === undefined ? undefined : await splitByMaximumBytes(inp.file.bytes, pageCount, maxBytes, ctx)
 
-      // resolve groups from the shared range module (single source of truth)
-      const groups = resolveSplitGroups(inp, pageCount)
+      // Size-based groups come from verified actual allocations; other modes share the pure range module.
+      const groups = measured
+        ? measured.map(part => Array.from({ length: part.lastPage - part.firstPage + 1 }, (_, i) => part.firstPage + i))
+        : resolveSplitGroups(inp, pageCount)
       if (groups.length === 0) {
         throw toolError('E-INPUT-05', 'Select at least one range to continue.', 'focus-picker')
       }
@@ -135,7 +167,7 @@ export function startSplit(
       const { zipName, entryName } = namesFor(inp, groups.length)
 
       // engine pass — one output per group, order preserved
-      const parts = await splitPdf(inp.file.bytes, groups)
+      const parts = measured ? measured.map(part => part.bytes) : await splitPdf(inp.file.bytes, groups)
       if (ctx.isCancelled()) throw new CancelledError()
       if (parts.length !== groups.length) {
         throw toolError('E-OUT-01', 'The split did not produce the expected number of parts.', 'retry-job')
@@ -143,17 +175,36 @@ export function startSplit(
 
       // verify EVERY part before success: structure + page count == group size
       const verifiedParts: Array<{ name: string; bytes: Uint8Array }> = []
+      const partReceipts: SplitPartReceipt[] = []
       for (let i = 0; i < parts.length; i++) {
+        if (ctx.isCancelled()) throw new CancelledError()
+        if (maxBytes !== undefined && parts[i].byteLength > maxBytes) {
+          throw toolError('E-OUT-01', 'Could not verify the size-bounded split.', 'retry-job')
+        }
         const v = await verifyOutput({
           name: entryName(i),
           mimeType: 'application/pdf',
           bytes: parts[i],
         })
-        await verifyPdfPageCount(parts[i], groups[i].length)
+        if (measured) {
+          const reopened=await openDocument(parts[i],{strict:true,quiet:true})
+          try{
+            if(reopened.numPages!==groups[i].length)throw toolError('E-OUT-01','The size-bounded split did not pass independent page-content verification.','retry-job')
+            for(let j=0;j<groups[i].length;j++){
+              check()
+              const page=await reopened.getPage(j+1) as unknown as PDFPageProxy
+              try {
+                if(await independentContentEvidence(page,check)!==contentEvidence[groups[i][j]-1])throw toolError('E-OUT-01','The size-bounded split did not pass independent page-content verification.','retry-job')
+              }finally{page.cleanup()}
+            }
+          }finally{await reopened.destroy()}
+        }else await verifyPdfPageCount(parts[i], groups[i].length)
         verifiedParts.push({ name: v.name, bytes: v.bytes })
-        ctx.reportProgress((i + 1) / (parts.length + 1), `verifying part ${i + 1} of ${parts.length}…`)
+        if (measured) partReceipts.push({ name: v.name, firstPage: measured[i].firstPage, lastPage: measured[i].lastPage, actualBytes: v.actualBytes })
+        ctx.reportProgress(measured ? .75 + .2 * (i + 1) / parts.length : (i + 1) / (parts.length + 1), `verifying part ${i + 1} of ${parts.length}…`)
       }
 
+      if (ctx.isCancelled()) throw new CancelledError()
       // deterministic ZIP packaging of verified parts
       const zipBytes = await buildZip(
         verifiedParts.map((p) => ({ name: p.name, bytes: p.bytes, mimeType: 'application/pdf' })),
@@ -163,7 +214,8 @@ export function startSplit(
         mimeType: 'application/zip',
         bytes: zipBytes,
       })
-      return out
+      if (ctx.isCancelled()) throw new CancelledError()
+      return measured ? { ...out, partReceipts, maxPartBytes: maxBytes } : out
     },
     { onProgress: events.onProgress, onState: events.onState },
   )
