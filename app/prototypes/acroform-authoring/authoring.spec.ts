@@ -143,7 +143,7 @@ for page in d:
     // Same benign bytes, deliberately incorrect transfer hash; no parser
     // entry or widget affordance should be offered on this rejected handoff.
     await openEvidence((digest[0]==='0'?'1':'0')+digest.slice(1))
-    await expect(page.getByRole('status')).toHaveText('Synthetic reader could not render the controlled copy')
+    await expect(page.getByRole('status')).toHaveText('Synthetic reader could not render the controlled copy (digest)')
     await expect(page.locator('#viewer .annotationLayer input, #viewer canvas')).toHaveCount(0)
     await expect(page.getByRole('button',{name:'Start keyboard traversal'})).toBeDisabled()
     await openEvidence(digest)
