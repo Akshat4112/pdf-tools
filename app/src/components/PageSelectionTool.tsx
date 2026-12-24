@@ -1,3 +1,4 @@
+import { formatPageCopyGuardMessage, pageCopyLimitations } from '../engines/pageCopyGuard'
 import { useLocale } from '../i18n'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
@@ -192,6 +193,8 @@ export function PageSelectionTool({ mode, onExit }: { mode: PageSelectionMode; o
             <section className="panel" aria-label={t(deleting ? 'Delete configuration' : 'Extract configuration')}>
               <h2 className="panel-title">{t(deleting ? 'Choose pages to remove' : 'Choose pages to extract')}</h2>
               <p className="panel-summary">{t(deleting ? 'Selected pages will be removed from a new copy. Keep at least one page.' : 'Pick thumbnails or enter ranges. Pages are extracted in the order you choose.')}</p>
+              <p className="panel-hint">{pageCopyLimitations(locale)}</p>
+              {deleting ? <p className="panel-hint">{locale === 'de' ? 'Interne Navigation, Formulare, Ebenen und signierte Dokumente werden beim Entfernen nicht unterstützt. Dokumentinformationen und Anzeigeeinstellungen der neuen Kopie können sich ändern.' : locale === 'es' ? 'La eliminación no admite la navegación interna, formularios, capas ni documentos firmados. Los metadatos y ajustes de visualización de la nueva copia pueden cambiar.' : 'Deletion does not support internal navigation, forms, layers, or signed documents. Document metadata and display settings may change in the new copy.'}</p> : null}
               <div className="page-range-field">
                 <label htmlFor="page-selection">{t(deleting ? 'Pages to remove' : 'Pages to extract')}</label>
                 <input id="page-selection" ref={expressionRef} type="text" inputMode="text" value={expression} placeholder="3, 1, 5-8"
@@ -245,7 +248,7 @@ export function PageSelectionTool({ mode, onExit }: { mode: PageSelectionMode; o
       ) : null}
       {phase === 'processing' ? <ProcessingPanel label={t(deleting ? 'Removing selected pages' : 'Extracting selected pages')} progress={progress} onCancel={() => job.current?.cancel()} /> : null}
       {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={resetJob} retryLabel="Adjust settings" onReset={reset} onContinue={onExit} /> : null}
-      {phase === 'failed' && error ? <FailurePanel error={error} onRetry={resetJob} onReset={reset} /> : null}
+      {phase === 'failed' && error ? <FailurePanel error={error} formatError={message => formatPageCopyGuardMessage(message, locale)} onRetry={resetJob} onReset={reset} /> : null}
       {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={resetJob} /> : null}
     </div>
   )

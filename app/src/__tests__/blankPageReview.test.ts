@@ -52,8 +52,20 @@ describe('Conservative blank page review', () => {
     finally { await doc.destroy() }
   })
 
+  it('keeps hidden annotations out of blank candidates and refuses unsafe annotated exports', async () => {
+    const bytes=await makeBlankReviewFixture(),before=bytes.slice(),preview=await openDocument(bytes)
+    let candidates:number[]
+    try { candidates=await findBlankPageCandidates(bytes,preview,signal());expect(candidates).toEqual(BLANK_CANDIDATES) }
+    finally {await preview.destroy()}
+    const plan=organizeReducer(EMPTY_ORGANIZE,{type:'load',rotations:Array(12).fill(0)})
+    const edited=organizeReducer(plan,{type:'delete',ids:candidates})
+    expect(edited.pages.map(p=>p.sourcePage)).toEqual(EXPECTED_RETAINED)
+    const job=startOrganize({file:{displayName:'annotated.pdf',bytes},plan:edited.pages});await job.completion
+    expect(job.state).toBe('failed');expect(job.error?.code).toBe('E-INPUT-03');expect(job.result).toBeUndefined();expect(bytes).toEqual(before)
+  })
+
   it('only explicit plan edits remove candidates; output preserves recorded page order and source bytes', async () => {
-    const bytes = await makeBlankReviewFixture(), before = bytes.slice()
+    const bytes = await makeBlankReviewFixture(false), before = bytes.slice()
     const preview = await openDocument(bytes)
     const plan = organizeReducer(EMPTY_ORGANIZE, { type: 'load', rotations: Array(12).fill(0) })
     let candidates: number[]

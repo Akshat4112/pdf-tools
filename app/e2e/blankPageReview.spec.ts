@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 
 test('Organize suggests conservative blank candidates, requires review and exports the confirmed page order', async ({ page }) => {
   await page.goto('organize/')
-  await page.locator('input[type=file]').setInputFiles({ name: 'blank-review.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeBlankReviewFixture()) })
+  await page.locator('input[type=file]').setInputFiles({ name: 'blank-review.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await makeBlankReviewFixture(false)) })
   const scan = page.getByRole('button', { name: 'Find blank page candidates', exact: true })
   await scan.press('Enter')
   await expect(page.getByText('Blank candidate output pages: 2, 8, 11', { exact: true })).toBeVisible()
@@ -69,6 +69,20 @@ test('Organize suggests conservative blank candidates, requires review and expor
     const text = await (await reopened.getPage(2)).getTextContent()
     expect(text.items.map(item => 'str' in item ? item.str : '').join(' ')).toContain('FAINT-TEXT')
   } finally { await loading.destroy() }
+})
+
+test('annotated blank-review input allows preview but refuses unsafe output', async ({page}) => {
+  await page.goto('organize/')
+  await page.locator('input[type=file]').setInputFiles({name:'annotated.pdf',mimeType:'application/pdf',buffer:Buffer.from(await makeBlankReviewFixture())})
+  await page.getByRole('button',{name:'Find blank page candidates',exact:true}).click()
+  await expect(page.getByText('Blank candidate output pages: 2, 8, 11',{exact:true})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Output page 7, source page 7',exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Select only blank candidates',exact:true}).click()
+  await page.getByRole('button',{name:'Delete selected pages',exact:true}).click()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button',{name:'Create organized copy',exact:true}).click()
+  await expect(page.getByText(/cannot be safely separated/)).toBeVisible()
+  await expect(page.getByRole('button',{name:/^Download /})).toHaveCount(0)
 })
 
 test('German blank review stays localized and a one-page output cannot be removed', async ({ page }) => {

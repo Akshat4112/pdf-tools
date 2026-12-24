@@ -1,3 +1,4 @@
+import { formatPageCopyGuardMessage, pageCopyLimitations } from '../engines/pageCopyGuard'
 import { useLocale } from '../i18n'
 import { useCallback, useEffect, useReducer, useRef, useState, type PointerEvent } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
@@ -286,6 +287,7 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
         {selected ? <section className="panel" aria-label={t('Page workspace')}>
           <h2 className="panel-title">{organizing ? t('Arrange the new copy') : t('Choose pages to rotate')}</h2>
           <p className="panel-summary">{organizing ? t('Drag a handle to another page, or use Move earlier/later with touch or keyboard. Thumbnails show the exact output order and orientation.') : t('Select pages, then rotate left or right. Existing rotations are included in the preview.')}</p>
+          <p className="panel-hint">{pageCopyLimitations(locale)}</p>
           {doc ? <>
             {organizing ? <section aria-label={t('Blank page review')}>
               <h3>{t('Blank page review')}</h3>
@@ -382,7 +384,7 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
       </> : null}
       {phase === 'processing' ? <ProcessingPanel label={t('Creating and verifying your new copy')} progress={progress} formatDetail={german ? germanOrganizeProgress : undefined} onCancel={() => job.current?.cancel()} /> : null}
       {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={resetJob} retryLabel={t('Adjust settings')} onReset={reset} onContinue={onExit} /> : null}
-      {phase === 'failed' && error ? <FailurePanel error={error} onRetry={resetJob} onReset={reset} /> : null}
+      {phase === 'failed' && error ? <FailurePanel error={error} formatError={message => formatPageCopyGuardMessage(message, locale)} onRetry={resetJob} onReset={reset} /> : null}
       {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={resetJob} /> : null}
     </div>
   )

@@ -19,7 +19,7 @@ export const BLANK_CANDIDATES = [2, 8, 11] as const
 export const EXPECTED_RETAINED = [1, 3, 4, 5, 6, 7, 9, 10, 12] as const
 export const sourceWidth = (page: number) => 300 + page
 
-export async function makeBlankReviewFixture(): Promise<Uint8Array> {
+export async function makeBlankReviewFixture(withHiddenAnnotation = true): Promise<Uint8Array> {
   const pdf = await PDFDocument.create()
   const font = await pdf.embedFont(StandardFonts.Helvetica)
   for (let i = 1; i <= 12; i++) pdf.addPage([sourceWidth(i), 400])
@@ -30,8 +30,12 @@ export async function makeBlankReviewFixture(): Promise<Uint8Array> {
   const scanned = await pdf.embedPng(scanPng(true))
   page(5).drawImage(scanned, { x: 0, y: 0, width: sourceWidth(5), height: 400 })
   page(6).drawRectangle({ x: 30, y: 30, width: 240, height: 220, color: rgb(0.7, 0.7, 0.7), opacity: 0.01 })
+  if (withHiddenAnnotation) {
   const hiddenAnnotation = pdf.context.register(pdf.context.obj({ Type: 'Annot', Subtype: 'Text', Rect: [0, 0, 20, 20], Contents: PDFString.of('Hidden note'), F: 2, P: page(7).ref }))
   page(7).node.addAnnot(hiddenAnnotation)
+  } else {
+    page(7).drawLine({start:{x:10,y:15},end:{x:30,y:15},color:rgb(0.995,0.995,0.995),thickness:0.5})
+  }
   const whiteScan = await pdf.embedPng(scanPng(false))
   page(9).drawImage(whiteScan, { x: 0, y: 0, width: sourceWidth(9), height: 400 })
   page(10).node.set(PDFName.of('Contents'), pdf.context.register(pdf.context.flateStream(' \n\t')))
