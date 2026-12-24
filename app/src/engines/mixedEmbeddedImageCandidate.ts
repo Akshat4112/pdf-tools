@@ -18,24 +18,34 @@ type Result =
   | { kind: 'over-limit' }
 class CandidateLimit extends Error {}
 
-/** Isolated prototype; the public JPEG-only workflow does not import it. */
+export const MIXED_IMAGE_INPUT_BYTES = 16 * 1024 * 1024
+
+/** Bounded optional mixed mode; default JPEG extraction is unchanged. */
 export async function buildMixedEmbeddedImageCandidate(
   input: { displayName: string; bytes: Uint8Array },
-  options: { signal?: AbortSignal; maxArchiveBytes?: number; verifyJpegDecode?: boolean } = {},
+  options: { signal?: AbortSignal; maxArchiveBytes?: number; maxInputBytes?: number; verifyJpegDecode?: boolean; onPage?: (page: number, total: number) => void; onPacking?: () => void } = {},
 ): Promise<Result> {
-  const { signal, maxArchiveBytes = EMBEDDED_IMAGE_ARCHIVE_LIMITS.bytes, verifyJpegDecode } = options
+  const { signal, maxArchiveBytes = EMBEDDED_IMAGE_ARCHIVE_LIMITS.bytes, maxInputBytes = MIXED_IMAGE_INPUT_BYTES, verifyJpegDecode } = options
   signal?.throwIfAborted()
   if (!Number.isSafeInteger(maxArchiveBytes) || maxArchiveBytes < 1 || maxArchiveBytes > EMBEDDED_IMAGE_ARCHIVE_LIMITS.bytes) {
     throw new RangeError('Invalid embedded image archive limit')
   }
+  if (!Number.isSafeInteger(maxInputBytes) || maxInputBytes < 1 || maxInputBytes > MIXED_IMAGE_INPUT_BYTES) {
+    throw new RangeError('Invalid embedded image input limit')
+  }
   const flate: Array<{ object: PDFRawStream; imageObjectIndex: number }> = []
+  let attemptedBytes = 0
   let jpeg: EmbeddedJpegProbe
   try {
     jpeg = await probeEmbeddedJpegs(input, signal, {
       decode: verifyJpegDecode,
+      onPage: options.onPage,
       maxEncodedBytes: maxArchiveBytes,
       onImageObject(object, imageObjectIndex) {
         if (imageObjectIndex > EMBEDDED_IMAGE_ARCHIVE_LIMITS.entries) throw new CandidateLimit()
+        const bytes = object.getContents().byteLength
+        if (bytes > maxInputBytes - attemptedBytes) throw new CandidateLimit()
+        attemptedBytes += bytes
         const filter = object.dict.lookup(PDFName.of('Filter'))
         if (!(filter instanceof PDFName) || filter.decodeText() !== 'FlateDecode') return false
         flate.push({ object, imageObjectIndex })
@@ -67,7 +77,8 @@ export async function buildMixedEmbeddedImageCandidate(
   signal?.throwIfAborted()
   if (!images.length) return { kind: 'empty', diagnostics }
   images.sort((a, b) => a.imageObjectIndex - b.imageObjectIndex)
-  const archive = await buildEmbeddedImageArchive(images, maxArchiveBytes)
+  options.onPacking?.()
+  const archive = await buildEmbeddedImageArchive(images, maxArchiveBytes, signal)
   // The writer is not interruptible between every library step, but a late
   // result cannot escape; only return an archive after the final signal check.
   signal?.throwIfAborted()

@@ -7,14 +7,16 @@ export const EMBEDDED_IMAGE_ARCHIVE_LIMITS = { entries: 64, bytes: 16 * 1024 * 1
 type ArchiveResult = { kind: 'complete'; blob: Blob } | { kind: 'over-limit' }
 
 /**
- * Unwired mixed-image prototype. The byte limit is for the complete stored ZIP,
+ * Bounded optional mixed-image ZIP. The byte limit is for the complete stored ZIP,
  * including its headers and directory, not just the image payloads. This does
  * not limit upstream PDF parsing or replace the public JPEG-only archive.
  */
 export async function buildEmbeddedImageArchive(
   entries: readonly ZipEntry[],
   maxBytes: number = EMBEDDED_IMAGE_ARCHIVE_LIMITS.bytes,
+  signal?: AbortSignal,
 ): Promise<ArchiveResult> {
+  signal?.throwIfAborted()
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > EMBEDDED_IMAGE_ARCHIVE_LIMITS.bytes) {
     throw new RangeError('Invalid embedded image archive limit')
   }
@@ -24,6 +26,7 @@ export async function buildEmbeddedImageArchive(
   let payloadBytes = 0
   const names = new Set<string>()
   for (const entry of entries) {
+    signal?.throwIfAborted()
     if ((entry.mimeType !== 'image/png' && entry.mimeType !== 'image/jpeg') ||
         entry.bytes.length === 0 ||
         entry.name !== safeDownloadName(entry.name, entry.mimeType)) {
@@ -43,6 +46,7 @@ export async function buildEmbeddedImageArchive(
   let overLimit = false
   const sink = new WritableStream<Uint8Array>({
     write(chunk) {
+      signal?.throwIfAborted()
       if (chunk.length > maxBytes - retainedBytes) {
         overLimit = true
         throw new RangeError('Embedded image ZIP exceeds its output limit')
@@ -54,11 +58,14 @@ export async function buildEmbeddedImageArchive(
   const writer = new ZipWriter(sink, { level: 0, useWebWorkers: false })
   try {
     for (const entry of entries) {
+      signal?.throwIfAborted()
       await writer.add(entry.name, new Uint8ArrayReader(entry.bytes), { lastModDate: new Date(2000, 0, 1) })
     }
     await writer.close()
+    signal?.throwIfAborted()
     return { kind: 'complete', blob: new Blob(chunks, { type: 'application/zip' }) }
   } catch (error) {
+    signal?.throwIfAborted()
     if (overLimit) return { kind: 'over-limit' }
     throw error
   } finally {
