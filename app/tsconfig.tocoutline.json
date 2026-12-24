@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.test.json","include":["playwright.tocoutline.config.ts","vite.tocoutline.config.ts","prototypes/toc-outline"]}
