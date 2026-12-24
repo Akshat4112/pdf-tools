@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.test.json",
+  "include": ["research/drawing-revision/evaluation.test.ts", "vitest.drawing-revision.config.ts"]
+}
