@@ -8,6 +8,13 @@ on:
       - '.github/workflows/page-replacement-navigation-evaluation.yml'
       - 'app/research/page-replacement/**'
       - 'app/src/**'
+      - 'app/e2e/pageReplacement.spec.ts'
+      - 'app/e2e/organize.spec.ts'
+      - 'app/e2e/germanOrganize.spec.ts'
+      - 'app/e2e/tocOutlineOrganize.spec.ts'
+      - 'app/e2e/helpers/**'
+      - 'app/playwright.config.ts'
+      - 'docs/tools/PT-GAP-405-page-replacement.md'
       - 'app/index.html'
       - 'app/public/**'
       - 'app/package*.json'
@@ -21,6 +28,13 @@ on:
       - '.github/workflows/page-replacement-navigation-evaluation.yml'
       - 'app/research/page-replacement/**'
       - 'app/src/**'
+      - 'app/e2e/pageReplacement.spec.ts'
+      - 'app/e2e/organize.spec.ts'
+      - 'app/e2e/germanOrganize.spec.ts'
+      - 'app/e2e/tocOutlineOrganize.spec.ts'
+      - 'app/e2e/helpers/**'
+      - 'app/playwright.config.ts'
+      - 'docs/tools/PT-GAP-405-page-replacement.md'
       - 'app/index.html'
       - 'app/public/**'
       - 'app/package*.json'
@@ -86,4 +100,60 @@ jobs:
           check_exclusion
           npm run build
           check_exclusion
+      # No source paths, document-bearing artifacts, proof buffers, traces or deployment.
+
+  actual-organize-replacement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: ['legacy','custom']
+    env:
+      HOME: /root
+      PDF_TOOLS_CUSTOM_DOMAIN: ${{ matrix.domain == 'custom' && '1' || '0' }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Pinned independent output reader
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/replacement405-reader"
+          "$RUNNER_TEMP/replacement405-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/replacement405-reader/bin/python3" -c 'import pymupdf; assert pymupdf.VersionBind == "1.28.0"; print(pymupdf.VersionBind)'
+          printf '%s\n' "$RUNNER_TEMP/replacement405-reader/bin" >> "$GITHUB_PATH"
+      - name: Actual replacement engine tests and independent saved output
+        run: |
+          npx tsc -p tsconfig.e2e.json --noEmit
+          PDF_REPLACEMENT405_INDEPENDENT=1 npx vitest run src/__tests__/pageReplacement.test.ts --maxWorkers=2
+      - name: Build exact target and assert lazy existing entry
+        run: |
+          npm run build
+          if [ "$PDF_TOOLS_CUSTOM_DOMAIN" = '1' ]; then node ../scripts/verify-custom-domain.mjs dist; fi
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs'
+          import assert from 'node:assert/strict'
+          import {gzipSync} from 'node:zlib'
+          const m=JSON.parse(readFileSync('dist/.vite/manifest.json','utf8')),overlay='src/components/PageReplacementTool.tsx',ordinary='src/components/OrganizeTool.tsx'
+          assert.ok(m[ordinary].dynamicImports.includes(overlay));assert.ok(m[overlay].isDynamicEntry)
+          function graph(key,seen=new Set(),files=new Set()){if(seen.has(key))return {seen,files};seen.add(key);const e=m[key];files.add(e.file);for(const f of e.css??[])files.add(f);for(const dep of e.imports??[])graph(dep,seen,files);return{seen,files}}
+          const initial=graph('index.html');assert.ok(!initial.seen.has(overlay)&&!graph(ordinary).seen.has(overlay))
+          for(const [ext,raw,gzip] of [['.js',283048,88000],['.css',45000,10000]]){const b=[...initial.files].filter(f=>f.endsWith(ext)).map(f=>readFileSync('dist/'+f));assert.ok(b.reduce((n,x)=>n+x.length,0)<=raw);assert.ok(b.reduce((n,x)=>n+gzipSync(x).length,0)<=gzip)}
+          JS
+          node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+      - name: Actual replacement workflow, default Organize and contents regressions
+        run: npx playwright test e2e/pageReplacement.spec.ts e2e/organize.spec.ts e2e/germanOrganize.spec.ts e2e/tocOutlineOrganize.spec.ts --max-failures=1
       # No source paths, document-bearing artifacts, proof buffers, traces or deployment.

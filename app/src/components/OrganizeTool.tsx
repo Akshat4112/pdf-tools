@@ -105,15 +105,17 @@ interface DocumentState { fileId: number; doc?: PdfjsDocument; rotations?: numbe
 type BlankReview = { phase: 'idle' | 'checking' | 'cancelled' | 'failed' } | { phase: 'ready'; sources: number[] }
 
 const TocOutlineTool=lazy(()=>import('./TocOutlineTool'))
+const PageReplacementTool=lazy(()=>import('./PageReplacementTool'))
 
 export function OrganizeTool({mode='organize',onExit}:{mode?:'organize'|'rotate';onExit?:()=>void}){
   const {locale}=useLocale()
-  const [toc,setToc]=useState(false),[returned,setReturned]=useState(false)
+  const [toc,setToc]=useState(false),[returned,setReturned]=useState(false),[replacement,setReplacement]=useState(false),[returnedReplacement,setReturnedReplacement]=useState(false)
   if(mode==='organize'&&toc)return <Suspense fallback={<p role="status">{locale==='de'?'Inhaltsverzeichnis wird geladen …':locale==='es'?'Cargando índice…':'Loading contents and bookmarks…'}</p>}><TocOutlineTool onBack={()=>{setToc(false);setReturned(true)}} onExit={onExit}/></Suspense>
-  return <OrdinaryOrganizeTool mode={mode} onExit={onExit} onToc={mode==='organize'?()=>setToc(true):undefined} restoreTocFocus={returned}/>
+  if(mode==='organize'&&replacement&&locale==='en')return <Suspense fallback={<p role="status">Opening page replacement…</p>}><PageReplacementTool onBack={()=>{setReplacement(false);setReturnedReplacement(true);setReturned(false)}} onExit={onExit}/></Suspense>
+  return <OrdinaryOrganizeTool mode={mode} onExit={onExit} onToc={mode==='organize'?()=>{setToc(true);setReturnedReplacement(false)}:undefined} onReplacement={mode==='organize'&&locale==='en'?()=>setReplacement(true):undefined} restoreTocFocus={returned} restoreReplacementFocus={returnedReplacement}/>
 }
 
-function OrdinaryOrganizeTool({ mode = 'organize', onExit, onToc, restoreTocFocus }: { mode?: 'organize' | 'rotate'; onExit?: () => void;onToc?:()=>void;restoreTocFocus:boolean }) {
+function OrdinaryOrganizeTool({ mode = 'organize', onExit, onToc, onReplacement, restoreTocFocus,restoreReplacementFocus }: { mode?: 'organize' | 'rotate'; onExit?: () => void;onToc?:()=>void;onReplacement?:()=>void;restoreTocFocus:boolean;restoreReplacementFocus:boolean }) {
   const { t: baseT, locale } = useLocale()
   const germanRotate = locale === 'de' && mode === 'rotate'
   const germanOrganize = locale === 'de' && mode === 'organize'
@@ -128,8 +130,9 @@ function OrdinaryOrganizeTool({ mode = 'organize', onExit, onToc, restoreTocFocu
   const [editor, dispatch] = useReducer(organizeReducer, EMPTY_ORGANIZE)
   const { selection: picked, undoCount, change: changeSelection, undo: undoSelection, reset: resetSelection } = usePageSelectionHistory<number[]>([], sameSelection)
   const selectAllRef = useRef<HTMLButtonElement>(null)
-  const tocButton=useRef<HTMLButtonElement>(null)
+  const tocButton=useRef<HTMLButtonElement>(null),replacementButton=useRef<HTMLButtonElement>(null)
   useEffect(()=>{if(restoreTocFocus)tocButton.current?.focus()},[restoreTocFocus])
+  useEffect(()=>{if(restoreReplacementFocus)replacementButton.current?.focus()},[restoreReplacementFocus])
   const [viewStart, setViewStart] = useState(0)
   const [destination, setDestination] = useState('1')
   const [confirmed, setConfirmed] = useState<string | null>(null)
@@ -294,6 +297,7 @@ function OrdinaryOrganizeTool({ mode = 'organize', onExit, onToc, restoreTocFocu
     <div className="tool-screen organize-tool">
       <header className="tool-header"><h1 className="tool-heading">{t(tool.title)}</h1><p className="tool-subtitle">{t(tool.description)}</p></header>
       {phase === 'configure' ? <>
+        {onReplacement&&!files.length?<button ref={replacementButton} type="button" className="btn-ghost" onClick={onReplacement}>Replace physical pages instead</button>:null}
         {onToc&&!files.length?<button ref={tocButton} type="button" className="btn-ghost" onClick={onToc}>{locale==='de'?'Inhaltsverzeichnis und Lesezeichen erstellen':locale==='es'?'Crear índice y marcadores':'Create contents and bookmarks instead'}</button>:null}
         <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} />
         {selected ? <section className="panel" aria-label={t('Page workspace')}>
