@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
 import { FileSession } from '../session/fileSession'
 import { inspectCropSource, startCrop, type CropInput } from '../tools/cropFlow'
@@ -11,6 +11,8 @@ import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPane
 import { phaseFromJobState } from './screenPhase'
 import { FacingPageSplit } from './FacingPageSplit'
 import './CropTool.css'
+
+const LocalBatchTool = lazy(() => import('./LocalBatchTool'))
 
 const edges = ['top', 'right', 'bottom', 'left'] as const
 const LABELS = { top: 'Top', right: 'Right', bottom: 'Bottom', left: 'Left' }
@@ -60,13 +62,15 @@ function CropPreview({ bytes, pageNumber, geometry, margins }: { bytes: Uint8Arr
 }
 
 export default function CropTool({ onExit }: { onExit(): void }) {
-  const [facing, setFacing] = useState(false)
-  const [returned, setReturned] = useState(false)
-  return facing ? <FacingPageSplit onExit={onExit} onBack={() => { setFacing(false); setReturned(true) }}/>
-    : <CropMarginsTool onExit={onExit} onFacing={() => setFacing(true)} restoreFacingFocus={returned}/>
+  const [mode, setMode] = useState<'crop'|'facing'|'batch'>('crop')
+  const [returned, setReturned] = useState<'facing'|'batch'|null>(null)
+  const back = (from:'facing'|'batch') => { setMode('crop'); setReturned(from) }
+  if(mode==='batch') return <Suspense fallback={<p role="status">Loading local batch workspace…</p>}><LocalBatchTool onExit={onExit} onBack={()=>back('batch')}/></Suspense>
+  return mode==='facing' ? <FacingPageSplit onExit={onExit} onBack={()=>back('facing')}/>
+    : <CropMarginsTool onExit={onExit} onFacing={() => setMode('facing')} onBatch={()=>setMode('batch')} restoreFocus={returned}/>
 }
 
-function CropMarginsTool({ onExit, onFacing, restoreFacingFocus }: { onExit(): void; onFacing(): void; restoreFacingFocus: boolean }) {
+function CropMarginsTool({ onExit, onFacing, onBatch, restoreFocus }: { onExit(): void; onFacing(): void; onBatch():void; restoreFocus:'facing'|'batch'|null }) {
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const [margins, setMargins] = useState<CropMargins>(NO_MARGINS)
   const [scope, setScope] = useState<'all' | 'selected'>('all')
@@ -80,7 +84,8 @@ function CropMarginsTool({ onExit, onFacing, restoreFacingFocus }: { onExit(): v
   const [session] = useState(() => new FileSession())
   const job = useRef<Job<CropInput, VerifiedOutput> | null>(null)
   const facingButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => { if (restoreFacingFocus) facingButton.current?.focus() }, [restoreFacingFocus])
+  const batchButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (restoreFocus==='facing') facingButton.current?.focus(); if(restoreFocus==='batch')batchButton.current?.focus() }, [restoreFocus])
   const selected = files.find(file => !file.error)
   const current = selected && source?.id === selected.id ? source : null
   const pages = current?.pages, page = pages?.[previewPage - 1]
@@ -152,7 +157,7 @@ function CropMarginsTool({ onExit, onFacing, restoreFacingFocus }: { onExit(): v
     </header>
     <p className="panel-hint" role="note"><strong>Cropping is not redaction.</strong> Cropped content remains in the file and may be recovered. The original file stays unchanged.</p>
     {phase === 'configure' ? <>
-      {!files.length ? <button ref={facingButton} type="button" className="btn-ghost" onClick={onFacing}>Split facing-page scans instead</button> : null}
+      {!files.length ? <div className="panel-actions"><button ref={facingButton} type="button" className="btn-ghost" onClick={onFacing}>Split facing-page scans instead</button><button ref={batchButton} type="button" className="btn-ghost" onClick={onBatch}>Local batch recipes: crop and preserve-compress</button></div> : null}
       <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles}/>
       {selected && !current ? <p role="status">Reading PDF pages…</p> : null}
       {current?.error ? <p role="alert">{current.error.message}</p> : null}
