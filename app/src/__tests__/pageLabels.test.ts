@@ -64,6 +64,6 @@ describe('PDF page labels',()=>{
     await expect(inspectPageLabels(input(await doc.save()),signal())).rejects.toThrow('will not be overwritten')
     doc.catalog.delete(key('PageLabels'))
     doc.catalog.set(key('AcroForm'),doc.context.obj({Fields:[],SigFlags:1}))
-    await expect(inspectPageLabels(input(await doc.save()),signal())).rejects.toThrow('Signed PDFs')
+    await expect(inspectPageLabels(input(await doc.save()),signal())).rejects.toThrow('digital signature indicator')
   })
 })

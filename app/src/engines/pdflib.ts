@@ -12,6 +12,7 @@
 
 import type { PDFDocument } from 'pdf-lib'
 import { QUOTAS, toOffsetZeroU8, toolError } from '../registry'
+import { assertPageCopyGraph, assertDeleteCopySupported } from './pageCopyGuard'
 
 export async function loadWritable(data: Uint8Array | ArrayBuffer, options: { updateMetadata?: boolean } = {}): Promise<PDFDocument> {
   const bytes = toOffsetZeroU8(data instanceof Uint8Array ? data : new Uint8Array(data))
@@ -25,9 +26,10 @@ export async function loadWritable(data: Uint8Array | ArrayBuffer, options: { up
       'show-limits',
     )
   }
+  let doc: PDFDocument
   try {
     const { PDFDocument } = await import('pdf-lib')
-    return await PDFDocument.load(bytes, { ignoreEncryption: false, ...options })
+    doc = await PDFDocument.load(bytes, { ignoreEncryption: false, throwOnInvalidObject: true, ...options })
   } catch (err) {
     const msg = String((err as Error).message ?? err)
     if (/encrypt/i.test(msg)) {
@@ -39,6 +41,12 @@ export async function loadWritable(data: Uint8Array | ArrayBuffer, options: { up
     }
     throw toolError('E-INPUT-03', 'This file could not be read as a PDF.', 'retry-file')
   }
+  // Check before page normalization, copyPages, getForm or save can change parsed objects.
+  const { parsedRewriteHazard } = await import('./pdfRewriteSafety')
+  const hazard = parsedRewriteHazard(doc)
+  if (hazard === 'signature-indicator') throw toolError('E-CONFIG-01', 'This PDF contains a digital signature indicator. Keep the original and use an unsigned copy.', 'retry-file')
+  if (hazard) throw toolError('E-CONFIG-01', 'This PDF contains structures that cannot be safely rewritten. No copy was prepared; keep the original.', 'retry-file')
+  return doc
 }
 
 /** Merge documents in the given order. Output page count = sum (PT-FT-001). */
@@ -72,8 +80,9 @@ export async function splitPdf(
   if (groups.length === 0) {
     throw toolError('E-INPUT-05', 'Select at least one range to continue.', 'focus-picker')
   }
-  const src = await loadWritable(source)
-  const { PDFDocument } = await import('pdf-lib')
+  const src = await loadWritable(source, { updateMetadata: false })
+  const lib = await import('pdf-lib')
+  const { PDFDocument } = lib
   const outputs: Uint8Array[] = []
   for (const group of groups) {
     if (group.length === 0) {
@@ -90,6 +99,7 @@ export async function splitPdf(
         )
       }
     }
+    assertPageCopyGraph(src, indices, lib)
     const copied = await out.copyPages(src, indices)
     copied.forEach((p) => out.addPage(p))
     outputs.push(await out.save())
@@ -133,7 +143,7 @@ export async function deletePages(
   source: Uint8Array | ArrayBuffer,
   pages: number[],
 ): Promise<Uint8Array> {
-  const doc = await loadWritable(source)
+  const doc = await loadWritable(source, { updateMetadata: false })
   if (pages.length === 0) {
     throw toolError('E-INPUT-05', 'Select at least one page to continue.', 'focus-picker')
   }
@@ -151,11 +161,17 @@ export async function deletePages(
       throw toolError('E-CONFIG-01', `Page ${n} is not valid for a ${total}-page document.`, 'fix-field')
     }
   }
-  // remove from highest index down so indices stay valid
-  for (const n of unique.sort((a, b) => b - a)) {
-    doc.removePage(n - 1)
-  }
-  return doc.save()
+  // Create a fresh output graph, never serialize the donor document after
+  // removing page-tree entries. The old graph can retain removed objects.
+  const lib = await import('pdf-lib')
+  assertDeleteCopySupported(doc, lib)
+  const gone = new Set(unique)
+  const indices = doc.getPageIndices().filter(index => !gone.has(index + 1))
+  assertPageCopyGraph(doc, indices, lib)
+  const out = await lib.PDFDocument.create()
+  const copied = await out.copyPages(doc, indices)
+  copied.forEach(page => out.addPage(page))
+  return out.save()
 }
 
 /**
@@ -166,7 +182,7 @@ export async function extractPages(
   source: Uint8Array | ArrayBuffer,
   pages: number[],
 ): Promise<Uint8Array> {
-  const src = await loadWritable(source)
+  const src = await loadWritable(source, { updateMetadata: false })
   if (pages.length === 0) {
     throw toolError('E-INPUT-05', 'Select at least one page to continue.', 'focus-picker')
   }
@@ -176,9 +192,12 @@ export async function extractPages(
       throw toolError('E-CONFIG-01', `Page ${n} is not valid for a ${total}-page document.`, 'fix-field')
     }
   }
-  const { PDFDocument } = await import('pdf-lib')
+  const lib = await import('pdf-lib')
+  const { PDFDocument } = lib
   const out = await PDFDocument.create()
-  const copied = await out.copyPages(src, pages.map((n) => n - 1))
+  const indices = pages.map((n) => n - 1)
+  assertPageCopyGraph(src, indices, lib)
+  const copied = await out.copyPages(src, indices)
   copied.forEach((p) => out.addPage(p))
   return out.save()
 }
@@ -196,7 +215,7 @@ export async function organizePdf(
   source: Uint8Array | ArrayBuffer,
   plan: OrganizePlanEntry[],
 ): Promise<Uint8Array> {
-  const src = await loadWritable(source)
+  const src = await loadWritable(source, { updateMetadata: false })
   if (plan.length === 0) {
     throw toolError('E-CONFIG-01', 'The resulting document would have no pages. Keep at least one page.', 'fix-field')
   }
@@ -216,9 +235,12 @@ export async function organizePdf(
       'show-limits',
     )
   }
-  const { PDFDocument, degrees } = await import('pdf-lib')
+  const lib = await import('pdf-lib')
+  const { PDFDocument, degrees } = lib
   const out = await PDFDocument.create()
-  const copied = await out.copyPages(src, plan.map((e) => e.sourcePage - 1))
+  const indices = plan.map((e) => e.sourcePage - 1)
+  assertPageCopyGraph(src, indices, lib)
+  const copied = await out.copyPages(src, indices)
   copied.forEach((page, i) => {
     const rot = plan[i].rotation
     if (rot !== undefined) page.setRotation(degrees(rot))

@@ -1,10 +1,9 @@
-import { PDFArray, PDFBool, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, type PDFDocument, type PDFObject } from 'pdf-lib'
+import { PDFArray, PDFBool, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFDocument, type PDFObject } from 'pdf-lib'
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { openDocument } from '../engines/pdfjs'
-import { loadWritable } from '../engines/pdflib'
 import { CancelledError, runJob, type JobEvents } from '../jobs/orchestrator'
 import { verifyOutput, type VerifiedOutput } from '../outputs/verify'
-import { toolError } from '../registry'
+import { toolError, toOffsetZeroU8 } from '../registry'
 import { validateFile } from '../validation/validate'
 import type { DocumentInfoInput } from './documentInfoFlow'
 
@@ -217,7 +216,10 @@ export function startDocumentInventory(input:DocumentInfoInput,events:JobEvents=
       try{count=reader.numPages;if(count<1)throw toolError('E-INPUT-03','The PDF has no readable pages.','retry-file');const info=(await reader.getMetadata()).info as Record<string,unknown>;if(typeof info.PDFFormatVersion==='string'&&/^\d\.\d$/.test(info.PDFFormatVersion))version=info.PDFFormatVersion
         if(info.EncryptFilterName!==null)throw toolError('E-INPUT-02','Encrypted PDF inventory is unavailable.','retry-file')
       }finally{await reader.destroy()}
-      check();const pdf=await loadWritable(request.file.bytes,{updateMetadata:false})
+      // Read-only parse: retain unresolved graphs for bounded partial inventory; never save or mutate.
+      check();let pdf:PDFDocument
+      try{pdf=await PDFDocument.load(toOffsetZeroU8(request.file.bytes),{updateMetadata:false,ignoreEncryption:false,throwOnInvalidObject:false})}catch{throw toolError('E-INPUT-03','This file could not be read as a PDF.','retry-file')}
+      check()
       const report=await scan(pdf,count,version,check,fraction=>ctx.reportProgress(.15+.75*fraction,'Inspecting declared page resources…'))
       // Fixed output name and controlled labels only; never export the input filename or arbitrary PDF strings.
       const output=await verifyOutput({name:'pdf-object-inventory.txt',mimeType:'text/plain',bytes:new TextEncoder().encode(JSON.stringify(report,null,2)+'\n')})
