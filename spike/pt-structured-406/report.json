@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "syntheticOnly": true,
+  "pdfToMarkdown": {
+    "decision": "defer-structured-export",
+    "visuallyIdenticalAt2x": true,
+    "sameTextWhitespaceNormalized": true,
+    "declaredHeadingAndTableOnlyInTaggedFixture": true,
+    "linksSeparateFromText": true,
+    "markdownOutput": false
+  },
+  "markdownToPdf": {
+    "decision": "bounded-offline-visual-feasibility",
+    "pages": 1,
+    "headingSizes": [
+      20,
+      16
+    ],
+    "tableRowsIncludingHeader": 3,
+    "tableColumns": 3,
+    "fontEmbedded": true,
+    "textInBounds": true,
+    "activeLinks": 0,
+    "structureTags": false,
+    "browserIntegration": false
+  },
+  "emailToPdf": {
+    "decision": "offline-synthetic-feasibility-defer-browser-mime",
+    "pages": 1,
+    "metadataFields": 4,
+    "plainBody": true,
+    "attachmentCount": 0,
+    "activeLinks": 0,
+    "browserIntegration": false
+  },
+  "independentReadback": {
+    "pdfCount": 4,
+    "pymupdf": "1.26.6",
+    "popplerStruct": true,
+    "qpdfCheck": true,
+    "qpdfVersion": "qpdf version 12.2.0",
+    "qpdfRuntime": "Supplemental WASM --check (not native qpdf)"
+  }
+}
