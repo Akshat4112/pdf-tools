@@ -124,7 +124,7 @@ jobs:
             test -f dist/.vite/manifest.json
             test -f dist/sitemap.xml
             if grep -F 'advanced-reading' dist/.vite/manifest.json dist/sitemap.xml; then exit 1; else test "$?" -eq 1; fi
-            for marker in 'Local-only synthetic advanced reading research harness' 'Choose only a project-owned synthetic fixture.' 'Choose only project-owned synthetic fixtures.'; do
+            for marker in 'Local-only synthetic advanced reading research harness' 'Choose only a project-owned synthetic fixture.' 'Choose only project-owned synthetic fixtures.' 'Choose exact synthetic PDFs from disk (2–4)'; do
               if grep -R -F -l --include='*.html' --include='*.js' "$marker" dist; then exit 1; else test "$?" -eq 1; fi
             done
           }

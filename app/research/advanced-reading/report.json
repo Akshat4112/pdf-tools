@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "baseCommit": "c1c24ea0de1e9c7b536cb64a3e77c0f15ae1d216",
+  "baseCommit": "8c04747f8b0df5a1f74897ae4081eac6c9629ab4",
   "syntheticOnly": true,
   "admission": {
-    "fixtureFactorySha256": "6df2dafb5a8340d8d6b3bae7ab0b4fedb90b72ad71bb1156867bedc1aab0acbe",
+    "fixtureFactorySha256": "f0f3da23e1d7f192b7f649a2fff774a271b788860ab5f13e359cb46a92f6beb5",
     "fixedFixtureIds": [
       "reader",
       "a",
@@ -17,13 +17,19 @@
     ],
     "fixtureIdRegistryRuntimeFrozen": true,
     "immutableFileIdentityPrivateWeakSet": true,
-    "rejectArbitraryFileBeforeReading": true,
     "publicFilePicker": false,
-    "fixtureReceiptsMatchPriorGeneration": true
+    "fixtureReceiptsMatchPriorGeneration": true,
+    "gatedActualFilePicker": true,
+    "pickerDistinctFiles": true,
+    "pickerRequiresExactFixtureNameSizeAndSha256": true,
+    "rejectArbitraryFileBeforePdfParsing": true,
+    "unrecognizedNameOrSizeRefusedBeforeRead": true,
+    "pickerSoftAdmissionDeadlineMs": 10000,
+    "rejectUnadmittedFileBeforeParserReading": true
   },
   "scope": {
     "reflow": "one selected source page, exact extracted character sequence and reported EOL; responsive wrapping only",
-    "search": "explicit 2-4 fixed fixture selection, exact case-sensitive nonoverlapping literal substring",
+    "search": "explicit 2-4 fixed fixture selection via built-in choices or actual local FileList of verified synthetic copies, exact case-sensitive nonoverlapping literal substring",
     "semanticReadingOrder": false,
     "ocr": false,
     "tagStructureInterpretation": false,
@@ -64,10 +70,10 @@
     }
   },
   "localTests": {
-    "unitPassed": 7,
+    "unitPassed": 8,
     "strictTypeScript": true,
-    "actualChromiumDesktopPassed": 3,
-    "actualChromiumMobileEmulatedPassed": 3,
+    "actualChromiumDesktopPassed": 4,
+    "actualChromiumMobileEmulatedPassed": 4,
     "chromiumVersion": "158.0.8127.0",
     "genuinelyPendingReaderCancelModeQueryReplacement": true,
     "responsive175PercentWrap": true,
@@ -80,7 +86,10 @@
     "pageErrors": 0,
     "activeWorkersAfterReset": 0,
     "objectUrlsAfterReset": 0,
-    "nativePhysicalDeviceOrAT": false
+    "nativePhysicalDeviceOrAT": false,
+    "actualPickerSourceOrderPageSnippets": true,
+    "actualPickerDigestRefusalBeforeParser": true,
+    "actualPickerClearAndRecovery": true
   },
   "productionExclusion": {
     "customDomainIndexedArtifacts": 50,
