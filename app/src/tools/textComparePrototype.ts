@@ -1,4 +1,4 @@
-/** Local research prototype; intentionally not imported by the public UI. */
+/** Bounded selectable-text comparison; used by the separately chosen local text workspace and isolated research harness. */
 import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
 import { CancelledError } from '../jobs/orchestrator'
 import { verifyOutput } from '../outputs/verify'
