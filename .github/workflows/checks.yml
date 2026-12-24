@@ -48,6 +48,17 @@ jobs:
       - run: node ../scripts/write-release-canary-manifest.mjs dist "$GITHUB_SHA"
       - name: Browser routes, outputs and privacy
         run: npm run test:pages-ui -- customDomain.spec.ts productionPdfToJpg.spec.ts privacy.spec.ts --project=desktop-chromium --max-failures=1
+      - name: Install independent PDF reader for dedicated-domain parity
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/custom-parity-reader"
+          "$RUNNER_TEMP/custom-parity-reader/bin/python3" -c 'import ssl'
+          "$RUNNER_TEMP/custom-parity-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/custom-parity-reader/bin/python3" -c 'import pymupdf; print(pymupdf.VersionBind)'
+          printf '%s\n' "$RUNNER_TEMP/custom-parity-reader/bin" >> "$GITHUB_PATH"
+      - name: Published English and German workflow parity (dedicated domain)
+        run: npx playwright test languageParity.spec.ts --max-failures=1
 
   app:
     name: app checks (lint, test, build)
