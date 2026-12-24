@@ -2,7 +2,7 @@ import {
   appendBezierCurve, clip, closePath, concatTransformationMatrix, endPath, fill, fillAndStroke, lineTo,
   LineCapStyle, LineJoinStyle, moveTo, popGraphicsState, pushGraphicsState, rectangle, setGraphicsState,
   setLineCap, setLineJoin, setLineWidth, setFillingRgbColor, setStrokingRgbColor, stroke,
-  type PDFOperator, type PDFPage,
+  type PDFName, type PDFOperator, type PDFPage,
 } from 'pdf-lib'
 import { toolError } from '../registry'
 import { pagePointToPdf, pageSize, type PageGeometry, type Point, type Rect } from './geometry'
@@ -137,6 +137,15 @@ function rgbChannels(color: string): [number, number, number] {
   return [Number.parseInt(color.slice(1, 3), 16) / 255, Number.parseInt(color.slice(3, 5), 16) / 255, Number.parseInt(color.slice(5, 7), 16) / 255]
 }
 
+/** Draw the compiled physical-point path using the supplied graphics state. */
+export function editorMarkPaintOperators(plan: MarkPlan, gs: PDFName): PDFOperator[] {
+  const ops = [setGraphicsState(gs)]
+  if (plan.stroke) ops.push(setStrokingRgbColor(...rgbChannels(plan.stroke)), setLineWidth(plan.strokeWidth), setLineCap(LineCapStyle.Round), setLineJoin(LineJoinStyle.Round))
+  if (plan.fill) ops.push(setFillingRgbColor(...rgbChannels(plan.fill)))
+  ops.push(...plan.commands.map(pathOperator), plan.fill ? (plan.stroke ? fillAndStroke() : fill()) : stroke())
+  return ops
+}
+
 /**
  * Append one flattened page-content mark to the supplied writable page.
  * Call in editor z-order. The caller owns signature/encryption/source policies
@@ -152,10 +161,8 @@ export function paintEditorMark(page: PDFPage, geometry: PageGeometry, mark: Edi
   const ops = [
     pushGraphicsState(),
     concatTransformationMatrix(dx.x - origin.x, dx.y - origin.y, dy.x - origin.x, dy.y - origin.y, origin.x, origin.y),
-    rectangle(0, 0, size.width, size.height), clip(), endPath(), setGraphicsState(gs),
+    rectangle(0, 0, size.width, size.height), clip(), endPath(),
+    ...editorMarkPaintOperators(plan, gs), popGraphicsState(),
   ]
-  if (plan.stroke) ops.push(setStrokingRgbColor(...rgbChannels(plan.stroke)), setLineWidth(plan.strokeWidth), setLineCap(LineCapStyle.Round), setLineJoin(LineJoinStyle.Round))
-  if (plan.fill) ops.push(setFillingRgbColor(...rgbChannels(plan.fill)))
-  ops.push(...plan.commands.map(pathOperator), plan.fill ? (plan.stroke ? fillAndStroke() : fill()) : stroke(), popGraphicsState())
   page.pushOperators(...ops)
 }

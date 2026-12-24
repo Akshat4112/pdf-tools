@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef,
 import { applyEditorAction, createEditorState, type EditorObject } from '../editor/model'
 import { pagePointToViewport, pageSize, viewportPointToPage, type PageGeometry, type Point, type Rect } from '../editor/geometry'
 import { compileEditorMark, markPathData } from '../editor/marks'
+import { isNativeShape, NATIVE_SHAPE_ONLY, type MarkOutput } from '../editor/nativeMarks'
 import type { VisualSignature } from '../editor/visualSignature'
 import type { EditorAsset } from '../editor/content'
 import { inspectEditorSource, startEditorExport, type EditorInput } from '../tools/editorFlow'
@@ -198,12 +199,13 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
   useEffect(() => { if (signatureOpen) signaturePanel.current?.focus() }, [signatureOpen])
   const [drawing, setDrawing] = useState(false)
   const [issue, setIssue] = useState('')
-  const [review, setReview] = useState<{ output: VerifiedOutput; objects: readonly EditorObject[] }>()
+  const [markOutput, setMarkOutput] = useState<MarkOutput>('flattened')
+  const [review, setReview] = useState<{ output: VerifiedOutput; objects: readonly EditorObject[]; markOutput: MarkOutput }>()
   const [previewSettled, setPreviewSettled] = useState(false)
   const [reviewReady, setReviewReady] = useState(false)
   const [working, setWorking] = useState(false)
   const [progress, setProgress] = useState<JobProgress>({ fraction: 0 })
-  const [saved, setSaved] = useState<readonly EditorObject[]>()
+  const [saved, setSaved] = useState<{ objects: readonly EditorObject[]; markOutput: MarkOutput }>()
   const [session] = useState(() => new FileSession())
   const activeJob = useRef<Job<EditorInput, VerifiedOutput> | null>(null)
   const generation = useRef(0)
@@ -212,7 +214,8 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
   const state = editor?.state, geometry = editor?.pages[page - 1]
   const selected = state?.objects.find(item => item.id === state.selection)
   const objects = state?.objects.filter(item => item.pageNumber === page) ?? []
-  const dirty = Boolean(state?.objects.length && state.objects !== saved)
+  const dirty = Boolean(state?.objects.length && (state.objects !== saved?.objects || markOutput !== saved?.markOutput))
+  const nativeBlocked = markOutput === 'native-shapes' && Boolean(state?.objects.some(object => !isNativeShape(object)))
   const ingesting = useRef(false)
   const [readingImage, setReadingImage] = useState(false)
   const reviewHeading = useRef<HTMLHeadingElement>(null)
@@ -243,7 +246,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
     if (dirty && !window.confirm('Replace this PDF and discard the current edits?')) return
     generation.current++; activeJob.current = null; session.resetSession()
     ingesting.current = false; setReadingImage(false)
-    setDraft(undefined); setFiles(next); setAssets([]); setPage(1); setSaved(undefined)
+    setDraft(undefined); setFiles(next); setAssets([]); setPage(1); setSaved(undefined); setMarkOutput('flattened')
     setIssue(''); setLabel(''); setSignatureOpen(false); setSignatureIds(new Set()); setDrawing(false); setWorking(false); setReview(undefined); setPreviewSettled(false)
   }
   function dispatch(action: Action) {
@@ -352,17 +355,17 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
   const outputSettled = useCallback((ready: boolean) => { setReviewReady(ready); if (!ready) setIssue(PREVIEW_TIMEOUT) }, [])
 
   function exportReview() {
-    if (!source || !state || !previewSettled || !state.objects.length || working || signatureOpen || ingesting.current) return
+    if (!source || !state || !previewSettled || !state.objects.length || working || signatureOpen || ingesting.current || nativeBlocked) return
     setIssue(''); setWorking(true); setReviewReady(false); setPreviewSettled(false)
     const objects = state.objects
-    const next = startEditorExport({ file: { displayName: source.displayName, bytes: source.bytes }, objects, assets }, {
+    const next = startEditorExport({ file: { displayName: source.displayName, bytes: source.bytes }, objects, assets, markOutput }, {
       onProgress: p => { if (activeJob.current === next) setProgress(p) },
     }, signOnly ? 'sign-pdf' : 'edit-pdf')
     activeJob.current = next; session.jobs.track(next)
     void next.completion.then(() => {
       if (activeJob.current !== next) return
       activeJob.current = null; setWorking(false)
-      if (next.result) setReview({ output: next.result, objects })
+      if (next.result) setReview({ output: next.result, objects, markOutput })
       else setIssue(next.error?.message ?? 'Review cancelled. Your edits are still here.')
     })
   }
@@ -372,7 +375,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
     const output = session.listOutputs().find(item => item.name === verified.name) ?? session.addOutput(verified.name, verified.mimeType, verified.bytes)
     const link = document.createElement('a')
     link.href = session.objectUrlFor(output.id); link.download = output.name; link.click()
-    setSaved(objects)
+    setSaved({ objects, markOutput: review.markOutput })
   }
   function backToEdits() {
     returnToEditing.current = true
@@ -384,7 +387,7 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
 
   return <div className="tool-screen">
     <header className="tool-header"><h1 className="tool-heading">{headings.title}</h1><p className="tool-subtitle">{signOnly ? 'Draw, type or upload a visual signature, then place it on an unsigned local copy.' : 'Add text, images and marks to a local PDF copy.'}</p></header>
-    {signOnly ? <p className="panel-hint" role="note">A visual signature is an image. It does not create a certificate or verify identity. Rewriting can invalidate existing digital signatures. Use an unsigned copy and keep the original.</p> : <p className="panel-hint" role="note">Drawing and highlight marks are flattened into visible page content, not saved as editable annotations. This does not replace existing text or redact covered information. The original stays unchanged.</p>}
+    {signOnly ? <p className="panel-hint" role="note">A visual signature is an image. It does not create a certificate or verify identity. Rewriting can invalidate existing digital signatures. Use an unsigned copy and keep the original.</p> : <p className="panel-hint" role="note">By default, drawing and highlight marks are flattened into visible page content, not saved as editable annotations. You may instead choose editable annotation output for rectangles and ellipses only (see Prepare download). Neither mode replaces existing text or redacts covered information. The original stays unchanged.</p>}
     {issue ? <p className="editor-error" role="alert">{issue}</p> : null}
     {!working && !review ? <FileSelection expected="pdf" multiple={false} files={files} onChange={filesChanged} /> : null}
     {source && !editor && !issue ? <p role="status">Reading PDF pages…</p> : null}
@@ -442,12 +445,24 @@ export default function PdfEditorTool({ onExit, signOnly = false }: { onExit(): 
         </> : null}
       </section>
       <section className="panel" aria-label="Prepare download"><h2 className="panel-title">Prepare download</h2><p className="panel-hint">Review the generated copy before downloading it.</p>
-        <button type="button" className="btn-primary" disabled={!previewSettled || !state.objects.length || signatureOpen || readingImage} onClick={exportReview}>{headings.review}</button>
+        {!signOnly ? <>
+          <label className="editor-mark-output">Mark output<select value={markOutput} onChange={event => {
+            const value = event.currentTarget.value
+            if (value === 'flattened' || value === 'native-shapes') { setMarkOutput(value); setIssue('') }
+          }}>
+            <option value="flattened">Flatten marks into page content (all mark types)</option>
+            <option value="native-shapes">Editable annotations (rectangles and ellipses only)</option>
+          </select></label>
+          {markOutput === 'native-shapes' ? <p className="panel-hint">Add only rectangles and ellipses. Their full borders must fit within the visible page, using standard PDF page units (UserUnit 1). Other PDF readers may show or edit these annotations differently; this editor cannot reopen an annotated PDF.</p> : null}
+          {nativeBlocked ? <p role="status">{NATIVE_SHAPE_ONLY}</p> : null}
+        </> : null}
+        <button type="button" className="btn-primary" disabled={!previewSettled || !state.objects.length || signatureOpen || readingImage || nativeBlocked} onClick={exportReview}>{headings.review}</button>
       </section>
     </> : null}
     {review && geometry && editor ? <section className="panel" aria-label="Results">
       <h2 className="panel-title" ref={reviewHeading} tabIndex={-1}>{headings.review}</h2>
       <p className="panel-hint">This preview is the generated copy. The same bytes will be downloaded.</p>
+      {review.markOutput === 'native-shapes' ? <p className="panel-hint">This copy contains editable rectangle and ellipse annotations with embedded appearances, not flattened marks.</p> : null}
       <label>Review page<select value={page} onChange={e => changePage(Number(e.currentTarget.value))}>{editor.pages.map((_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
       <EditorPdfPreview key={`review-${viewKey}`} reviewed bytes={review.output.bytes} page={page} zoom={zoom} geometry={geometry} onSettled={outputSettled} />
       <div className="editor-buttons"><button type="button" className="btn-primary" disabled={!reviewReady} onClick={download}>{headings.download}</button>
