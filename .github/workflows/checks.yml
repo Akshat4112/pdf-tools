@@ -60,8 +60,10 @@ jobs:
       - name: Published English and German workflow parity (dedicated domain)
         run: npx playwright test languageParity.spec.ts --max-failures=1
 
-  app:
-    name: app checks (lint, test, build)
+  app-preflight:
+    name: app checks preflight (all non-R1 steps)
+    outputs:
+      build_digest: ${{ steps.r1-build-identity.outputs.build_digest }}
     runs-on: ubuntu-24.04
     # Match the locked Playwright client and reuse the browsers and system
     # libraries shipped with the same image as the compatibility checks.
@@ -190,8 +192,9 @@ jobs:
           PDF_TOOLS_CATALOG_VISUAL_DIR: ${{ runner.temp }}/catalog-visuals
         run: npx playwright test toolDiscovery.spec.ts --max-failures=1
 
-      - name: R1 browser regression checks
-        run: npm run test:pages-ui -- --max-failures=1 --grep-invert 'PT-SEO-009 guides|PT-UI-004 discovery|PT-UI-006|PT-SEO-005 metadata|PT-UI-005 workspaces|PT-SEO-003 public guides|PT-SEO-004 hubs|PT-SEO-006 schema'
+      - name: Seal the original legacy build identity for R1 comparisons
+        id: r1-build-identity
+        run: node ../scripts/verify_r1_project_equivalence.mjs --build-identity
 
       # Only empty tool-catalog captures from toolDiscovery.spec.ts. No document screenshots.
       - name: Empty catalog visual review
@@ -219,6 +222,99 @@ jobs:
           test -f dist/assets/wasm/openjpeg.wasm
           test -f dist/assets/cmaps/78-EUC-H.bcmap
           test -f dist/assets/iccs/CGATS001Compat-v2-micro.icc
+
+  r1-browser:
+    name: R1 browser regression (${{ matrix.project }})
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        project: [desktop-chromium, mobile-chromium]
+    # The validated proof uses disjoint, nonempty output keys per project.
+    outputs:
+      desktop_build: ${{ steps.result.outputs.desktop_build }}
+      mobile_build: ${{ steps.result.outputs.mobile_build }}
+      desktop_selection: ${{ steps.result.outputs.desktop_selection }}
+      mobile_selection: ${{ steps.result.outputs.mobile_selection }}
+      project_desktop: ${{ steps.result.outputs.project_desktop }}
+      project_mobile: ${{ steps.result.outputs.project_mobile }}
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Test R1 project and static artifact receipt logic
+        run: node --test ../scripts/test_r1_project_equivalence.mjs
+      - run: node ../scripts/check_supply_chain.mjs --self-test --write-notices
+      - run: npm run build
+      - name: Verify the bundled Chromium matches Playwright
+        run: |
+          node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+
+      - name: Install independent output readers
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv qpdf unzip
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/r1-pdf-reader"
+          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -c 'import ssl'
+          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0 Pillow==13.0.0
+          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -c 'import pymupdf, PIL; print(pymupdf.VersionBind, PIL.__version__)'
+          qpdf --version
+          command -v unzip
+          printf '%s\n' "$RUNNER_TEMP/r1-pdf-reader/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare the same exact-build receipt without enabling the dedicated canary
+        run: node ../scripts/write-release-canary-manifest.mjs dist "$GITHUB_SHA"
+      - name: R1 browser regression checks (isolated project)
+        id: result
+        env:
+          R1_PROJECT: ${{ matrix.project }}
+        run: node ../scripts/verify_r1_project_equivalence.mjs "$R1_PROJECT"
+
+  # Keep the existing workflow name, app job ID and required display context.
+  # This is deliberately fail-closed, including skipped or cancelled jobs.
+  app:
+    name: app checks (lint, test, build)
+    runs-on: ubuntu-24.04
+    needs: [app-preflight, r1-browser]
+    if: always()
+    steps:
+      - name: Require all original non-R1 checks and both exact R1 project executions
+        shell: bash
+        env:
+          PREFLIGHT_RESULT: ${{ needs.app-preflight.result }}
+          R1_RESULT: ${{ needs.r1-browser.result }}
+          PREFLIGHT_BUILD: ${{ needs.app-preflight.outputs.build_digest }}
+          DESKTOP_BUILD: ${{ needs.r1-browser.outputs.desktop_build }}
+          MOBILE_BUILD: ${{ needs.r1-browser.outputs.mobile_build }}
+          DESKTOP_SELECTION: ${{ needs.r1-browser.outputs.desktop_selection }}
+          MOBILE_SELECTION: ${{ needs.r1-browser.outputs.mobile_selection }}
+          DESKTOP_OUTCOME: ${{ needs.r1-browser.outputs.project_desktop }}
+          MOBILE_OUTCOME: ${{ needs.r1-browser.outputs.project_mobile }}
+        run: |
+          set -euo pipefail
+          test "$PREFLIGHT_RESULT" = success
+          test "$R1_RESULT" = success
+          for digest in "$PREFLIGHT_BUILD" "$DESKTOP_BUILD" "$MOBILE_BUILD" "$DESKTOP_SELECTION" "$MOBILE_SELECTION" "$DESKTOP_OUTCOME" "$MOBILE_OUTCOME"; do
+            [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+          done
+          test "$PREFLIGHT_BUILD" = "$DESKTOP_BUILD"
+          test "$PREFLIGHT_BUILD" = "$MOBILE_BUILD"
+          test "$DESKTOP_SELECTION" = "$MOBILE_SELECTION"
+          echo 'All original non-R1 checks and both R1 projects passed on the same exact static build and selection.'
 
   corpus:
     name: fixture corpus validation (two readers)
