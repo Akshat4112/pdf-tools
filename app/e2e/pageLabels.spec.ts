@@ -71,6 +71,6 @@ test('page labels refuses an out-of-order start and a signed-marked document',as
   await expect(page.getByText('Section pages must be unique', { exact:false })).toBeVisible()
   await expect(page.getByRole('button',{name:'Save labeled PDF'})).toBeDisabled()
   await files.setInputFiles({name:'synthetic-signature-indicator.pdf',mimeType:'application/pdf',buffer:Buffer.from(signed)})
-  await expect(page.getByRole('alert')).toContainText('Signed PDFs cannot be relabeled')
+  await expect(page.getByRole('alert')).toContainText('digital signature indicator')
   await expect(page.getByRole('button',{name:'Save labeled PDF'})).toBeDisabled()
 })

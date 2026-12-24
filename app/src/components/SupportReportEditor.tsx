@@ -36,7 +36,7 @@ export default function SupportReportEditor({ locale, initialReport }: { locale:
       <p id={id + '-warning'}>{publicReportWarning(locale)}</p>
       <p id={id + '-help'}>{labels.help}</p>
       <label htmlFor={id + '-text'}>{labels.label}</label>
-      <textarea id={id + '-text'} ref={box} rows={10} value={report} readOnly={busy}
+      <textarea id={id + '-text'} ref={box} rows={10} value={report} readOnly={busy} spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
         aria-describedby={id + '-warning ' + id + '-help'}
         onChange={event => { setReport(event.target.value); setStatus(null) }} />
       <button className="btn-primary" type="button" disabled={busy || report.trim().length === 0} onClick={() => void copyReviewed()}>
