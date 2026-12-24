@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
 import type { JobProgress, JobState } from '../jobs/orchestrator'
 import type { VerifiedOutput } from '../outputs/verify'
@@ -94,7 +94,14 @@ function SheetPreview({ bytes, plan, index, flipped }: { bytes: Uint8Array; plan
   </>
 }
 
+const PosterPrintTool = lazy(() => import('./PosterPrintTool'))
+
 export default function PrintTool({ onExit }: { onExit(): void }) {
+  const [poster, setPoster] = useState(false), [returned, setReturned] = useState(false)
+  return poster ? <Suspense fallback={<p role="status">Opening poster tiling…</p>}><PosterPrintTool onBack={() => {setReturned(true);setPoster(false)}} onExit={onExit}/></Suspense> : <SheetPrintTool onExit={onExit} onPoster={() => setPoster(true)} returned={returned}/>
+}
+
+function SheetPrintTool({ onExit, onPoster, returned }: { onExit(): void; onPoster(): void; returned:boolean }) {
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const [source, setSource] = useState<{ id: number; pages?: PrintPage[]; error?: ToolError } | null>(null)
   const [options, setOptions] = useState<PrintOptions>(DEFAULT)
@@ -117,11 +124,11 @@ export default function PrintTool({ onExit }: { onExit(): void }) {
   // Only restore focus after the user returns from a job outcome.
   useLayoutEffect(() => {
     const target = returnFocus.current
-    if (phase !== 'configure' || !target) return
+    if (phase !== 'configure' || (!target && !returned)) return
     returnFocus.current = null
     if (target === 'settings' && settingsRef.current) settingsRef.current.focus()
     else pickerRef.current?.focus()
-  }, [phase])
+  }, [phase,returned])
 
   useEffect(() => () => { job.current = null; session.resetSession() }, [session])
   useEffect(() => {
@@ -187,6 +194,7 @@ export default function PrintTool({ onExit }: { onExit(): void }) {
     </header>
     <p className="panel-hint">For static PDFs only. Files with forms, annotations (including links), layers, page-level transparency groups, or detected digital signatures are not supported. Bookmarks and document metadata are not copied. The visible page clipping is for layout only: underlying content can remain embedded. Do not use this tool as redaction or confidential content isolation.</p>
     {phase === 'configure' ? <>
+      <button className="btn-ghost" type="button" onClick={onPoster}>Switch to poster tiling (clears selected PDF)</button>
       <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} pickerButtonRef={pickerRef}/>
       {selected && !current ? <p role="status">Reading PDF pages…</p> : null}
       {current?.error ? <p role="alert">{current.error.message}</p> : null}

@@ -1,6 +1,6 @@
 name: poster tiling prototype
 
-# Local-only synthetic harness; no production route or document artifacts.
+# Synthetic-only isolated harness and explicit existing print mode; no document artifacts.
 on:
   pull_request:
     branches: [main]
@@ -15,6 +15,10 @@ on:
       - 'app/src/App.tsx'
       - 'app/src/components/ToolEntry.tsx'
       - 'app/src/components/PrintTool.tsx'
+      - 'app/src/components/PosterPrintTool.*'
+      - 'app/e2e/posterPrint.spec.ts'
+      - 'app/e2e/printLayout.spec.ts'
+      - 'app/e2e/bookletLayout.spec.ts'
       - 'app/index.html'
       - 'app/public/**'
       - 'app/src/jobs/**'
@@ -44,6 +48,10 @@ on:
       - 'app/src/App.tsx'
       - 'app/src/components/ToolEntry.tsx'
       - 'app/src/components/PrintTool.tsx'
+      - 'app/src/components/PosterPrintTool.*'
+      - 'app/e2e/posterPrint.spec.ts'
+      - 'app/e2e/printLayout.spec.ts'
+      - 'app/e2e/bookletLayout.spec.ts'
       - 'app/index.html'
       - 'app/public/**'
       - 'app/src/jobs/**'
@@ -71,6 +79,7 @@ concurrency:
 jobs:
   local-prototype:
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     env:
@@ -95,20 +104,24 @@ jobs:
           test ! -e dist/prototypes/poster-tiling
           test -f dist/sitemap.xml
           test -f dist/.vite/manifest.json
-          if grep -qi 'poster-tiling' dist/sitemap.xml dist/.vite/manifest.json; then
+          if grep -qi 'prototypes/poster-tiling' dist/sitemap.xml dist/.vite/manifest.json; then
             echo 'Poster prototype unexpectedly published' >&2
             exit 1
           fi
+          grep -F 'src/components/PosterPrintTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local-only verification candidate · not published in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
       - name: Legacy-base build excludes the prototype
         run: |
           npm run build
           test ! -e dist/prototypes/poster-tiling
           test -f dist/sitemap.xml
           test -f dist/.vite/manifest.json
-          if grep -qi 'poster-tiling' dist/sitemap.xml dist/.vite/manifest.json; then
+          if grep -qi 'prototypes/poster-tiling' dist/sitemap.xml dist/.vite/manifest.json; then
             echo 'Poster prototype unexpectedly published' >&2
             exit 1
           fi
+          grep -F 'src/components/PosterPrintTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local-only verification candidate · not published in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
       - name: Verify the bundled Chromium matches Playwright
         run: node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
       - name: Install independent PDF reader
@@ -121,4 +134,6 @@ jobs:
           printf '%s\n' "$RUNNER_TEMP/poster-reader/bin" >> "$GITHUB_PATH"
       - name: Synthetic local poster and independent output verification
         run: npx playwright test --config playwright.poster.config.ts --max-failures=1
+      - name: Existing public print route poster output verification
+        run: npx playwright test e2e/posterPrint.spec.ts --max-failures=1
       # Browser traces, screenshots, and document-bearing artifacts are not uploaded.
