@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         This is a PUBLIC GitHub issue. **Never share private or work PDFs, real filenames, document content, passwords, personal data, sensitive screenshots, or unredacted logs.** Use only synthetic test examples and generic instructions. For suspected vulnerabilities, do NOT post exploit details publicly; check [GitHub Security](https://github.com/Akshat4112/pdf-tools/security) to see whether private reporting is available.
-        Check [Help](https://akshat4112.github.io/pdf-tools/help/) and [Limits](https://akshat4112.github.io/pdf-tools/limitations/) first.
+        Check [Help](https://mypdfplace.de/help/) and [Limits](https://mypdfplace.de/limitations/) first.
   - type: dropdown
     id: affected-tool
     attributes:
