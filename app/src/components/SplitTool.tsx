@@ -11,7 +11,7 @@ import { useLocale } from '../i18n'
  * Session lifecycle per PT-PD-003: memory-only; Start over clears everything.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import {
   CancelledPanel,
@@ -29,6 +29,7 @@ import { getTool, toolError, type ToolError } from '../registry'
 import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
 import type { VerifiedOutput } from '../outputs/verify'
 import { BookmarkSplitTool } from './BookmarkSplitTool'
+const TextRuleSplitTool = lazy(() => import('./TextRuleSplitTool'))
 
 const MODES: Array<{ id: SplitMode; label: string; hint: string }> = [
   { id: 'ranges', label: 'Custom ranges', hint: 'e.g. 1-5, 8, 12-30 — one PDF per range' },
@@ -39,13 +40,16 @@ const MODES: Array<{ id: SplitMode; label: string; hint: string }> = [
 ]
 
 export function SplitTool({ onExit }: { onExit?: () => void }) {
-  const [bookmarks, setBookmarks] = useState(false)
-  const [returned, setReturned] = useState(false)
-  return bookmarks ? <BookmarkSplitTool onExit={onExit} onBack={() => { setBookmarks(false); setReturned(true) }}/>
-    : <OrdinarySplitTool onExit={onExit} onBookmarks={() => setBookmarks(true)} restoreBookmarkFocus={returned}/>
+  const {locale}=useLocale()
+  const [view,setView]=useState<'ordinary'|'bookmarks'|'text-rule'>('ordinary')
+  const [returned,setReturned]=useState<'bookmarks'|'text-rule'|null>(null)
+  const goBack=()=>{setReturned(view==='ordinary'?null:view);setView('ordinary')}
+  if(view==='bookmarks')return <BookmarkSplitTool onExit={onExit} onBack={goBack}/>
+  if(view==='text-rule')return <Suspense fallback={<p role="status">{locale==='de'?'Textregel wird geladen …':locale==='es'?'Cargando regla de texto…':'Loading text rule…'}</p>}><TextRuleSplitTool onBack={goBack} onExit={onExit}/></Suspense>
+  return <OrdinarySplitTool onExit={onExit} onBookmarks={()=>setView('bookmarks')} onTextRule={()=>setView('text-rule')} restoreModeFocus={returned}/>
 }
 
-function OrdinarySplitTool({ onExit, onBookmarks, restoreBookmarkFocus }: { onExit?: () => void; onBookmarks(): void; restoreBookmarkFocus: boolean }) {
+function OrdinarySplitTool({ onExit, onBookmarks, onTextRule, restoreModeFocus }: { onExit?: () => void; onBookmarks(): void; onTextRule():void; restoreModeFocus:'bookmarks'|'text-rule'|null }) {
   const { locale, t } = useLocale()
   const german = locale === 'de'
   const splitText = (en: string, de: string) => german ? de : t(en)
@@ -70,7 +74,8 @@ function OrdinarySplitTool({ onExit, onBookmarks, restoreBookmarkFocus }: { onEx
   }, [session])
 
   const bookmarkButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => { if (restoreBookmarkFocus) bookmarkButton.current?.focus() }, [restoreBookmarkFocus])
+  const textRuleButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (restoreModeFocus==='bookmarks') bookmarkButton.current?.focus(); else if(restoreModeFocus==='text-rule')textRuleButton.current?.focus() }, [restoreModeFocus])
   const selected = files.find((f) => !f.error)
   const phase = phaseFromJobState(state)
 
@@ -226,7 +231,7 @@ function OrdinarySplitTool({ onExit, onBookmarks, restoreBookmarkFocus }: { onEx
 
       {phase === 'configure' || phase === 'preview' ? (
         <>
-          {!files.length ? <button ref={bookmarkButton} type="button" className="btn-ghost" onClick={onBookmarks}>{locale==='de'?'Stattdessen nach Lesezeichen teilen':locale==='es'?'Dividir por marcadores en su lugar':'Split by bookmarks instead'}</button> : null}
+          {!files.length ? <><button ref={bookmarkButton} type="button" className="btn-ghost" onClick={onBookmarks}>{locale==='de'?'Stattdessen nach Lesezeichen teilen':locale==='es'?'Dividir por marcadores en su lugar':'Split by bookmarks instead'}</button><button ref={textRuleButton} type="button" className="btn-ghost" onClick={onTextRule}>{locale==='de'?'Nach Textregel teilen oder umbenennen':locale==='es'?'Dividir o renombrar por regla de texto':'Split or rename by text rule instead'}</button></> : null}
           <FileSelection
             expected="pdf"
             multiple={false}
