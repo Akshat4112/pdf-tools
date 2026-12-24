@@ -13,6 +13,8 @@ test('bookmarks preview exact depth, sanitized ordered ranges, and independent Z
   const toggle=page.getByRole('button',{name:'Split by bookmarks instead'})
   await toggle.click()
   await expect(page.getByRole('heading',{name:'Split PDF by bookmarks'})).toBeFocused()
+  const limitation='This mode rejects all page annotations, including external links. New PDFs are not redaction or sanitization; shared resources or hidden data may remain. Review before sharing.'
+  await expect(page.getByRole('note').filter({hasText:limitation})).toBeVisible()
   await page.getByRole('button',{name:'Back to ordinary Split'}).click()
   await expect(toggle).toBeFocused()
   await toggle.click()
@@ -24,7 +26,9 @@ test('bookmarks preview exact depth, sanitized ordered ranges, and independent Z
     '1-Opening-pages.pdf · Pages 1–1','2-Section A.pdf · Pages 2–2','3-Section B.pdf · Pages 3–4','4-Section C.pdf · Pages 5–6',
   ])
   await page.getByRole('button',{name:'Split at bookmarks',exact:true}).click()
-  await expect(page.getByRole('region',{name:'Results',exact:true})).toBeVisible()
+  const results=page.getByRole('region',{name:'Results',exact:true})
+  await expect(results).toBeVisible()
+  await expect(results).toContainText(limitation)
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/^Download /}).click()])
   expect(download.suggestedFilename()).toBe('outline-bookmarks.zip')
   execFileSync('python3',['-c',`
@@ -65,12 +69,13 @@ test('duplicate targets are not silently dropped or deduplicated',async({page})=
 })
 
 for(const item of [
-  {path:'de/split/',toggle:'Stattdessen nach Lesezeichen teilen',depth:'Lesezeichenebene',section:'Abschnittsvorschau',pages:'Seiten',action:'An Lesezeichen teilen'},
-  {path:'es/split/',toggle:'Dividir por marcadores en su lugar',depth:'Nivel de marcadores',section:'Vista previa de secciones',pages:'Páginas',action:'Dividir en los marcadores'},
+  {path:'de/split/',toggle:'Stattdessen nach Lesezeichen teilen',depth:'Lesezeichenebene',section:'Abschnittsvorschau',pages:'Seiten',action:'An Lesezeichen teilen',limitation:'Dieser Modus lehnt alle Seitenanmerkungen ab, einschließlich externer Links. Neue PDFs sind keine Schwärzung oder Bereinigung; gemeinsame Ressourcen oder verborgene Daten können erhalten bleiben. Prüfe die Datei vor der Weitergabe.'},
+  {path:'es/split/',toggle:'Dividir por marcadores en su lugar',depth:'Nivel de marcadores',section:'Vista previa de secciones',pages:'Páginas',action:'Dividir en los marcadores',limitation:'Este modo rechaza todas las anotaciones de página, incluidos los enlaces externos. Los PDF nuevos no son una redacción ni una limpieza segura; pueden conservar recursos compartidos o datos ocultos. Revisa antes de compartir.'},
 ]){
   test(`bookmark split preview is localized (${item.path})`,async({page})=>{
     await page.goto(item.path)
     await page.getByRole('button',{name:item.toggle}).click()
+    await expect(page.getByRole('note').filter({hasText:item.limitation})).toBeVisible()
     await page.locator('input[type=file]').setInputFiles({name:'outline.pdf',mimeType:'application/pdf',buffer:await source()})
     await page.getByLabel(item.depth,{exact:true}).selectOption('2')
     const preview=page.getByRole('region',{name:item.section})

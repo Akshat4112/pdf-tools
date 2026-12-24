@@ -1,6 +1,6 @@
 import { useEffect,useRef,useState } from 'react'
 import { useLocale } from '../i18n'
-import { formatPageCopyGuardMessage, pageCopyLimitations } from '../engines/pageCopyGuard'
+import { formatPageCopyGuardMessage } from '../engines/pageCopyGuard'
 import { FileSelection,type WorkspaceFile } from './FileSelection'
 import { CancelledPanel,FailurePanel,PreviewPanel,ProcessingPanel,ResultPanel } from './ToolScreens'
 import { phaseFromJobState } from './screenPhase'
@@ -71,7 +71,7 @@ export function BookmarkSplitTool({onBack,onExit}:{onBack():void;onExit?:()=>voi
   if(current?.data){try{plan=planBookmarkSplit(current.data,depth)}catch(error){configurationError=error as ToolError}}
   const levels=current?.data?Array.from(new Set(current.data.bookmarks.map(bookmark=>bookmark.depth))).sort((a,b)=>a-b):[]
   const canRun=Boolean(selected&&plan)
-  const warning=text('Bookmarks determine section boundaries only. The new PDFs contain the corresponding pages; original outlines and unrelated document metadata are not copied. Use a plain, unsigned PDF.','Lesezeichen bestimmen nur die Abschnittsgrenzen. Die neuen PDFs enthalten die entsprechenden Seiten; ursprüngliche Lesezeichen und andere Dokumentmetadaten werden nicht kopiert. Verwende ein einfaches, unsigniertes PDF.','Los marcadores solo determinan los límites de las secciones. Los PDF nuevos contienen las páginas correspondientes; no se copian los marcadores originales ni otros metadatos del documento. Usa un PDF simple y sin firma.')
+  const warning=text('Bookmarks determine section boundaries only. The new PDFs contain the corresponding pages; original outlines and unrelated document metadata are not copied. Use a plain, unsigned PDF. This mode rejects all page annotations, including external links. New PDFs are not redaction or sanitization; shared resources or hidden data may remain. Review before sharing.','Lesezeichen bestimmen nur die Abschnittsgrenzen. Die neuen PDFs enthalten die entsprechenden Seiten; ursprüngliche Lesezeichen und andere Dokumentmetadaten werden nicht kopiert. Verwende ein einfaches, unsigniertes PDF. Dieser Modus lehnt alle Seitenanmerkungen ab, einschließlich externer Links. Neue PDFs sind keine Schwärzung oder Bereinigung; gemeinsame Ressourcen oder verborgene Daten können erhalten bleiben. Prüfe die Datei vor der Weitergabe.','Los marcadores solo determinan los límites de las secciones. Los PDF nuevos contienen las páginas correspondientes; no se copian los marcadores originales ni otros metadatos del documento. Usa un PDF simple y sin firma. Este modo rechaza todas las anotaciones de página, incluidos los enlaces externos. Los PDF nuevos no son una redacción ni una limpieza segura; pueden conservar recursos compartidos o datos ocultos. Revisa antes de compartir.')
   function run(){
     if(!selected||!plan)return
     adjust()
@@ -93,7 +93,7 @@ export function BookmarkSplitTool({onBack,onExit}:{onBack():void;onExit?:()=>voi
       <h1 className="tool-heading" ref={heading} tabIndex={-1}>{text('Split PDF by bookmarks','PDF nach Lesezeichen teilen','Dividir PDF por marcadores')}</h1>
       <p className="tool-subtitle">{text('Use local bookmark headings to split a PDF into ordered sections.','Teile ein PDF anhand lokaler Lesezeichen in geordnete Abschnitte.','Usa los títulos de marcadores locales para dividir un PDF en secciones ordenadas.')}</p>
     </header>
-    <p className="panel-hint" role="note">{warning} {pageCopyLimitations(locale)}</p>
+    <p className="panel-hint" role="note">{warning}</p>
     {phase==='configure'?<>
       {!files.length?<button type="button" className="btn-ghost" onClick={onBack}>{text('Back to ordinary Split','Zurück zur normalen Teilung','Volver a la división normal')}</button>:null}
       <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles}/>
