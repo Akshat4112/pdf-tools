@@ -1,0 +1,89 @@
+name: synthetic page replacement navigation evaluation
+
+# Fixed project-generated benign inputs; no production route, user PDFs or artifacts.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/page-replacement-navigation-evaluation.yml'
+      - 'app/research/page-replacement/**'
+      - 'app/src/**'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'scripts/**'
+      - 'docs/architecture/PT-GAP-405-replace-pages-navigation-evaluation.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/page-replacement-navigation-evaluation.yml'
+      - 'app/research/page-replacement/**'
+      - 'app/src/**'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'scripts/**'
+      - 'docs/architecture/PT-GAP-405-replace-pages-navigation-evaluation.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: page-replacement-navigation-evaluation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic-replacement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.10'
+      - run: npm ci
+      - name: Pinned independent reader outside the repository
+        run: |
+          proof=$(mktemp -d "$RUNNER_TEMP/page-replacement405.XXXXXX")
+          python3 -m venv "$proof/reader"
+          "$proof/reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$proof/reader/bin/python3" -c 'import pymupdf; assert pymupdf.VersionBind == "1.28.0"; print(pymupdf.VersionBind)'
+          mkdir "$proof/tmp"
+          printf '%s\n' "$proof/reader/bin" >> "$GITHUB_PATH"
+          printf 'TMPDIR=%s\n' "$proof/tmp" >> "$GITHUB_ENV"
+      - name: Explicitly gated generated replacement and independent readback
+        run: |
+          npx tsc -p tsconfig.page-replacement.json --noEmit
+          PDF_TOOLS_REPLACEMENT_RESEARCH=1 npx vitest run --config vitest.page-replacement.config.ts --maxWorkers=2
+      - name: Both production targets exclude research
+        run: |
+          unset PDF_TOOLS_REPLACEMENT_RESEARCH PDF_TOOLS_CUSTOM_DOMAIN
+          check_exclusion() {
+            test ! -e dist/research/page-replacement
+            test -f dist/.vite/manifest.json
+            test -f dist/sitemap.xml
+            if grep -F 'page-replacement' dist/.vite/manifest.json dist/sitemap.xml; then exit 1; else test "$?" -eq 1; fi
+            for marker in 'Donor alpha' 'Nested destination' 'Unsupported structure in the fixed replacement evaluation'; do
+              if grep -R -F -l --include='*.html' --include='*.js' "$marker" dist; then exit 1; else test "$?" -eq 1; fi
+            done
+          }
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          check_exclusion
+          npm run build
+          check_exclusion
+      # No source paths, document-bearing artifacts, proof buffers, traces or deployment.
