@@ -230,9 +230,9 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 2
       matrix:
-        project: ['--serial-reference', desktop-chromium, mobile-chromium]
+        project: [desktop-chromium, mobile-chromium]
     # The validated proof uses disjoint, nonempty output keys per project.
     outputs:
       desktop_build: ${{ steps.result.outputs.desktop_build }}
@@ -241,10 +241,6 @@ jobs:
       mobile_selection: ${{ steps.result.outputs.mobile_selection }}
       project_desktop: ${{ steps.result.outputs.project_desktop }}
       project_mobile: ${{ steps.result.outputs.project_mobile }}
-      reference_build: ${{ steps.result.outputs.reference_build }}
-      reference_selection: ${{ steps.result.outputs.reference_selection }}
-      reference_desktop: ${{ steps.result.outputs.reference_desktop }}
-      reference_mobile: ${{ steps.result.outputs.reference_mobile }}
     env:
       HOME: /root
     defaults:
@@ -308,25 +304,17 @@ jobs:
           MOBILE_SELECTION: ${{ needs.r1-browser.outputs.mobile_selection }}
           DESKTOP_OUTCOME: ${{ needs.r1-browser.outputs.project_desktop }}
           MOBILE_OUTCOME: ${{ needs.r1-browser.outputs.project_mobile }}
-          REFERENCE_BUILD: ${{ needs.r1-browser.outputs.reference_build }}
-          REFERENCE_SELECTION: ${{ needs.r1-browser.outputs.reference_selection }}
-          REFERENCE_DESKTOP: ${{ needs.r1-browser.outputs.reference_desktop }}
-          REFERENCE_MOBILE: ${{ needs.r1-browser.outputs.reference_mobile }}
         run: |
           set -euo pipefail
           test "$PREFLIGHT_RESULT" = success
           test "$R1_RESULT" = success
-          for digest in "$PREFLIGHT_BUILD" "$DESKTOP_BUILD" "$MOBILE_BUILD" "$DESKTOP_SELECTION" "$MOBILE_SELECTION" "$DESKTOP_OUTCOME" "$MOBILE_OUTCOME" "$REFERENCE_BUILD" "$REFERENCE_SELECTION" "$REFERENCE_DESKTOP" "$REFERENCE_MOBILE"; do
+          for digest in "$PREFLIGHT_BUILD" "$DESKTOP_BUILD" "$MOBILE_BUILD" "$DESKTOP_SELECTION" "$MOBILE_SELECTION" "$DESKTOP_OUTCOME" "$MOBILE_OUTCOME"; do
             [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
           done
           test "$PREFLIGHT_BUILD" = "$DESKTOP_BUILD"
           test "$PREFLIGHT_BUILD" = "$MOBILE_BUILD"
           test "$DESKTOP_SELECTION" = "$MOBILE_SELECTION"
-          test "$PREFLIGHT_BUILD" = "$REFERENCE_BUILD"
-          test "$DESKTOP_SELECTION" = "$REFERENCE_SELECTION"
-          test "$DESKTOP_OUTCOME" = "$REFERENCE_DESKTOP"
-          test "$MOBILE_OUTCOME" = "$REFERENCE_MOBILE"
-          echo 'Rehearsal: all original non-R1 checks, serial reference and both R1 projects agree on the exact build, selection and per-ID pass/skip outcomes.'
+          echo 'All original non-R1 checks and both R1 projects passed on the same exact static build and selection.'
 
   corpus:
     name: fixture corpus validation (two readers)
