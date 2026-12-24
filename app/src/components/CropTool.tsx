@@ -136,7 +136,13 @@ function CropMarginsTool({ onExit, onFacing, restoreFacingFocus }: { onExit(): v
     if (!output.verified) return
     const file = session.listOutputs().find(item => item.name === output.name) ?? session.addOutput(output.name, output.mimeType, output.bytes)
     const link = document.createElement('a')
-    link.href = session.objectUrlFor(file.id); link.download = file.name; link.click()
+    link.href = session.objectUrlFor(file.id)
+    link.download = file.name
+    // Keep the click inside the user gesture, on a connected link. A detached
+    // synthetic link is less reliable in some browser download implementations.
+    link.hidden = true
+    document.body.appendChild(link)
+    try { link.click() } finally { link.remove() }
   }
 
   return <div className="tool-screen">

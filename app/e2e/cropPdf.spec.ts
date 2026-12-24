@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { PDFDocument, PDFName, degrees, rgb } from 'pdf-lib'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -57,10 +57,30 @@ test('rotated and offset source crop previews and downloads the same visible are
   const dir = await mkdtemp(join(tmpdir(), 'pdf-crop-'))
   try {
     await apply.click()
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^Download / }).click()])
+    const downloadButton = page.getByRole('button', { name: /^Download / })
+    await expect(downloadButton).toBeVisible()
+    // A real click must reach a connected download anchor without leaving
+    // temporary links in the workspace. Do not intercept or synthesize downloads.
+    await page.evaluate(() => {
+      document.body.dataset.cropDownloadClicks = '0'
+      document.addEventListener('click', event => {
+        if (event.target instanceof HTMLAnchorElement && event.target.download === 'offset-cropped.pdf' && event.target.isConnected) {
+          document.body.dataset.cropDownloadClicks = String(Number(document.body.dataset.cropDownloadClicks) + 1)
+        }
+      }, { capture: true })
+    })
+    const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()])
     expect(download.suggestedFilename()).toBe('offset-cropped.pdf')
     await writeFile(join(dir, 'source.pdf'), source)
     await download.saveAs(join(dir, 'out.pdf'))
+    await expect(page.locator('body')).toHaveAttribute('data-crop-download-clicks', '1')
+    await expect(page.locator('a[download="offset-cropped.pdf"]')).toHaveCount(0)
+    const [repeated] = await Promise.all([page.waitForEvent('download'), downloadButton.click()])
+    expect(repeated.suggestedFilename()).toBe('offset-cropped.pdf')
+    await repeated.saveAs(join(dir, 'repeat.pdf'))
+    expect(await readFile(join(dir, 'repeat.pdf'))).toEqual(await readFile(join(dir, 'out.pdf')))
+    await expect(page.locator('body')).toHaveAttribute('data-crop-download-clicks', '2')
+    await expect(page.locator('a[download="offset-cropped.pdf"]')).toHaveCount(0)
     execFileSync('python3', ['-c', `
 import pymupdf, sys
 original = pymupdf.open(sys.argv[1])
