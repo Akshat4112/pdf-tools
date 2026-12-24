@@ -28,6 +28,7 @@ import { FileSession } from '../session/fileSession'
 import { getTool, toolError, type ToolError } from '../registry'
 import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
 import type { VerifiedOutput } from '../outputs/verify'
+import { BookmarkSplitTool } from './BookmarkSplitTool'
 
 const MODES: Array<{ id: SplitMode; label: string; hint: string }> = [
   { id: 'ranges', label: 'Custom ranges', hint: 'e.g. 1-5, 8, 12-30 — one PDF per range' },
@@ -38,6 +39,13 @@ const MODES: Array<{ id: SplitMode; label: string; hint: string }> = [
 ]
 
 export function SplitTool({ onExit }: { onExit?: () => void }) {
+  const [bookmarks, setBookmarks] = useState(false)
+  const [returned, setReturned] = useState(false)
+  return bookmarks ? <BookmarkSplitTool onExit={onExit} onBack={() => { setBookmarks(false); setReturned(true) }}/>
+    : <OrdinarySplitTool onExit={onExit} onBookmarks={() => setBookmarks(true)} restoreBookmarkFocus={returned}/>
+}
+
+function OrdinarySplitTool({ onExit, onBookmarks, restoreBookmarkFocus }: { onExit?: () => void; onBookmarks(): void; restoreBookmarkFocus: boolean }) {
   const { locale, t } = useLocale()
   const german = locale === 'de'
   const splitText = (en: string, de: string) => german ? de : t(en)
@@ -61,6 +69,8 @@ export function SplitTool({ onExit }: { onExit?: () => void }) {
     return () => { active.current = false; job.current = null; session.resetSession() }
   }, [session])
 
+  const bookmarkButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (restoreBookmarkFocus) bookmarkButton.current?.focus() }, [restoreBookmarkFocus])
   const selected = files.find((f) => !f.error)
   const phase = phaseFromJobState(state)
 
@@ -216,6 +226,7 @@ export function SplitTool({ onExit }: { onExit?: () => void }) {
 
       {phase === 'configure' || phase === 'preview' ? (
         <>
+          {!files.length ? <button ref={bookmarkButton} type="button" className="btn-ghost" onClick={onBookmarks}>{locale==='de'?'Stattdessen nach Lesezeichen teilen':locale==='es'?'Dividir por marcadores en su lugar':'Split by bookmarks instead'}</button> : null}
           <FileSelection
             expected="pdf"
             multiple={false}
