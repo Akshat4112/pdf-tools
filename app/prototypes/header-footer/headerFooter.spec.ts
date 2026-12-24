@@ -3,6 +3,7 @@ import {mkdtemp,writeFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
 import {makeHeaderFooterFixture} from '../../src/__tests__/headerFooterFixtures'
 const CHECK=String.raw`
 import pymupdf as p,sys
@@ -33,7 +34,24 @@ test('all six positions and variables appear in actual verified mixed-rotation d
  const external:string[]=[];page.on('request',req=>{if(!req.url().startsWith('http://127.0.0.1:4279/')&&!req.url().startsWith('blob:')&&!req.url().startsWith('data:'))external.push(req.url())})
  await page.goto('prototypes/header-footer/');const original=await makeHeaderFooterFixture(),before=original.slice();await page.locator('input[type=file]').setInputFiles({name:'sample.pdf',mimeType:'application/pdf',buffer:Buffer.from(original)});await expect(page.getByText('Selected: sample.pdf')).toBeVisible()
  for(const [label,value] of [['Header left','A {page}'],['Header center','Center'],['Header right','Right'],['Footer left','{date}'],['Footer center','{filename}'],['Footer right','{page}/{pages}'],['Date','2026-12-24']])await page.getByLabel(label,{exact:true}).fill(value)
- await page.getByRole('button',{name:'Review header/footer copy'}).click();const preview=page.getByRole('region',{name:'Verified preview'});await expect(preview.getByText('Page preview ready.')).toBeVisible();await expect(preview.getByText(/Page 2 · 400 × 380 pt · rotation 90°/)).toBeVisible();await preview.getByLabel('Preview page').selectOption('2');await expect(preview.getByText('Page preview ready.')).toBeVisible();const marked=await preview.getByRole('img',{name:'Marked copy page 2'}).evaluate(el=>(el as HTMLCanvasElement).toDataURL());await preview.getByLabel('Show original instead').check();await expect(preview.getByText('Page preview ready.')).toBeVisible();expect(await preview.getByRole('img',{name:'Original page 2'}).evaluate(el=>(el as HTMLCanvasElement).toDataURL())).not.toBe(marked);await expect(preview.getByRole('button',{name:'Download reviewed PDF copy'})).toBeDisabled();await preview.getByLabel('Show original instead').uncheck();await expect(preview.getByText('Page preview ready.')).toBeVisible()
+ await page.getByRole('button',{name:'Review header/footer copy'}).click()
+ const preview=page.getByRole('region',{name:'Verified preview'})
+ const digest=async(label:string)=>{
+  const canvas=preview.getByRole('img',{name:label,exact:true})
+  await expect(canvas).toHaveAttribute('data-preview-ready','true')
+  const data=await canvas.evaluate(el=>(el as HTMLCanvasElement).toDataURL())
+  expect(data.startsWith('data:image/png;base64,')).toBe(true)
+  return createHash('sha256').update(data).digest('hex')
+ }
+ await digest('Marked copy page 1')
+ await expect(preview.getByText(/Page 2 · 400 × 380 pt · rotation 90°/)).toBeVisible()
+ await preview.getByLabel('Preview page').selectOption('2')
+ const marked=await digest('Marked copy page 2')
+ await preview.getByLabel('Show original instead').check()
+ expect(await digest('Original page 2')).not.toBe(marked)
+ await expect(preview.getByRole('button',{name:'Download reviewed PDF copy'})).toBeDisabled()
+ await preview.getByLabel('Show original instead').uncheck()
+ expect(await digest('Marked copy page 2')).toBe(marked)
  const [download]=await Promise.all([page.waitForEvent('download'),preview.getByRole('button',{name:'Download reviewed PDF copy'}).click()]);expect(download.suggestedFilename()).toBe('sample-header-footer.pdf');const dir=await mkdtemp(join(tmpdir(),'header387-proof-'));try{const a=join(dir,'source.pdf'),b=join(dir,'result.pdf');await writeFile(a,original);await download.saveAs(b);execFileSync('python3',['-c',CHECK,a,b],{stdio:'pipe'});expect(original).toEqual(before)}finally{await rm(dir,{recursive:true,force:true})}
  await page.getByLabel('Header center',{exact:true}).fill('');await expect(preview).toHaveCount(0);await page.getByRole('button',{name:'Review header/footer copy'}).click();await expect(preview.getByText('Page preview ready.')).toBeVisible();await expect(preview.getByText('Header center: Center')).toHaveCount(0);expect(external).toEqual([]);await page.getByRole('button',{name:'Start over'}).click();await expect(preview).toHaveCount(0);expect(await page.evaluate(()=>[localStorage.length,sessionStorage.length])).toEqual([0,0]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })
