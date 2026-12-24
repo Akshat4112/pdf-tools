@@ -19,5 +19,28 @@
     "exact_source_regions": 5,
     "text_order_preserved": true,
     "raster_images": 0
+  },
+  "supported_text_direction": {
+    "supported_synthetic_pages": 8,
+    "already_upright_noop": 2,
+    "nonzero_reviewed_corrections": 6,
+    "exact_corrected_reference_renders": 8,
+    "exact_unchanged_control_renders": 10,
+    "image_only_abstentions": 2,
+    "image_and_text_abstentions": 1,
+    "explicit_invisible_text_abstentions": 1,
+    "metadata_deltas": [
+      0,
+      270,
+      180,
+      90
+    ],
+    "content_deltas": [
+      90,
+      180,
+      270,
+      0
+    ],
+    "no_ocr_or_general_accuracy_claim": true
   }
 }
