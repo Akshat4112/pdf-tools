@@ -1,5 +1,5 @@
 import { useLocale } from '../i18n'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { PageThumbnail } from './PageThumbnail'
 import { PdfImagesResults } from './PdfImagesResults'
@@ -58,7 +58,13 @@ function germanRasterProgress(detail: string): string {
   return detail
 }
 
+const ColorTransformTool=lazy(()=>import('./ColorTransformTool'))
 export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to-png'; onExit?: () => void }) {
+  const {locale}=useLocale(),[color,setColor]=useState(false),[returned,setReturned]=useState(false)
+  if(color)return <Suspense fallback={<p role="status">{locale==='de'?'Farbwerkzeug wird geladen …':locale==='es'?'Cargando herramienta de color…':'Loading color transformation…'}</p>}><ColorTransformTool onBack={()=>{setColor(false);setReturned(true)}} onExit={onExit}/></Suspense>
+  return <OrdinaryPdfToImagesTool mode={mode} onExit={onExit} onColor={()=>setColor(true)} restoreFocus={returned}/>
+}
+function OrdinaryPdfToImagesTool({ mode, onExit,onColor,restoreFocus }: { mode: 'pdf-to-jpg' | 'pdf-to-png'; onExit?: () => void;onColor:()=>void;restoreFocus:boolean }) {
   const { t: baseT, locale } = useLocale()
   const germanJpg = locale === 'de' && mode === 'pdf-to-jpg'
   const t = (text: string) => germanJpg ? (PDF_TO_JPG_DE[text] ?? baseT(text)) : baseT(text)
@@ -79,6 +85,8 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
   const job = useRef<Job<PdfToImagesInput, PdfToImagesOutcome> | null>(null)
   const active = useRef(true)
   const pickerRef = useRef<HTMLButtonElement>(null)
+  const colorRef=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{if(restoreFocus)colorRef.current?.focus()},[restoreFocus])
   const formatRef = useRef<HTMLSelectElement>(null)
   const returnFocus = useRef<'picker' | 'settings' | null>(null)
   const selected = files.find(file => !file.error)
@@ -212,6 +220,7 @@ export function PdfToImagesTool({ mode, onExit }: { mode: 'pdf-to-jpg' | 'pdf-to
     </div>
     <header className="tool-header"><h1 className="tool-heading">{t(tool.title)}</h1><p className="tool-subtitle">{t("Render PDF pages as images, with no uploads. Your original PDF stays untouched.")}</p></header>
     {phase === 'configure' ? <>
+      {!files.length?<button type="button" ref={colorRef} className="btn-ghost" onClick={onColor}>{locale==='de'?'PDF-Farben stattdessen ändern':locale==='es'?'Cambiar colores del PDF':'Transform PDF colors instead'}</button>:null}
       <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} pickerButtonRef={pickerRef} labels={{ limits: germanJpg ? 'PDF bis 50 MiB / 300 Seiten · 8192 Pixel pro Seite / 16 Millionen Pixel pro Bild · insgesamt 50 MiB Bilddateien · lokale Verarbeitung' : 'PDF up to 50 MiB / 300 pages · 8192 px per side / 16 million pixels per image · 50 MiB total encoded images · processed locally' }} />
       {selected ? <section className="panel" aria-label={germanJpg ? `${formatLabel}-Einstellungen` : "PDF image settings"}>
         <h2 className="panel-title">{germanJpg ? `Seiten und ${formatLabel}-Einstellungen auswählen` : "Choose pages and image settings"}</h2>

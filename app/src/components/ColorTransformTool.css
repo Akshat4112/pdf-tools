@@ -1,0 +1,4 @@
+.color-preview-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:1rem; }
+.color-preview-pair img { max-width:100%; width:100%; height:auto; border:1px solid #9ca3af; }
+.color-accept { display:flex; align-items:flex-start; margin:1rem 0; gap:.5rem; }
+.color-transform-tool fieldset { display:grid; gap:.6rem; }
