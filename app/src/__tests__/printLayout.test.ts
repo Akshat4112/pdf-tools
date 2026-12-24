@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { startPrintLayout } from '../tools/printLayoutFlow'
+import { describe, expect, it, vi } from 'vitest'
+import { PDFDocument } from 'pdf-lib'
+import * as pageCopyGuard from '../engines/pageCopyGuard'
+import { startPrintLayout, inspectPrintSource } from '../tools/printLayoutFlow'
 import { explicitSignatureFixture,indirectStreamLengthFixture } from './rewriteSafetyFixtures'
 import { openDocument } from '../engines/pdfjs'
 import { planPrintSheets, uprightMatrix, type PrintOptions, type PrintPage } from '../tools/printLayoutPlan'
@@ -102,5 +104,26 @@ describe('print source rewrite safety',()=>{
     for(const mode of [{...options,perSheet:2 as const},{...options,perSheet:2 as const,booklet:{binding:'left' as const,flip:'short' as const}}]){
       for(const [bytes,expected] of [[source,'cannot be safely rewritten'],[await explicitSignatureFixture(undefined,true),'digital signature indicator']] as const){const job=startPrintLayout({file:{displayName:'fixture.pdf',bytes},options:mode});await job.completion;expect(job.result).toBeUndefined();expect(job.error?.message).toContain(expected)}
     }
+  })
+})
+
+describe('print source page-copy admission',()=>{
+  it('uses the established graph guard for ordinary source inspection and both export modes',async()=>{
+    const source=await PDFDocument.create()
+    source.addPage([180,240]).drawText('FIRST',{x:30,y:100,size:12})
+    source.addPage([240,180]).drawText('SECOND',{x:30,y:100,size:12})
+    const bytes=await source.save(),original=bytes.slice(),file={displayName:'ordinary.pdf',bytes}
+    const guard=vi.spyOn(pageCopyGuard,'assertPageCopyGraph')
+    try{
+      expect(await inspectPrintSource(file,new AbortController().signal)).toHaveLength(2)
+      expect(guard).toHaveBeenCalledTimes(1);expect(guard.mock.calls[0][1]).toEqual([0,1])
+      for(const mode of [{...options,perSheet:2 as const},{...options,perSheet:2 as const,booklet:{binding:'left' as const,flip:'short' as const}}]){
+        const job=startPrintLayout({file,options:mode});await job.completion
+        expect(job.error).toBeUndefined();expect(job.result?.verified).toBe(true)
+      }
+      expect(guard).toHaveBeenCalledTimes(3)
+      expect(guard.mock.calls.every(([,indices])=>indices.length===2&&indices[0]===0&&indices[1]===1)).toBe(true)
+      expect(bytes).toEqual(original)
+    }finally{guard.mockRestore()}
   })
 })
