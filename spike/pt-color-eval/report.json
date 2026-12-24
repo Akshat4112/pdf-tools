@@ -1,0 +1,125 @@
+{
+  "scope": "synthetic image-only feasibility; not browser, preview, production, colorimetric or redaction validation",
+  "dpi": 144,
+  "modes": {
+    "gray": {
+      "outputBytes": 18971,
+      "independentPoppler": [
+        {
+          "page": 1,
+          "sizePoints": [
+            180.0,
+            120.0
+          ],
+          "inputRotation": 0,
+          "outputRotation": 0,
+          "pixels": [
+            360,
+            240
+          ],
+          "uniformSamples": 846,
+          "maxChannelDelta": 0,
+          "outputTextEmpty": true
+        },
+        {
+          "page": 2,
+          "sizePoints": [
+            140.0,
+            200.0
+          ],
+          "inputRotation": 90,
+          "outputRotation": 0,
+          "pixels": [
+            280,
+            400
+          ],
+          "uniformSamples": 1135,
+          "maxChannelDelta": 0,
+          "outputTextEmpty": true
+        },
+        {
+          "page": 3,
+          "sizePoints": [
+            140.0,
+            180.0
+          ],
+          "inputRotation": 270,
+          "outputRotation": 0,
+          "pixels": [
+            280,
+            360
+          ],
+          "uniformSamples": 967,
+          "maxChannelDelta": 1,
+          "outputTextEmpty": true
+        }
+      ]
+    },
+    "invert": {
+      "outputBytes": 18868,
+      "independentPoppler": [
+        {
+          "page": 1,
+          "sizePoints": [
+            180.0,
+            120.0
+          ],
+          "inputRotation": 0,
+          "outputRotation": 0,
+          "pixels": [
+            360,
+            240
+          ],
+          "uniformSamples": 846,
+          "maxChannelDelta": 0,
+          "outputTextEmpty": true
+        },
+        {
+          "page": 2,
+          "sizePoints": [
+            140.0,
+            200.0
+          ],
+          "inputRotation": 90,
+          "outputRotation": 0,
+          "pixels": [
+            280,
+            400
+          ],
+          "uniformSamples": 1135,
+          "maxChannelDelta": 1,
+          "outputTextEmpty": true
+        },
+        {
+          "page": 3,
+          "sizePoints": [
+            140.0,
+            180.0
+          ],
+          "inputRotation": 270,
+          "outputRotation": 0,
+          "pixels": [
+            280,
+            360
+          ],
+          "uniformSamples": 967,
+          "maxChannelDelta": 1,
+          "outputTextEmpty": true
+        }
+      ]
+    }
+  },
+  "cancelledWithoutResult": true,
+  "preflightRefusals": {
+    "oversize-page": "per-page pixel limit",
+    "total-pixels": "total pixel limit",
+    "page-count": "unsupported source"
+  },
+  "limits": {
+    "sourceBytes": 16777216,
+    "pages": 6,
+    "pixelsPerPage": 2000000,
+    "totalPixels": 6000000
+  },
+  "syntheticSourceBytesUnchanged": true
+}
