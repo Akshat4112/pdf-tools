@@ -1,4 +1,6 @@
-# PT-ADV-015: additional image inputs (local prototype only)
+# PT-ADV-015: additional image inputs (historical isolated prototype)
+
+This records the isolated qualification before proposed workspace integration. See the [separate static WebP workspace candidate](PT-ADV-015-static-webp-workspace.md) for the narrow opt-in proposal; the ordinary JPG/PNG picker and broader-format deferrals remain unchanged.
 
 This is test code, not an available feature. The app still accepts JPG and PNG
 for Images to PDF. The opt-in Chromium probe normalizes known synthetic inputs

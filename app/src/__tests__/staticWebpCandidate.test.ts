@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { inspectStaticWebp, normalizeStaticWebpBatch, WEBP_CANDIDATE_LIMITS } from '../engines/staticWebpCandidate'
+import { prepareStaticWebpWorkspace,webpSelectionIssue } from '../tools/staticWebpWorkspace'
+import { png } from './imageFixtures'
 
 function riff(...chunks: [string, Uint8Array][]): Uint8Array {
   const size = 12 + chunks.reduce((n, [, bytes]) => n + 8 + bytes.length + (bytes.length & 1), 0)
@@ -139,4 +141,46 @@ describe('static WebP candidate admission', () => {
       expect(canvas).not.toHaveBeenCalled()
     } finally { vi.unstubAllGlobals() }
   })
+})
+
+describe('explicit WebP workspace handoff',()=>{
+ it('refuses non-WebP selection and encoded limits before preparation',()=>{
+  expect(webpSelectionIssue([{name:'image.gif',size:50}])).toBe('format')
+  expect(webpSelectionIssue([{name:'image.tiff',size:50}])).toBe('format')
+  expect(webpSelectionIssue([{name:'image.webp',size:WEBP_CANDIDATE_LIMITS.maxFileBytes+1}])).toBe('limits')
+  expect(webpSelectionIssue([{name:'image.WEBP',size:50}])).toBeNull()
+ })
+ it('rechecks PNG dimensions and orientation and uses unique safe copy names',async()=>{
+  const data=Uint8Array.from(riff(['VP8L',frame(3,5)]))
+  const files=[new File([data],'same.webp'),new File([data],'same.webp')]
+  let payload=new Blob([Uint8Array.from(png(3,5))],{type:'image/png'})
+  const close=vi.fn()
+  vi.stubGlobal('createImageBitmap',vi.fn(async()=>({width:3,height:5,close})))
+  vi.stubGlobal('document',{createElement:()=>({width:0,height:0,getContext:()=>({drawImage:vi.fn()}),toBlob:(done:(blob:Blob)=>void)=>done(payload)})})
+  try{
+   const valid=await prepareStaticWebpWorkspace(files,new AbortController().signal)
+   expect(valid.map(f=>f.displayName)).toEqual(['1-same-from-webp.png','2-same-from-webp.png'])
+   expect(valid.every(f=>f.bytes.length===payload.size)).toBe(true)
+   payload=new Blob([Uint8Array.from(png(5,3))],{type:'image/png'})
+   await expect(prepareStaticWebpWorkspace(files,new AbortController().signal)).rejects.toMatchObject({reason:'decode'})
+   payload=new Blob([Uint8Array.from(png(3,5,6))],{type:'image/png'})
+   await expect(prepareStaticWebpWorkspace(files,new AbortController().signal)).rejects.toMatchObject({reason:'decode'})
+  }finally{vi.unstubAllGlobals()}
+ })
+ it('keeps a single native preparation in flight through cancellation and permits a fresh retry',async()=>{
+  const data=Uint8Array.from(riff(['VP8L',frame(3,5)])),files=[new File([data],'ordinary.webp')]
+  const ctrl=new AbortController(),close=vi.fn()
+  let started!:()=>void,release!:()=>void
+  const entered=new Promise<void>(r=>{started=r}),gate=new Promise<void>(r=>{release=r})
+  const bitmap=vi.fn(async()=>{started();await gate;return {width:3,height:5,close}})
+  vi.stubGlobal('createImageBitmap',bitmap)
+  vi.stubGlobal('document',{createElement:()=>({width:0,height:0,getContext:()=>({drawImage:vi.fn()}),toBlob:(done:(blob:Blob)=>void)=>done(new Blob([Uint8Array.from(png(3,5))],{type:'image/png'}))})})
+  try{
+   const first=prepareStaticWebpWorkspace(files,ctrl.signal);await entered;ctrl.abort()
+   await expect(prepareStaticWebpWorkspace(files,new AbortController().signal)).rejects.toMatchObject({reason:'decode'})
+   release();await expect(first).rejects.toMatchObject({reason:'cancelled'});expect(close).toHaveBeenCalledTimes(1)
+   const result=await prepareStaticWebpWorkspace(files,new AbortController().signal)
+   expect(result).toHaveLength(1);expect(bitmap).toHaveBeenCalledTimes(2);expect(close).toHaveBeenCalledTimes(2)
+  }finally{release();vi.unstubAllGlobals()}
+ })
 })
