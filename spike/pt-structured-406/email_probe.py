@@ -1,5 +1,7 @@
 """Synthetic offline email feasibility evidence; never invoke on mailbox data."""
 import json
+import os
+from pathlib import Path
 import re
 from collections import Counter
 from email import policy
@@ -23,6 +25,9 @@ def synthetic(kind):
     if kind == "attachment":
         msg.add_attachment(b"SYNTHETIC_ATTACHMENT_ONLY", maintype="application", subtype="octet-stream", filename="not-rendered.bin")
         msg.set_boundary("synthetic-boundary")
+    elif kind == "selected-attachment":
+        msg.add_attachment(b"SYNTHETIC_SELECTED_ATTACHMENT_BODY", maintype="text", subtype="plain", filename="note.txt", cte="base64")
+        msg.set_boundary("synthetic-selected-boundary")
     elif kind == "html":
         msg.set_content('<p>HTML</p><img src="https://example.invalid/remote.png">', subtype="html")
     elif kind == "alternate":
@@ -163,10 +168,41 @@ def inspect(raw):
         return {"status": "malformed-message"}
 
 
+def selected_attachment_proof(confirmed):
+    """Fixed internally built multipart specimen only. Represent the explicitly
+    selected inert filename/declared type, never read attachment payload bytes."""
+    if confirmed is not True:
+        return {"status": "attachment-label-not-confirmed"}
+    raw = synthetic("selected-attachment")
+    if len(raw) > LIMIT:
+        return {"status": "limit"}
+    msg = BytesParser(policy=policy.default.clone(raise_on_defect=True)).parsebytes(raw)
+    plain = inspect(synthetic("plain"))
+    parts = list(msg.iter_parts())
+    if (msg.get_content_type() != "multipart/mixed" or len(parts) != 2 or msg.defects
+            or any(str(msg[h]) != plain["metadata"][h] for h in HEADERS)):
+        return {"status": "unsupported-selected-attachment"}
+    body, attachment = parts
+    if (body.get_content_type() != "text/plain" or body.get_payload(decode=False).splitlines() != plain["body"]
+            or attachment.get_content_disposition() != "attachment" or attachment.get_filename() != "note.txt"
+            or attachment.get_content_type() != "text/plain" or attachment.is_multipart()):
+        return {"status": "unsupported-selected-attachment"}
+    return {"status": "eligible-synthetic-attachment-label", "metadata": plain["metadata"], "body": plain["body"],
+            "attachments": 1, "selectedLabel": "note.txt", "declaredType": "text/plain", "contentIncluded": False}
+
+
 if __name__ == "__main__":
     # No path, network input, access to email or attachment traversal accepted.
     kinds = ("plain", "attachment", "html", "alternate", "duplicate", "oversize",
              "mime-name", "mime-name-encoded", "filename", "duplicate-content-type",
              "duplicate-cte", "duplicate-mime", "encoded-subject", "folded-subject",
              "malformed-header", "bad-date", "wrong-weekday", "unknown-zone", "bad-address")
-    print(json.dumps({kind: inspect(synthetic(kind)) for kind in kinds}, indent=2))
+    result = {kind: inspect(synthetic(kind)) for kind in kinds}
+    result["selected"] = selected_attachment_proof(True)
+    result["unselected"] = selected_attachment_proof(False)
+    receipt_dir = os.environ.get("PDF_STRUCTURED_PROOF_DIR")
+    if receipt_dir and os.environ.get("PDF_TOOLS_STRUCTURED_RESEARCH") == "1":
+        # Only the project-built source receipt, never arbitrary email bytes.
+        target = Path(receipt_dir) / "selected-source.eml"
+        target.write_bytes(synthetic("selected-attachment"))
+    print(json.dumps(result, indent=2))
