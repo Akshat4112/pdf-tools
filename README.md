@@ -12,16 +12,16 @@
 Free, open-source tools for working with PDFs in your browser.<br>
 Merge, split, organize and convert documents without uploading them to a conversion server.
 
-**[Launch PDF Tools →](https://akshat4112.github.io/pdf-tools/)**
+**[Launch PDF Tools →](https://mypdfplace.de/)**
 
-[English](https://akshat4112.github.io/pdf-tools/) · [Deutsch](https://akshat4112.github.io/pdf-tools/de/) · [User guides](https://akshat4112.github.io/pdf-tools/guides/) · [Help](https://akshat4112.github.io/pdf-tools/help/) · [Privacy](https://akshat4112.github.io/pdf-tools/privacy/)
+[English](https://mypdfplace.de/) · [Deutsch](https://mypdfplace.de/de/) · [User guides](https://mypdfplace.de/guides/) · [Help](https://mypdfplace.de/help/) · [Privacy](https://mypdfplace.de/privacy/)
 
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Build and tests](https://github.com/Akshat4112/pdf-tools/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Akshat4112/pdf-tools/actions/workflows/checks.yml)
 [![Browser tests](https://github.com/Akshat4112/pdf-tools/actions/workflows/compatibility.yml/badge.svg?branch=main)](https://github.com/Akshat4112/pdf-tools/actions/workflows/compatibility.yml)
 [![Startup performance](https://github.com/Akshat4112/pdf-tools/actions/workflows/performance.yml/badge.svg?branch=main)](https://github.com/Akshat4112/pdf-tools/actions/workflows/performance.yml)
 
-[![PDF Tools project artwork](app/public/brand/social-card.png)](https://akshat4112.github.io/pdf-tools/)
+[![PDF Tools project artwork](app/public/brand/social-card.png)](https://mypdfplace.de/)
 
 <sub>Project artwork. Explore the live application to see the actual interface.</sub>
 
@@ -37,49 +37,49 @@ PDF Tools creates new output files rather than modifying your originals. Browser
 
 ## Available tools
 
-The tools listed here are implemented in the [tool registry](app/src/registry.ts). The [live catalog](https://akshat4112.github.io/pdf-tools/#tool-catalog) shows the current deployment.
+The tools listed here are implemented in the [tool registry](app/src/registry.ts). The [live catalog](https://mypdfplace.de/#tool-catalog) shows the current deployment.
 
 ### Organize and manage
 
 | Tool | What it does |
 | :--- | :--- |
-| [Merge PDF](https://akshat4112.github.io/pdf-tools/merge/) | Combine PDFs in your chosen order. |
-| [Split PDF](https://akshat4112.github.io/pdf-tools/split/) | Split by ranges, every N pages or individual pages; download a ZIP. |
-| [Rotate PDF](https://akshat4112.github.io/pdf-tools/rotate/) | Rotate selected or all pages in 90° steps. |
-| [Delete pages](https://akshat4112.github.io/pdf-tools/delete-pages/) | Remove selected pages into a new PDF. |
-| [Extract pages](https://akshat4112.github.io/pdf-tools/extract-pages/) | Create a PDF from selected pages in your chosen order. |
-| [Fill PDF Forms](https://akshat4112.github.io/pdf-tools/fill-forms/) | Fill supported fields and download an interactive copy, or explicitly flatten supported form and markup appearances into a new copy. |
-| [Resize PDF Pages](https://akshat4112.github.io/pdf-tools/resize-pages/) | Resize pages, add margins or insert a blank page. |
-| [Crop PDF](https://akshat4112.github.io/pdf-tools/crop/) | Hide visible page margins in a new copy. Hidden content remains recoverable. |
-| [Edit PDF](https://akshat4112.github.io/pdf-tools/edit-pdf/) | Add visible text, images and flattened marks, then review and download a local PDF copy. |
-| [Sign PDF visually](https://akshat4112.github.io/pdf-tools/sign-pdf/) | Place typed, drawn or uploaded signature images on an unsigned copy. No certificate signing. |
-| [Compress PDF](https://akshat4112.github.io/pdf-tools/compress/) | Compare actual sizes. Preserve mode returns the original if the candidate is not smaller; image-only mode can remove selectable text and interactive features. |
-| [Organize PDF](https://akshat4112.github.io/pdf-tools/organize/) | Reorder, duplicate, rotate and delete pages, with undo. |
-| [Pages per Sheet](https://akshat4112.github.io/pdf-tools/print-layout/) | Fit multiple input pages onto each printable output sheet. |
+| [Merge PDF](https://mypdfplace.de/merge/) | Combine PDFs in your chosen order. |
+| [Split PDF](https://mypdfplace.de/split/) | Split by ranges, every N pages or individual pages; download a ZIP. |
+| [Rotate PDF](https://mypdfplace.de/rotate/) | Rotate selected or all pages in 90° steps. |
+| [Delete pages](https://mypdfplace.de/delete-pages/) | Remove selected pages into a new PDF. |
+| [Extract pages](https://mypdfplace.de/extract-pages/) | Create a PDF from selected pages in your chosen order. |
+| [Fill PDF Forms](https://mypdfplace.de/fill-forms/) | Fill supported fields and download an interactive copy, or explicitly flatten supported form and markup appearances into a new copy. |
+| [Resize PDF Pages](https://mypdfplace.de/resize-pages/) | Resize pages, add margins or insert a blank page. |
+| [Crop PDF](https://mypdfplace.de/crop/) | Hide visible page margins in a new copy. Hidden content remains recoverable. |
+| [Edit PDF](https://mypdfplace.de/edit-pdf/) | Add visible text, images and flattened marks, then review and download a local PDF copy. |
+| [Sign PDF visually](https://mypdfplace.de/sign-pdf/) | Place typed, drawn or uploaded signature images on an unsigned copy. No certificate signing. |
+| [Compress PDF](https://mypdfplace.de/compress/) | Compare actual sizes. Preserve mode returns the original if the candidate is not smaller; image-only mode can remove selectable text and interactive features. |
+| [Organize PDF](https://mypdfplace.de/organize/) | Reorder, duplicate, rotate and delete pages, with undo. |
+| [Pages per Sheet](https://mypdfplace.de/print-layout/) | Fit multiple input pages onto each printable output sheet. |
 
 ### Convert and export
 
 | Tool | What it does |
 | :--- | :--- |
-| [JPG/PNG to PDF](https://akshat4112.github.io/pdf-tools/images-to-pdf/) | Turn images into a PDF with page-size, fit and margin controls. |
-| [PDF to JPG](https://akshat4112.github.io/pdf-tools/pdf-to-jpg/) | Render selected pages as JPG images or a ZIP. |
-| [PDF to PNG](https://akshat4112.github.io/pdf-tools/pdf-to-png/) | Render selected pages as PNG images with background options. |
-| [PDF to text](https://akshat4112.github.io/pdf-tools/pdf-to-text/) | Export the existing text layer as UTF-8 text. |
-| [Extract Original Images](https://akshat4112.github.io/pdf-tools/extract-images/) | Export supported embedded JPEGs rather than rendered page images. |
+| [JPG/PNG to PDF](https://mypdfplace.de/images-to-pdf/) | Turn images into a PDF with page-size, fit and margin controls. |
+| [PDF to JPG](https://mypdfplace.de/pdf-to-jpg/) | Render selected pages as JPG images or a ZIP. |
+| [PDF to PNG](https://mypdfplace.de/pdf-to-png/) | Render selected pages as PNG images with background options. |
+| [PDF to text](https://mypdfplace.de/pdf-to-text/) | Export the existing text layer as UTF-8 text. |
+| [Extract Original Images](https://mypdfplace.de/extract-images/) | Export supported embedded JPEGs rather than rendered page images. |
 
 ### Enhance, read and inspect
 
 | Tool | What it does |
 | :--- | :--- |
-| [Page numbers](https://akshat4112.github.io/pdf-tools/page-numbers/) | Add page numbers with position and starting-number controls. |
-| [Text watermark](https://akshat4112.github.io/pdf-tools/watermark/) | Add text with position, opacity and page-selection controls. |
-| [PDF reader](https://akshat4112.github.io/pdf-tools/reader/) | Navigate, zoom, search existing text, copy and print. Edit supported bookmarks and links in a new copy. |
-| [Document information](https://akshat4112.github.io/pdf-tools/doc-info/) | Inspect metadata and page dimensions. Remove selected standard fields or the document-level XMP packet in an eligible copy; this is not sanitization. |
-| [Compare PDFs](https://akshat4112.github.io/pdf-tools/compare-pdfs/) | Compare rendered previews side by side by page number. It does not align moved pages or detect metadata-only changes. |
+| [Page numbers](https://mypdfplace.de/page-numbers/) | Add page numbers with position and starting-number controls. |
+| [Text watermark](https://mypdfplace.de/watermark/) | Add text with position, opacity and page-selection controls. |
+| [PDF reader](https://mypdfplace.de/reader/) | Navigate, zoom, search existing text, copy and print. Edit supported bookmarks and links in a new copy. |
+| [Document information](https://mypdfplace.de/doc-info/) | Inspect metadata and page dimensions. Remove selected standard fields or the document-level XMP packet in an eligible copy; this is not sanitization. |
+| [Compare PDFs](https://mypdfplace.de/compare-pdfs/) | Compare rendered previews side by side by page number. It does not align moved pages or detect metadata-only changes. |
 
 Choose a tool, select your files, configure the operation, and download the result. Use **Clear files** or **Start over** to clear the workspace.
 
-[Browse all tools →](https://akshat4112.github.io/pdf-tools/#tool-catalog)
+[Browse all tools →](https://mypdfplace.de/#tool-catalog)
 
 ## Privacy and security
 
@@ -100,7 +100,7 @@ Selected documents, filenames, previews, extracted text and generated results ar
 
 Clearing a workspace releases application-managed state and resources. It is not secure memory erasure and does not remove original or downloaded files, clipboard contents or printed copies. Reader protections do not sanitize exported PDFs for other viewers.
 
-**Inspect the evidence:** [Privacy notice](https://akshat4112.github.io/pdf-tools/privacy/) · [Trust and evidence](https://akshat4112.github.io/pdf-tools/trust/) · [Data lifecycle](docs/product/PT-PD-003-data-lifecycle.md) · [Local-processing audit](docs/security/PT-SEC-002-local-processing-audit.md) · [Rendering protections](docs/security/PT-SEC-001-rendering-and-filenames.md) · [Security reporting](SECURITY.md)
+**Inspect the evidence:** [Privacy notice](https://mypdfplace.de/privacy/) · [Trust and evidence](https://mypdfplace.de/trust/) · [Data lifecycle](docs/product/PT-PD-003-data-lifecycle.md) · [Local-processing audit](docs/security/PT-SEC-002-local-processing-audit.md) · [Rendering protections](docs/security/PT-SEC-001-rendering-and-filenames.md) · [Security reporting](SECURITY.md)
 
 ## Browser support and known limitations
 
@@ -111,7 +111,7 @@ Automated compatibility checks cover Chromium, Firefox and Linux WebKit engines,
 - **Document fidelity:** modified copies may lose forms, bookmarks, annotations, accessibility tags or signatures. Document indicators do not validate certificate chains or signatures. Deleting pages or covering content is not secure redaction.
 - **Not shipped:** password protection and unlocking, OCR, redaction, Office conversion and certificate signing.
 
-See the [full limitations](https://akshat4112.github.io/pdf-tools/limitations/) and [help](https://akshat4112.github.io/pdf-tools/help/) before processing important documents.
+See the [full limitations](https://mypdfplace.de/limitations/) and [help](https://mypdfplace.de/help/) before processing important documents.
 
 ## Run locally
 
@@ -200,7 +200,7 @@ Thanks to the open-source communities behind React, TypeScript, Vite, PDF.js, pd
 
 <div align="center">
 
-[Launch PDF Tools](https://akshat4112.github.io/pdf-tools/) · [Documentation](https://akshat4112.github.io/pdf-tools/guides/) · [GitHub](https://github.com/Akshat4112/pdf-tools)
+[Launch PDF Tools](https://mypdfplace.de/) · [Documentation](https://mypdfplace.de/guides/) · [GitHub](https://github.com/Akshat4112/pdf-tools)
 
 <sub>Free PDF tools. On your device.</sub>
 

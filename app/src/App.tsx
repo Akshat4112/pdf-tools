@@ -42,13 +42,13 @@ function App() {
     return (
       <div className="shell">
         <SiteHeader key="/de/" />
-        <Suspense fallback={<main id="main-content" className="tool-workspace category-hub"><p lang="de">PDF-Werkzeuge werden geladen …</p></main>}><GermanCatalogPage /></Suspense>
+        <main tabIndex={-1} id="main-content" className="tool-workspace category-hub"><Suspense fallback={<p lang="de">PDF-Werkzeuge werden geladen …</p>}><GermanCatalogPage /></Suspense></main>
       </div>
     )
   }
 
   if (route.name === 'catalog' && route.locale === 'es') return <div className="shell">
-    <SiteHeader key="/es/" /><Suspense fallback={<main id="main-content">Cargando las herramientas PDF…</main>}><SpanishCatalogPage /></Suspense>
+    <SiteHeader key="/es/" /><main tabIndex={-1} id="main-content" className="tool-workspace category-hub"><Suspense fallback={<p lang="es">Cargando las herramientas PDF…</p>}><SpanishCatalogPage /></Suspense></main>
   </div>
 
   const activeTool = route.name !== 'catalog' && route.name !== 'not-found' ? toolByRoute(route.path) : undefined

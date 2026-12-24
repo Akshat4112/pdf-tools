@@ -9,6 +9,8 @@ on:
       - '.github/workflows/local-batch-workflow-probe.yml'
       - 'app/research/batch-workflow/**'
       - 'app/vitest.batch-workflow.config.ts'
+      - 'app/src/tools/localBatchPlan.ts'
+      - 'app/src/tools/localBatchRecipe.ts'
       - 'app/src/tools/cropFlow.ts'
       - 'app/src/tools/cropPlan.ts'
       - 'app/src/tools/compressFlow.ts'
@@ -38,6 +40,8 @@ on:
       - '.github/workflows/local-batch-workflow-probe.yml'
       - 'app/research/batch-workflow/**'
       - 'app/vitest.batch-workflow.config.ts'
+      - 'app/src/tools/localBatchPlan.ts'
+      - 'app/src/tools/localBatchRecipe.ts'
       - 'app/src/tools/cropFlow.ts'
       - 'app/src/tools/cropPlan.ts'
       - 'app/src/tools/compressFlow.ts'
@@ -124,7 +128,7 @@ jobs:
             test -f dist/.vite/manifest.json
             test -f dist/sitemap.xml
             if grep -F 'batch-workflow' dist/.vite/manifest.json dist/sitemap.xml; then exit 1; else test "$?" -eq 1; fi
-            for marker in 'Local-only synthetic batch workflow research harness' 'Unsupported preset. Use only bounded crop margins and content-preserving compression.' 'Default crop then preserve-compress recipe validated.'; do
+            for marker in 'Local-only synthetic batch workflow research harness' 'Default crop then preserve-compress recipe validated.'; do
               if grep -R -F -l --include='*.html' --include='*.js' "$marker" dist; then exit 1; else test "$?" -eq 1; fi
             done
           }

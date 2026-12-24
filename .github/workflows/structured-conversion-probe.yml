@@ -93,4 +93,18 @@ jobs:
           if grep -R -F -l --include='*.js' --include='*.html' 'Attachments: 0 (plain fixture only)' dist; then exit 1; else test "$?" -eq 1; fi
           if grep -R -F -l --include='*.js' --include='*.html' 'SYNTHETIC_ATTACHMENT_ONLY' dist; then exit 1; else test "$?" -eq 1; fi
           test -f dist/.vite/manifest.json
-          if grep -E 'structured-conversions|structuredProbe|markdownProbe|pt-structured-406' dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
+          if grep -R -F -l --include='*.js' --include='*.html' 'Attachment content omitted; no file embedded.' dist; then exit 1; else test "$?" -eq 1; fi
+          if grep -E 'structured-conversions|structuredProbe|markdownProbe|taggedMarkdownProof|pt-structured-406' dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
+      - name: Also exclude fixed proof from legacy production
+        working-directory: app
+        env:
+          PDF_TOOLS_CUSTOM_DOMAIN: '0'
+        run: |
+          npm run build
+          test ! -e dist/research
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -R -F -l --include='*.js' --include='*.html' 'Attachments: 0 (plain fixture only)' dist; then exit 1; else test "$?" -eq 1; fi
+          if grep -R -F -l --include='*.js' --include='*.html' 'Attachment content omitted; no file embedded.' dist; then exit 1; else test "$?" -eq 1; fi
+          if grep -R -F -l --include='*.js' --include='*.html' 'SYNTHETIC_ATTACHMENT_ONLY' dist; then exit 1; else test "$?" -eq 1; fi
+          if grep -E 'structured-conversions|structuredProbe|markdownProbe|taggedMarkdownProof|pt-structured-406' dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
