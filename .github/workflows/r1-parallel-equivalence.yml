@@ -1,0 +1,113 @@
+name: R1 parallel project equivalence (draft proof)
+
+# One draft-only comparison with the unchanged serial checks.yml gate. This
+# evidence workflow does not replace required checks or trigger on main pushes.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/r1-parallel-equivalence.yml'
+      - 'scripts/verify_r1_project_equivalence.mjs'
+      - 'scripts/test_r1_project_equivalence.mjs'
+      - 'docs/testing/PT-OPS-r1-project-equivalence.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r1-project-equivalence-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  project-proof:
+    name: R1 equivalent (${{ matrix.mode }})
+    if: github.event.pull_request.draft == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        mode: ['--serial-reference', desktop-chromium, mobile-chromium]
+    # Each matrix mode emits only disjoint, nonempty output keys. The aggregate
+    # rejects absent outputs (including a cancelled/failed or skipped mode).
+    outputs:
+      reference_desktop: ${{ steps.result.outputs.reference_desktop }}
+      reference_mobile: ${{ steps.result.outputs.reference_mobile }}
+      reference_selection: ${{ steps.result.outputs.reference_selection }}
+      project_desktop: ${{ steps.result.outputs.project_desktop }}
+      project_mobile: ${{ steps.result.outputs.project_mobile }}
+      desktop_selection: ${{ steps.result.outputs.desktop_selection }}
+      mobile_selection: ${{ steps.result.outputs.mobile_selection }}
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Test proof verifier (missing, duplicate, skipped and failed cases)
+        run: node --test ../scripts/test_r1_project_equivalence.mjs
+      - run: node ../scripts/check_supply_chain.mjs --self-test --write-notices
+      - run: npm run build
+      - name: Verify the bundled Chromium matches Playwright
+        run: node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+      - name: Install independent output readers (same as serial gate)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv qpdf unzip
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/r1-pdf-reader"
+          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -c 'import ssl'
+          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0 Pillow==13.0.0
+          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -c 'import pymupdf, PIL; print(pymupdf.VersionBind, PIL.__version__)'
+          qpdf --version
+          command -v unzip
+          printf '%s\n' "$RUNNER_TEMP/r1-pdf-reader/bin" >> "$GITHUB_PATH"
+      - name: Prepare the same exact-build receipt without enabling the dedicated canary
+        run: node ../scripts/write-release-canary-manifest.mjs dist "$GITHUB_SHA"
+      - name: Verify test membership and run serial reference or selected project
+        id: result
+        env:
+          R1_MODE: ${{ matrix.mode }}
+        run: node ../scripts/verify_r1_project_equivalence.mjs "$R1_MODE"
+
+  proof-gate:
+    name: R1 separate project proof (exact serial parity required)
+    runs-on: ubuntu-24.04
+    needs: [project-proof]
+    if: always()
+    steps:
+      - name: Fail closed unless all three modes pass and exact per-ID outcomes match
+        shell: bash
+        env:
+          MATRIX_RESULT: ${{ needs.project-proof.result }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+          REFERENCE_DESKTOP: ${{ needs.project-proof.outputs.reference_desktop }}
+          REFERENCE_MOBILE: ${{ needs.project-proof.outputs.reference_mobile }}
+          REFERENCE_SELECTION: ${{ needs.project-proof.outputs.reference_selection }}
+          PROJECT_DESKTOP: ${{ needs.project-proof.outputs.project_desktop }}
+          PROJECT_MOBILE: ${{ needs.project-proof.outputs.project_mobile }}
+          DESKTOP_SELECTION: ${{ needs.project-proof.outputs.desktop_selection }}
+          MOBILE_SELECTION: ${{ needs.project-proof.outputs.mobile_selection }}
+        run: |
+          set -euo pipefail
+          test "$IS_DRAFT" = true
+          test "$MATRIX_RESULT" = success
+          for digest in "$REFERENCE_DESKTOP" "$REFERENCE_MOBILE" "$REFERENCE_SELECTION" "$PROJECT_DESKTOP" "$PROJECT_MOBILE" "$DESKTOP_SELECTION" "$MOBILE_SELECTION"; do
+            [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+          done
+          test "$REFERENCE_DESKTOP" = "$PROJECT_DESKTOP"
+          test "$REFERENCE_MOBILE" = "$PROJECT_MOBILE"
+          test "$REFERENCE_SELECTION" = "$DESKTOP_SELECTION"
+          test "$REFERENCE_SELECTION" = "$MOBILE_SELECTION"
+          echo 'Both project outcome digests match the serial reference (exact per-ID pass/skip parity).'
