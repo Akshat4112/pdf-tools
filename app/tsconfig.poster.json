@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.test.json","include":["playwright.poster.config.ts","vite.poster.config.ts","prototypes/poster-tiling"]}
