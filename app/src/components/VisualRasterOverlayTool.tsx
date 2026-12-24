@@ -58,7 +58,9 @@ export default function VisualRasterOverlayTool({onBack,onExit}:{onBack():void;o
      if(!element||preview.current!==owner||controller.signal.aborted)return
      const initial=p.getViewport({scale:1}),viewport=p.getViewport({scale:Math.min(1,640/Math.max(initial.width,initial.height))})
      element.width=Math.ceil(viewport.width);element.height=Math.ceil(viewport.height)
-     const context=element.getContext('2d');if(!context)throw new Error('Canvas unavailable')
+     // The rendered review canvas is also sampled for visible pixel readback.
+     // Request the readback-oriented context on its first creation.
+     const context=element.getContext('2d',{willReadFrequently:true});if(!context)throw new Error('Canvas unavailable')
      const render=p.render({canvas:element,canvasContext:context,viewport,background:'#fff'});cancelRender=render.cancel?.bind(render)
      await render.promise
      if(controller.signal.aborted)return
