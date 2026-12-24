@@ -29,6 +29,68 @@ def labels(page, index):
     assert not page.get_images(full=True), 'Unexpected raster image instead of vector/text content'
 
 
+
+def verify_orientation_suggestions(directory):
+    # The independent expected label table is not read by the suggestion engine.
+    expected = {
+        'metadata': ([0, 90, 180, 270], [0, 270, 180, 90]),
+        'content': ([0, 0, 0, 90], [90, 180, 270, 0]),
+    }
+    truth = ['Daily garden notes', 'Water the small plants', 'Bring the blue basket']
+    decisions = json.loads((directory / 'orientation-supported.json').read_text())
+    support, already_upright, corrected_nonzero = 0, 0, 0
+    for name, (source_rotations, deltas) in expected.items():
+        assert decisions[name] == [{'delta':d, 'reason':'supported-text-baselines', 'substantialLines':3} for d in deltas]
+        with fitz.open(directory / f'orientation-{name}-source.pdf') as source, fitz.open(directory / f'orientation-{name}-upright.pdf') as upright, fitz.open(directory / f'orientation-{name}-corrected.pdf') as corrected:
+            assert len(source) == len(upright) == len(corrected) == 4
+            assert [page.rotation for page in source] == source_rotations
+            assert [page.rotation for page in corrected] == [(r+d)%360 for r,d in zip(source_rotations,deltas)]
+            for i, (src, ref, out) in enumerate(zip(source,upright,corrected)):
+                assert ref.rotation == 0 and src.rect == ref.rect == out.rect == fitz.Rect(0,0,180,180)
+                assert src.get_text().splitlines() == ref.get_text().splitlines() == out.get_text().splitlines() == truth
+                assert not src.get_images(full=True) and not ref.get_images(full=True) and not out.get_images(full=True)
+                assert src.read_contents() == out.read_contents(), 'Review correction altered page instructions'
+                baseline, actual = render(ref), render(out)
+                difference(baseline,actual,exact=True)
+                source_difference = ImageChops.difference(render(src),baseline).getbbox()
+                if deltas[i] == 0:
+                    assert source_difference is None
+                    already_upright += 1
+                else:
+                    assert source_difference is not None, 'Expected visibly rotated source'
+                    corrected_nonzero += 1
+                support += 1
+    control_reasons = {
+        'controls': ['image-bearing','image-bearing','no-text','unsupported-text','conflicting-text','unsupported-text','low-signal','image-bearing'],
+        'extra-controls': ['unsupported-text','unsupported-text'],
+    }
+    abstentions, raster_only, raster_and_text, declared_invisible = 0, 0, 0, 0
+    for name, reasons in control_reasons.items():
+        decision = json.loads((directory / f'orientation-{name}.json').read_text())
+        assert decision == [{'delta':None,'reason':reason,'substantialLines':0} for reason in reasons]
+        with fitz.open(directory / f'orientation-{name}-source.pdf') as source, fitz.open(directory / f'orientation-{name}-corrected.pdf') as unchanged:
+            assert len(source) == len(unchanged) == len(reasons)
+            if name == 'controls': assert [p.rotation for p in source] == [90,270,90,0,0,0,180,0]
+            for i, (src,out) in enumerate(zip(source,unchanged)):
+                assert src.rotation == out.rotation and src.rect == out.rect
+                assert src.get_text() == out.get_text() and src.read_contents() == out.read_contents()
+                image = render(src)
+                difference(image,render(out),exact=True)
+                if name == 'controls' and i in (0,1):
+                    assert len(src.get_images(full=True)) == len(out.get_images(full=True)) == 1 and not src.get_text().strip()
+                    assert image.getextrema() != ((255,255),(255,255),(255,255))
+                    raster_only += 1
+                if name == 'controls' and i == 7:
+                    assert len(src.get_images(full=True)) == len(out.get_images(full=True)) == 1 and src.get_text().strip()
+                    raster_and_text += 1
+                if name == 'controls' and i == 2:
+                    assert not src.get_text().strip() and not src.get_images(full=True) and image.getextrema() == ((255,255),(255,255),(255,255))
+                if name == 'extra-controls' and i == 1:
+                    assert src.get_text().strip() and b'3 Tr' in src.read_contents() and image.getextrema() == ((255,255),(255,255),(255,255))
+                    declared_invisible += 1
+                abstentions += 1
+    return {'supported_synthetic_pages':support,'already_upright_noop':already_upright,'nonzero_reviewed_corrections':corrected_nonzero,'exact_corrected_reference_renders':support,'exact_unchanged_control_renders':abstentions,'image_only_abstentions':raster_only,'image_and_text_abstentions':raster_and_text,'explicit_invisible_text_abstentions':declared_invisible,'metadata_deltas':expected['metadata'][1],'content_deltas':expected['content'][1],'no_ocr_or_general_accuracy_claim':True}
+
 def verify(directory):
     result = {}
     with fitz.open(directory / 'source.pdf') as source:
@@ -86,6 +148,7 @@ def verify(directory):
                 y += image.height
             assert y == combined.height
             result['stitch'] = {'size_points':[144,552], 'exact_source_regions':5, 'text_order_preserved':True, 'raster_images':0}
+    result['supported_text_direction'] = verify_orientation_suggestions(directory)
     return result
 
 
