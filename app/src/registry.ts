@@ -250,9 +250,9 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
   {
     id: 'compare-pdfs', featureId: 'GH-357', title: 'Compare PDFs',
-    description: 'Compare two PDFs side by side and find visible page changes in your browser.',
-    acceptedInputs: ['pdf'], outputKind: 'view', engines: ['pdfjs'],
-    readOnly: true, route: '/compare-pdfs', category: 'view', implemented: true,
+    description: 'Compare visible PDF changes side by side or create an optional image-only aligned overlay in your browser.',
+    acceptedInputs: ['pdf'], outputKind: 'pdf', engines: ['pdfjs', 'pdflib'],
+    readOnly: false, route: '/compare-pdfs', category: 'view', implemented: true,
   },
   {
     id: 'compress', featureId: 'PT-FT-027', title: 'Compress PDF',

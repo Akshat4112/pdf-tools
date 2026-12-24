@@ -1,0 +1,7 @@
+.raster-overlay-tool .raster-overlay-check { display:flex; align-items:flex-start; gap:.5rem; overflow-wrap:anywhere; }
+.raster-overlay-tool .raster-overlay-field { display:block; margin-block:.6rem; }
+.raster-overlay-tool input[type=file] { display:block; width:100%; max-width:100%; margin-block:.3rem; }
+.raster-overlay-tool .raster-overlay-settings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.8rem; }
+.raster-overlay-settings label { min-width:0; display:grid; gap:.25rem; }
+.raster-overlay-settings input,.raster-overlay-settings select { max-width:100%; }
+.raster-overlay-canvas { display:block; max-width:100%; height:auto; border:1px solid currentColor; }

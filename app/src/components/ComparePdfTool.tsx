@@ -124,14 +124,18 @@ function ComparisonProgress({ progress, cancel }: { progress: { done: number; to
 }
 
 const SelectableTextCompareTool = lazy(() => import('./SelectableTextCompareTool'))
+const VisualRasterOverlayTool = lazy(() => import('./VisualRasterOverlayTool'))
 
 export default function ComparePdfTool({ onExit }: { onExit(): void }) {
-  const [textMode, setTextMode] = useState(false)
+  const [mode, setMode] = useState<'visual'|'text'|'overlay'>('visual')
   const [returned, setReturned] = useState(false)
-  return textMode ? <Suspense fallback={<p role="status">Opening selectable-text comparison…</p>}><SelectableTextCompareTool onBack={() => {setReturned(true);setTextMode(false)}} onExit={onExit} /></Suspense> : <VisualCompareTool onExit={onExit} onText={() => setTextMode(true)} returned={returned} />
+  const onBack=()=>{setReturned(true);setMode('visual')}
+  if(mode==='text')return <Suspense fallback={<p role="status">Opening selectable-text comparison…</p>}><SelectableTextCompareTool onBack={onBack} onExit={onExit}/></Suspense>
+  if(mode==='overlay')return <Suspense fallback={<p role="status">Opening image-only visual overlay…</p>}><VisualRasterOverlayTool onBack={onBack} onExit={onExit}/></Suspense>
+  return <VisualCompareTool onExit={onExit} onText={()=>setMode('text')} onOverlay={()=>setMode('overlay')} returned={returned}/>
 }
 
-function VisualCompareTool({ onExit, onText, returned }: { onExit(): void; onText(): void; returned:boolean }) {
+function VisualCompareTool({ onExit, onText, onOverlay, returned }: { onExit(): void; onText(): void; onOverlay():void; returned:boolean }) {
   const [original, setOriginal] = useState<File | null>(null)
   const [revised, setRevised] = useState<File | null>(null)
   const [selectionVersion, setSelectionVersion] = useState(0)
@@ -216,7 +220,7 @@ function VisualCompareTool({ onExit, onText, returned }: { onExit(): void; onTex
     {!running && !result && <form className="panel" onSubmit={run}>
       <h2 className="panel-title">Choose two PDFs</h2>
       <p>Up to 25 MiB and 40 pages per file. Use unlocked PDFs.</p>
-      <button className="btn-ghost" type="button" onClick={onText}>Switch to selectable-text comparison (clears selected files)</button>
+      <div className="panel-actions"><button className="btn-ghost" type="button" onClick={onText}>Switch to selectable-text comparison (clears selected files)</button><button className="btn-ghost" type="button" onClick={onOverlay}>Create visual overlay (image-only; clears selected files)</button></div>
       <div className="compare-pdf-grid">
         <CompareFileInput key={`original-${selectionVersion}`} buttonRef={originalButton} label="Choose original PDF" file={original} onChange={file => changeFile(setOriginal, file)} />
         <CompareFileInput key={`revised-${selectionVersion}`} label="Choose revised PDF" file={revised} onChange={file => changeFile(setRevised, file)} />

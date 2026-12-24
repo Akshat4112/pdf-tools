@@ -32,7 +32,7 @@ async function save(page:Page,dir:string,name:string,button?:string) {
 function validate(dir:string) {
   execFileSync('python3',['../scripts/validate_outputs.py','--manifest',join(dir,'manifest.json')],{stdio:'pipe'})
 }
-// Compare PDFs has no downloadable output. comparePdf.spec.ts verifies its two input previews and results.
+// Compare PDFs default view has no downloadable output; rasterOverlay.spec.ts independently verifies the explicit image-only overlay mode.
 // Compress uses both modes and independent readers in compress.spec.ts.
 for(const tool of TOOLS.filter(t=>t.implemented && t.id !== 'compare-pdfs' && t.id !== 'compress')) test(`independent output: ${tool.id}`,async({page})=>{
   test.setTimeout(90_000)
