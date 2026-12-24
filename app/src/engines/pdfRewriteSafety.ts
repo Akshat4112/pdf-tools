@@ -25,7 +25,7 @@ export function parsedRewriteHazard(doc:PDFDocument,check:()=>void=()=>{}):Rewri
   while(pending.length){
     check();const object=pending.pop()!
     if(object instanceof PDFInvalidObject)return 'unknown-object-graph'
-    if(object instanceof PDFRef){if(doc.context.lookup(object)===undefined)return 'unknown-object-graph';continue}
+    if(object instanceof PDFRef){const value=doc.context.lookup(object);if(value===undefined||value instanceof PDFRef)return 'unknown-object-graph';continue}
     if(object instanceof PDFStream){
       if(!(object instanceof PDFRawStream))return 'unknown-object-graph'
       const length=doc.context.lookup(object.dict.get(N('Length'),true))
@@ -45,23 +45,49 @@ export function parsedRewriteHazard(doc:PDFDocument,check:()=>void=()=>{}):Rewri
   return null
 }
 
+interface TextRun {str:string;dir:string;width:number;height:number;transform:number[];hasEOL:boolean}
+const evidenceLimit=()=>toolError('E-CONFIG-01','The PDF page-content preservation check exceeds the supported inspection limit.','reduce-scope')
+/** Do not use getTextContent(): the pinned PDF.js implementation relies on
+ * ReadableStream async iteration, absent in supported WebKit environments.
+ * Bound evidence while consuming chunks with an explicit reader instead. */
+async function scanTextRuns(page:PDFPageProxy,check:()=>void,onRun:(item:TextRun)=>void){
+  check();const reader=page.streamTextContent().getReader();let completed=false,count=0,length=0
+  try{
+    while(true){
+      check();const {done,value}=await reader.read();check()
+      if(done){completed=true;break}
+      if(!value||!Array.isArray(value.items))throw evidenceLimit()
+      for(const item of value.items){
+        check();if(++count>100_000)throw evidenceLimit()
+        if(!item||typeof item!=='object')throw evidenceLimit()
+        if(!('str' in item))continue
+        if(typeof item.str!=='string'||!Array.isArray(item.transform)||item.transform.length!==6||!item.transform.every(Number.isFinite)||!Number.isFinite(item.width)||!Number.isFinite(item.height)||typeof item.dir!=='string'||typeof item.hasEOL!=='boolean')throw evidenceLimit()
+        length+=item.str.length+100;if(length>MAX_PAGE_EVIDENCE)throw evidenceLimit()
+        onRun(item as TextRun)
+      }
+    }
+  }finally{
+    if(!completed)await reader.cancel().catch(()=>{})
+    reader.releaseLock()
+  }
+}
+
+/** Bounded text characters for page-imposition side verification. This checks
+ * retained characters, not reading order or visibility of clipped content. */
+export async function independentTextCharacters(page:PDFPageProxy,check:()=>void):Promise<string>{
+  const runs:string[]=[];await scanTextRuns(page,check,item=>runs.push(item.str))
+  return runs.join('').normalize('NFC').replace(/\s/gu,'')
+}
+
 /** Independent local source/output evidence: exact extracted text runs and
  * positions and page-content operator codes (annotations excluded). Dynamic
  * engine font IDs are deliberately omitted; raw streams are separately checked.
  * This is not a full rendered-pixel comparison or signature certification. */
 export async function independentContentEvidence(page:PDFPageProxy,check:()=>void):Promise<string>{
-  const limit=()=>toolError('E-CONFIG-01','The PDF page-content preservation check exceeds the supported inspection limit.','reduce-scope')
-  check();const text=await page.getTextContent();check()
-  if(text.items.length>100_000)throw limit()
-  let length=0
-  const runs=text.items.map(item=>{
-    check()
-    if(!('str' in item))return null
-    length+=item.str.length+100;if(length>MAX_PAGE_EVIDENCE)throw limit()
-    return [item.str,item.dir,item.width,item.height,item.transform,item.hasEOL]
-  })
+  const runs:unknown[][]=[]
+  await scanTextRuns(page,check,item=>runs.push([item.str,item.dir,item.width,item.height,item.transform,item.hasEOL]))
   const operators=await page.getOperatorList({intent:'display',annotationMode:0});check()
-  if(operators.fnArray.length>200_000)throw limit()
-  const result=JSON.stringify([runs,operators.fnArray]);if(result.length>MAX_PAGE_EVIDENCE)throw limit()
+  if(operators.fnArray.length>200_000)throw evidenceLimit()
+  const result=JSON.stringify([runs,operators.fnArray]);if(result.length>MAX_PAGE_EVIDENCE)throw evidenceLimit()
   return result
 }
