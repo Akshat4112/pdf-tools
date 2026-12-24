@@ -1,0 +1,73 @@
+name: fixed SVG and TIFF output evaluation
+# Fixed generated synthetic outputs; no decoder installation, production or uploaded proofs.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/additional-formats-evaluation.yml'
+      - 'app/research/additional-formats/**'
+      - 'app/vitest.additional-formats.config.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/tools/pdfImagePlan.ts'
+      - 'app/src/security/pdfPolicy.ts'
+      - 'app/src/registry.ts'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/index.html'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/public/**'
+      - 'scripts/**'
+      - 'docs/architecture/PT-GAP-407-additional-format-evaluation.md'
+permissions:
+  contents: read
+concurrency:
+  group: additional-formats-evaluation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fixed-output:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.10'
+      - run: npm ci
+      - name: Pinned existing independent readers (SVG/TIFF outputs only)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/additional-format-reader"
+          "$RUNNER_TEMP/additional-format-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0 Pillow==13.0.0
+          "$RUNNER_TEMP/additional-format-reader/bin/python3" -c 'import pymupdf,PIL; assert pymupdf.VersionBind == "1.28.0" and PIL.__version__ == "13.0.0"'
+          printf '%s\n' "$RUNNER_TEMP/additional-format-reader/bin" >> "$GITHUB_PATH"
+      - name: Bounded generated outputs and independent readback
+        run: |
+          npx tsc -p tsconfig.additional-formats.json --noEmit
+          PDF_TOOLS_ADDITIONAL_FORMATS_RESEARCH=1 npx vitest run --config vitest.additional-formats.config.ts --maxWorkers=2 --silent=false
+      - name: Both deployment targets exclude research
+        run: |
+          unset PDF_TOOLS_ADDITIONAL_FORMATS_RESEARCH PDF_TOOLS_CUSTOM_DOMAIN
+          check_exclusion() {
+            test ! -e dist/research/additional-formats
+            test -f dist/.vite/manifest.json
+            test -f dist/sitemap.xml
+            if grep -F 'research/additional-formats' dist/.vite/manifest.json dist/sitemap.xml; then exit 1; else test "$?" -eq 1; fi
+            if grep -R -F -l --include='*.html' --include='*.js' 'Outside the fixed synthetic raster output bounds' dist; then exit 1; else test "$?" -eq 1; fi
+          }
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          check_exclusion
+          npm run build
+          check_exclusion
+      # In-memory generated PDF and outputs; no proof buffers, traces or uploads.
