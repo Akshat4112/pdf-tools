@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.test.json","include":["prototypes/pdf-attachments","vite.attachments.config.ts","vitest.attachments.config.ts","playwright.attachments.config.ts"]}
