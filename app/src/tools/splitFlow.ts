@@ -17,7 +17,9 @@
  * this module owns flow logic so unit tests and the UI share one truth.
  */
 
+import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { splitPdf } from '../engines/pdflib'
+import { independentContentEvidence, MAX_DOCUMENT_EVIDENCE } from '../engines/pdfRewriteSafety'
 import { parseRangeGroups, splitEveryN, splitOnePerPage } from '../lib/pageRanges'
 import { runJob, CancelledError } from '../jobs/orchestrator'
 import type { Job, JobProgress } from '../jobs/orchestrator'
@@ -111,16 +113,32 @@ export function startSplit(
     'split',
     input,
     async (inp, ctx) => {
-      // page count probe (independent reader) — also validates the PDF early
-      const doc = await openDocument(inp.file.bytes)
-      const pageCount = doc.numPages
-      await doc.destroy()
-      if (pageCount < 1) {
-        throw toolError('E-INPUT-03', 'This PDF has no pages.', 'retry-file')
-      }
-
-      if (ctx.isCancelled()) throw new CancelledError()
       const maxBytes = inp.mode === 'max-size' ? validateMaxSplitBytes(inp.maxPartBytes) : undefined
+      const check = () => { if (ctx.isCancelled()) throw new CancelledError() }
+      check()
+      // The size-based mode independently records bounded text/operator
+      // evidence before rewriting. Existing non-size modes keep their flow.
+      const doc = await openDocument(inp.file.bytes, { strict: maxBytes !== undefined, quiet: maxBytes !== undefined })
+      const pageCount = doc.numPages
+      const contentEvidence: string[] = []
+      const evidenceLimit = () => toolError('E-CONFIG-01', 'The PDF page-content preservation check exceeds the supported inspection limit.', 'reduce-scope')
+      try {
+        if (pageCount < 1) throw toolError('E-INPUT-03', 'This PDF has no pages.', 'retry-file')
+        if (maxBytes !== undefined) {
+          let total=0
+          for(let index=1;index<=pageCount;index++){
+            check()
+            const page=await doc.getPage(index) as unknown as PDFPageProxy
+            try {
+              const evidence=await independentContentEvidence(page, check)
+              total+=evidence.length
+              if(total>MAX_DOCUMENT_EVIDENCE)throw evidenceLimit()
+              contentEvidence.push(evidence)
+            } finally { page.cleanup() }
+          }
+        }
+      } finally { await doc.destroy() }
+      check()
       const measured = maxBytes === undefined ? undefined : await splitByMaximumBytes(inp.file.bytes, pageCount, maxBytes, ctx)
 
       // Size-based groups come from verified actual allocations; other modes share the pure range module.
@@ -168,7 +186,19 @@ export function startSplit(
           mimeType: 'application/pdf',
           bytes: parts[i],
         })
-        await verifyPdfPageCount(parts[i], groups[i].length)
+        if (measured) {
+          const reopened=await openDocument(parts[i],{strict:true,quiet:true})
+          try{
+            if(reopened.numPages!==groups[i].length)throw toolError('E-OUT-01','The size-bounded split did not pass independent page-content verification.','retry-job')
+            for(let j=0;j<groups[i].length;j++){
+              check()
+              const page=await reopened.getPage(j+1) as unknown as PDFPageProxy
+              try {
+                if(await independentContentEvidence(page,check)!==contentEvidence[groups[i][j]-1])throw toolError('E-OUT-01','The size-bounded split did not pass independent page-content verification.','retry-job')
+              }finally{page.cleanup()}
+            }
+          }finally{await reopened.destroy()}
+        }else await verifyPdfPageCount(parts[i], groups[i].length)
         verifiedParts.push({ name: v.name, bytes: v.bytes })
         if (measured) partReceipts.push({ name: v.name, firstPage: measured[i].firstPage, lastPage: measured[i].lastPage, actualBytes: v.actualBytes })
         ctx.reportProgress(measured ? .75 + .2 * (i + 1) / parts.length : (i + 1) / (parts.length + 1), `verifying part ${i + 1} of ${parts.length}…`)

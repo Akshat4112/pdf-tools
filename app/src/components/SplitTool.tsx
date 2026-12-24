@@ -23,8 +23,9 @@ import {
 import { phaseFromJobState } from './screenPhase'
 import { startSplit, resolveSplitGroups, type SplitMode, type SplitOutcome } from '../tools/splitFlow'
 import { validateMaxSplitBytes } from '../tools/splitBySize'
+import { formatPageCopyGuardMessage, pageCopyLimitations } from '../engines/pageCopyGuard'
 import { FileSession } from '../session/fileSession'
-import { getTool, type ToolError } from '../registry'
+import { getTool, toolError, type ToolError } from '../registry'
 import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
 import type { VerifiedOutput } from '../outputs/verify'
 
@@ -63,37 +64,28 @@ export function SplitTool({ onExit }: { onExit?: () => void }) {
   const selected = files.find((f) => !f.error)
   const phase = phaseFromJobState(state)
 
-  /** Live plan preview from the pure layer — same code the flow runs. */
-  const preview = useMemo(() => {
-    if (!selected) return null
-    return (async () => {
+  // Inspect each selected file once. Editing mode parameters only recomputes
+  // the pure page plan; no new PDF.js worker is opened on each keystroke.
+  const [inspected, setInspected] = useState<{ id: number; pageCount?: number; error?: ToolError } | null>(null)
+  useEffect(() => {
+    if (!selected) return
+    const controller = new AbortController()
+    void (async () => {
       try {
         const { openDocument } = await import('../engines/pdfjs')
-        const doc = await openDocument(selected.bytes)
+        const doc = await openDocument(selected.bytes, { signal: controller.signal })
         const pageCount = doc.numPages
         await doc.destroy()
-        if (mode === 'max-size') {
-          const limit = validateMaxSplitBytes(Number(maxPartBytes))
-          return { pageCount, maxPartBytes: limit }
+        if (!controller.signal.aborted) setInspected({ id: selected.id, pageCount })
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          const known = error as ToolError
+          setInspected({ id: selected.id, error: known?.code?.startsWith('E-') ? known : toolError('E-INPUT-03', 'This file could not be read as a PDF.', 'retry-file') })
         }
-        const groups = resolveSplitGroups(
-          {
-            file: { displayName: selected.displayName, bytes: selected.bytes },
-            mode,
-            rangesExpr,
-            everyN,
-          },
-          pageCount,
-        )
-        if (mode === 'ranges' && groups.length === 1) {
-          return { pageCount, groups, warning: 'One range produces a single file — add another range or use Extract pages.' }
-        }
-        return { pageCount, groups, warning: undefined as string | undefined }
-      } catch (e) {
-        return { error: e as ToolError }
       }
     })()
-  }, [selected, mode, rangesExpr, everyN, maxPartBytes])
+    return () => controller.abort()
+  }, [selected])
 
   interface SplitPlan {
     pageCount?: number
@@ -102,17 +94,23 @@ export function SplitTool({ onExit }: { onExit?: () => void }) {
     warning?: string
     error?: ToolError
   }
-  const [planState, setPlan] = useState<{ source: typeof preview; value: SplitPlan } | null>(null)
-  const plan = planState?.source === preview ? planState?.value : null
-
-  // resolve the live preview through the same pure layer the flow runs
-  useEffect(() => {
-    let cancelled = false
-    void preview?.then((p) => {
-      if (!cancelled) setPlan({ source: preview, value: p })
-    })
-    return () => { cancelled = true }
-  }, [preview])
+  const plan = useMemo((): SplitPlan | null => {
+    if (!selected || inspected?.id !== selected.id) return null
+    if (inspected.error) return { error: inspected.error }
+    const pageCount = inspected.pageCount
+    if (!pageCount) return null
+    try {
+      if (mode === 'max-size') {
+        return { pageCount, maxPartBytes: validateMaxSplitBytes(Number(maxPartBytes)) }
+      }
+      const groups = resolveSplitGroups({
+        file: { displayName: selected.displayName, bytes: selected.bytes },
+        mode, rangesExpr, everyN,
+      }, pageCount)
+      if (mode === 'ranges' && groups.length === 1) return { pageCount, groups, warning: 'One range produces a single file — add another range or use Extract pages.' }
+      return { pageCount, groups }
+    } catch (error) { return { error: error as ToolError } }
+  }, [selected, inspected, mode, rangesExpr, everyN, maxPartBytes])
 
   const run = useCallback(() => {
     if (!selected || !plan || plan.error || plan.warning || (mode === 'max-size' ? !plan.maxPartBytes : !plan.groups?.length)) return
@@ -172,13 +170,17 @@ export function SplitTool({ onExit }: { onExit?: () => void }) {
   const reset = useCallback(() => {
     adjust()
     setFiles([])
-    setPlan(null)
+    setInspected(null)
   }, [adjust])
 
   const canRun =
     Boolean(selected && plan && !plan.error && !plan.warning && (mode === 'max-size' ? plan.maxPartBytes : (plan.groups?.length ?? 0) > 0))
 
   function formatSizeError(message: string) {
+    if (message === 'This PDF contains a digital signature indicator. Use an unsigned copy.') return sizeText(message, 'Diese PDF-Datei enthält Hinweise auf eine digitale Signatur. Verwende eine unsignierte Kopie.', 'Este PDF contiene un indicio de firma digital. Usa una copia sin firma.')
+    if (message === 'The PDF source stream or object structure cannot be safely rewritten. Choose a different PDF.') return sizeText(message, 'Die Quelldaten oder Objektstruktur können nicht sicher neu geschrieben werden. Wähle eine andere PDF-Datei.', 'No se pueden reescribir de forma segura los datos o la estructura del PDF original. Elige otro PDF.')
+    if (message === 'The size-bounded split did not pass independent page-content verification.') return sizeText(message, 'Die größenbegrenzte Teilung hat die unabhängige Prüfung der Seiteninhalte nicht bestanden.', 'La división por tamaño no superó la verificación independiente del contenido de las páginas.')
+    if (message === 'The PDF page-content preservation check exceeds the supported inspection limit.') return sizeText(message, 'Die Prüfung der Seiteninhalte überschreitet das unterstützte Prüflimit.', 'La comprobación de conservación del contenido supera el límite compatible.')
     if (message === 'Enter a whole number from 1 to 52428800 bytes.') return sizeText(message, 'Gib eine ganze Zahl zwischen 1 und 52428800 Byte ein.', 'Introduce un número entero entre 1 y 52428800 bytes.')
     if (message === 'Could not verify the source page count.') return sizeText(message, 'Die Seitenzahl der Quelldatei konnte nicht geprüft werden.', 'No se pudo verificar el número de páginas del PDF original.')
     if (message === 'Could not verify the size-bounded split.') return sizeText(message, 'Die größenbegrenzte Teilung konnte nicht geprüft werden.', 'No se pudo verificar la división por tamaño.')
@@ -186,7 +188,7 @@ export function SplitTool({ onExit }: { onExit?: () => void }) {
       return sizeText(message, 'Die PDF-Teile überschreiten zusammen 50 MiB. Wähle eine größere maximale Dateigröße oder ein kleineres Original.', 'Las partes PDF superan en total 50 MiB. Elige un tamaño máximo por archivo mayor o un PDF original más pequeño.')
     }
     const match = /^Page (\d+) alone needs (\d+) bytes, above the (\d+)-byte limit\. Increase the limit or use a separately compressed copy\.$/.exec(message)
-    return match ? sizeText(message, `Seite ${match[1]} allein benötigt ${match[2]} Byte, mehr als das Limit von ${match[3]} Byte. Erhöhe das Limit oder nutze eine separat komprimierte Kopie.`, `La página ${match[1]} por sí sola necesita ${match[2]} bytes, por encima del límite de ${match[3]} bytes. Aumenta el límite o usa una copia comprimida por separado.`) : message
+    return match ? sizeText(message, `Seite ${match[1]} allein benötigt ${match[2]} Byte, mehr als das Limit von ${match[3]} Byte. Erhöhe das Limit oder nutze eine separat komprimierte Kopie.`, `La página ${match[1]} por sí sola necesita ${match[2]} bytes, por encima del límite de ${match[3]} bytes. Aumenta el límite o usa una copia comprimida por separado.`) : formatPageCopyGuardMessage(message, locale)
   }
   const modeFieldInvalid = plan?.error !== undefined
   const paritySummary = plan?.groups && mode === 'odd-even'
@@ -224,6 +226,7 @@ export function SplitTool({ onExit }: { onExit?: () => void }) {
           {selected ? (
             <section className="panel" aria-label={t('Split configuration')}>
               <h2 className="panel-title">{t("How should it be split?")}</h2>
+              <p className="panel-hint">{pageCopyLimitations(locale)}</p>
               <div className="split-modes" role="radiogroup" aria-label={t('Split mode')}>
                 {MODES.map((m) => (
                   <label key={m.id} className={`split-mode${mode === m.id ? ' is-active' : ''}`}>

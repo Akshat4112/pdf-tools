@@ -1,5 +1,7 @@
 /** Size-bounded split planning based on actual serialized PDFs, not estimates. */
 import { loadWritable } from '../engines/pdflib'
+import { assertPageCopyGraph } from '../engines/pageCopyGuard'
+import { parsedRewriteHazard } from '../engines/pdfRewriteSafety'
 import { CancelledError, type JobContext } from '../jobs/orchestrator'
 import { QUOTAS, toolError } from '../registry'
 
@@ -36,11 +38,15 @@ export async function splitByMaximumBytes(
   const checkCancelled = () => { if (ctx.isCancelled()) throw new CancelledError() }
   checkCancelled()
   const src = await loadWritable(source, { updateMetadata: false })
+  const hazard = parsedRewriteHazard(src, checkCancelled)
+  if (hazard === 'signature-indicator') throw toolError('E-CONFIG-01', 'This PDF contains a digital signature indicator. Use an unsigned copy.', 'retry-file')
+  if (hazard) throw toolError('E-CONFIG-01', 'The PDF source stream or object structure cannot be safely rewritten. Choose a different PDF.', 'retry-file')
   const total = src.getPageCount()
   if (total < 1 || total > QUOTAS.maxPages || total !== expectedPageCount) {
     throw toolError('E-INPUT-03', 'Could not verify the source page count.', 'retry-file')
   }
-  const { PDFDocument } = await import('pdf-lib')
+  const lib = await import('pdf-lib')
+  const { PDFDocument } = lib
   const parts: SizeSplitPart[] = []
   let retainedBytes = 0
 
@@ -49,6 +55,7 @@ export async function splitByMaximumBytes(
     // Suppress generated timestamps: the byte cap is stable across retries.
     const out = await PDFDocument.create({ updateMetadata: false })
     const indices = Array.from({ length: lastPage - firstPage + 1 }, (_, index) => firstPage - 1 + index)
+    assertPageCopyGraph(src, indices, lib)
     const copied = await out.copyPages(src, indices)
     for (const page of copied) out.addPage(page)
     const bytes = await out.save()
