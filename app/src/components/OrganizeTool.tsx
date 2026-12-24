@@ -1,6 +1,6 @@
 import { formatPageCopyGuardMessage, pageCopyLimitations } from '../engines/pageCopyGuard'
 import { useLocale } from '../i18n'
-import { useCallback, useEffect, useReducer, useRef, useState, type PointerEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState, type PointerEvent } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { PageThumbnail } from './PageThumbnail'
 import { OrganizeRangeSelection } from './OrganizeRangeSelection'
@@ -104,7 +104,16 @@ const sameSelection = (a: number[], b: number[]) => a.length === b.length && a.e
 interface DocumentState { fileId: number; doc?: PdfjsDocument; rotations?: number[]; error?: ToolError }
 type BlankReview = { phase: 'idle' | 'checking' | 'cancelled' | 'failed' } | { phase: 'ready'; sources: number[] }
 
-export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' | 'rotate'; onExit?: () => void }) {
+const TocOutlineTool=lazy(()=>import('./TocOutlineTool'))
+
+export function OrganizeTool({mode='organize',onExit}:{mode?:'organize'|'rotate';onExit?:()=>void}){
+  const {locale}=useLocale()
+  const [toc,setToc]=useState(false),[returned,setReturned]=useState(false)
+  if(mode==='organize'&&toc)return <Suspense fallback={<p role="status">{locale==='de'?'Inhaltsverzeichnis wird geladen …':locale==='es'?'Cargando índice…':'Loading contents and bookmarks…'}</p>}><TocOutlineTool onBack={()=>{setToc(false);setReturned(true)}} onExit={onExit}/></Suspense>
+  return <OrdinaryOrganizeTool mode={mode} onExit={onExit} onToc={mode==='organize'?()=>setToc(true):undefined} restoreTocFocus={returned}/>
+}
+
+function OrdinaryOrganizeTool({ mode = 'organize', onExit, onToc, restoreTocFocus }: { mode?: 'organize' | 'rotate'; onExit?: () => void;onToc?:()=>void;restoreTocFocus:boolean }) {
   const { t: baseT, locale } = useLocale()
   const germanRotate = locale === 'de' && mode === 'rotate'
   const germanOrganize = locale === 'de' && mode === 'organize'
@@ -119,6 +128,8 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
   const [editor, dispatch] = useReducer(organizeReducer, EMPTY_ORGANIZE)
   const { selection: picked, undoCount, change: changeSelection, undo: undoSelection, reset: resetSelection } = usePageSelectionHistory<number[]>([], sameSelection)
   const selectAllRef = useRef<HTMLButtonElement>(null)
+  const tocButton=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{if(restoreTocFocus)tocButton.current?.focus()},[restoreTocFocus])
   const [viewStart, setViewStart] = useState(0)
   const [destination, setDestination] = useState('1')
   const [confirmed, setConfirmed] = useState<string | null>(null)
@@ -283,6 +294,7 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
     <div className="tool-screen organize-tool">
       <header className="tool-header"><h1 className="tool-heading">{t(tool.title)}</h1><p className="tool-subtitle">{t(tool.description)}</p></header>
       {phase === 'configure' ? <>
+        {onToc&&!files.length?<button ref={tocButton} type="button" className="btn-ghost" onClick={onToc}>{locale==='de'?'Inhaltsverzeichnis und Lesezeichen erstellen':locale==='es'?'Crear índice y marcadores':'Create contents and bookmarks instead'}</button>:null}
         <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} />
         {selected ? <section className="panel" aria-label={t('Page workspace')}>
           <h2 className="panel-title">{organizing ? t('Arrange the new copy') : t('Choose pages to rotate')}</h2>

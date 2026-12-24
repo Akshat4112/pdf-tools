@@ -17,6 +17,14 @@ on:
       - 'app/src/components/ToolEntry.tsx'
       - 'app/src/components/PdfReaderTool.tsx'
       - 'app/src/components/ReaderNavigationPanel.tsx'
+      - 'app/src/components/OrganizeTool.tsx'
+      - 'app/src/components/TocOutlineTool.*'
+      - 'app/src/components/EditorPdfPreview.tsx'
+      - 'app/e2e/tocOutlineOrganize.spec.ts'
+      - 'app/e2e/organize.spec.ts'
+      - 'app/e2e/germanOrganize.spec.ts'
+      - 'app/e2e/helpers/**'
+      - 'app/playwright.config.ts'
       - 'app/index.html'
       - 'app/public/**'
       - 'app/src/jobs/**'
@@ -48,6 +56,14 @@ on:
       - 'app/src/components/ToolEntry.tsx'
       - 'app/src/components/PdfReaderTool.tsx'
       - 'app/src/components/ReaderNavigationPanel.tsx'
+      - 'app/src/components/OrganizeTool.tsx'
+      - 'app/src/components/TocOutlineTool.*'
+      - 'app/src/components/EditorPdfPreview.tsx'
+      - 'app/e2e/tocOutlineOrganize.spec.ts'
+      - 'app/e2e/organize.spec.ts'
+      - 'app/e2e/germanOrganize.spec.ts'
+      - 'app/e2e/helpers/**'
+      - 'app/playwright.config.ts'
       - 'app/index.html'
       - 'app/public/**'
       - 'app/src/jobs/**'
@@ -95,6 +111,7 @@ jobs:
       - name: Typecheck and exercise the gated prototype
         run: |
           npx tsc -p tsconfig.tocoutline.json --noEmit
+          npx tsc -p tsconfig.e2e.json --noEmit
           npx vitest run src/__tests__/tocOutlineFlow.test.ts --maxWorkers=2
       - name: Dedicated-domain build excludes the prototype
         run: |
@@ -103,20 +120,26 @@ jobs:
           test ! -e dist/prototypes/toc-outline
           test -f dist/sitemap.xml
           test -f dist/.vite/manifest.json
-          if grep -qi 'toc-outline' dist/sitemap.xml dist/.vite/manifest.json; then
+          if grep -qi 'prototypes/toc-outline' dist/sitemap.xml dist/.vite/manifest.json; then
             echo 'TOC outline prototype unexpectedly published' >&2
             exit 1
+          else test "$?" -eq 1
           fi
+          grep -F 'src/components/TocOutlineTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local-only verification candidate · not in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
       - name: Legacy-base build excludes the prototype
         run: |
           npm run build
           test ! -e dist/prototypes/toc-outline
           test -f dist/sitemap.xml
           test -f dist/.vite/manifest.json
-          if grep -qi 'toc-outline' dist/sitemap.xml dist/.vite/manifest.json; then
+          if grep -qi 'prototypes/toc-outline' dist/sitemap.xml dist/.vite/manifest.json; then
             echo 'TOC outline prototype unexpectedly published' >&2
             exit 1
+          else test "$?" -eq 1
           fi
+          grep -F 'src/components/TocOutlineTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local-only verification candidate · not in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
       - name: Verify the bundled Chromium matches Playwright
         run: node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
       - name: Install independent PDF reader
@@ -129,4 +152,6 @@ jobs:
           printf '%s\n' "$RUNNER_TEMP/toc-outline-reader/bin" >> "$GITHUB_PATH"
       - name: Synthetic local contents and outline and independent output verification
         run: npx playwright test --config playwright.tocoutline.config.ts --max-failures=1
+      - name: Existing Organize route and ordinary mode browser regression
+        run: npx playwright test e2e/tocOutlineOrganize.spec.ts e2e/organize.spec.ts e2e/germanOrganize.spec.ts --max-failures=1
       # Browser traces, screenshots, and document-bearing artifacts are not uploaded.
