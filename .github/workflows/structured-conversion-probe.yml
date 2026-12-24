@@ -1,0 +1,96 @@
+name: Structured conversion research evidence (#406)
+
+# Fixed synthetic probes only. Never deploy or upload generated documents.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/structured-conversion-probe.yml'
+      - 'app/research/structured-conversions/**'
+      - 'app/vitest.structured-probe.config.ts'
+      - 'app/src/engines/**'
+      - 'app/src/tools/pdfToTextFlow.ts'
+      - 'app/src/outputs/**'
+      - 'app/src/jobs/**'
+      - 'app/src/validation/**'
+      - 'app/src/security/**'
+      - 'app/src/registry.ts'
+      - 'app/src/assets/**'
+      - 'app/package*.json'
+      - 'app/vite.config.ts'
+      - 'spike/pt-structured-406/**'
+      - 'docs/architecture/PT-GAP-406-structured-conversion-feasibility.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/structured-conversion-probe.yml'
+      - 'app/research/structured-conversions/**'
+      - 'app/vitest.structured-probe.config.ts'
+      - 'app/src/engines/**'
+      - 'app/src/tools/pdfToTextFlow.ts'
+      - 'app/src/outputs/**'
+      - 'app/src/jobs/**'
+      - 'app/src/validation/**'
+      - 'app/src/security/**'
+      - 'app/src/registry.ts'
+      - 'app/src/assets/**'
+      - 'app/package*.json'
+      - 'app/vite.config.ts'
+      - 'spike/pt-structured-406/**'
+      - 'docs/architecture/PT-GAP-406-structured-conversion-feasibility.md'
+
+concurrency:
+  group: structured-conversion-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  structured-research:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PDF_TOOLS_CUSTOM_DOMAIN: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked app dependencies
+        working-directory: app
+        run: npm ci
+      - name: Install independent PDF readback tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ca-certificates python3-venv poppler-utils qpdf
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/structured-pdf-reader"
+          "$RUNNER_TEMP/structured-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/structured-pdf-reader/bin/python3" -c 'import pymupdf'
+      - name: Strict type check of isolated research module
+        working-directory: app
+        run: |
+          npx tsc --ignoreConfig --noEmit --target ES2023 --module ESNext --moduleResolution bundler --types node,vite/client --lib ES2023,DOM,DOM.Iterable --skipLibCheck --strict \
+            research/structured-conversions/markdownProbe.ts research/structured-conversions/structuredProbe.test.ts vitest.structured-probe.config.ts
+      - name: Run fixed synthetic offline probes
+        working-directory: app
+        run: |
+          receipts=$(mktemp -d "$RUNNER_TEMP/pdf-structured406.XXXXXX")
+          printf 'PDF_STRUCTURED_PROOF_DIR=%s\n' "$receipts" >> "$GITHUB_ENV"
+          PDF_TOOLS_STRUCTURED_RESEARCH=1 PDF_STRUCTURED_PROOF_DIR="$receipts" npx vitest run -c vitest.structured-probe.config.ts --maxWorkers=2
+      - name: Independently reopen all synthetic PDF receipts
+        run: |
+          QPDF_RESEARCH_RUNTIME='Native qpdf (hosted runner)' "$RUNNER_TEMP/structured-pdf-reader/bin/python3" spike/pt-structured-406/verify.py "$PDF_STRUCTURED_PROOF_DIR"
+      - name: Build ordinary production target and confirm probe exclusion
+        working-directory: app
+        run: |
+          npm run build
+          test ! -e dist/research
+          if grep -R -F -l --include='*.js' --include='*.html' 'Attachments: 0 (plain fixture only)' dist; then exit 1; else test "$?" -eq 1; fi
+          if grep -R -F -l --include='*.js' --include='*.html' 'SYNTHETIC_ATTACHMENT_ONLY' dist; then exit 1; else test "$?" -eq 1; fi
+          test -f dist/.vite/manifest.json
+          if grep -E 'structured-conversions|structuredProbe|markdownProbe|pt-structured-406' dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
