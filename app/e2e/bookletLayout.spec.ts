@@ -115,7 +115,7 @@ for (const scenario of [
 
 
 test('unsafe parsed source refuses both N-up and booklet before any output',async({page})=>{
-  for(const [bytes,expected] of [[await explicitSignatureFixture(undefined,true),'digitally signed'],[indirectStreamLengthFixture(),'stream length']] as const){
+  for(const [bytes,expected] of [[await explicitSignatureFixture(undefined,true),'digital signature indicator'],[indirectStreamLengthFixture(),'cannot be safely rewritten']] as const){
     await page.goto('print-layout/')
     await page.locator('input[type=file]').setInputFiles({name:'guard.pdf',mimeType:'application/pdf',buffer:Buffer.from(bytes)})
     await expect(page.getByRole('alert')).toContainText(expected)

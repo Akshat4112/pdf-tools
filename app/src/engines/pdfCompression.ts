@@ -1,6 +1,7 @@
 import { PDFArray, PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, type PDFObject } from 'pdf-lib'
 import { unzlibSync, zlibSync } from 'fflate'
 import { toOffsetZeroU8, toolError } from '../registry'
+import { parsedRewriteHazard } from './pdfRewriteSafety'
 
 const name = PDFName.of
 const maxObjects = 20_000
@@ -74,11 +75,18 @@ function contentRefs(doc: PDFDocument) {
   return refs
 }
 
+function assertSafeCompressionGraph(doc: PDFDocument, check: () => void = () => {}) {
+  const hazard = parsedRewriteHazard(doc, check)
+  if (hazard === 'signature-indicator') throw toolError('E-CONFIG-01', 'This PDF contains a digital signature indicator. Use an unsigned copy.', 'retry-file')
+  if (hazard) throw unsupported()
+}
+
 /** Exclude protected, signed and unsupported PDFs before deliberately rasterizing. */
 export async function assertCompressionSource(source: Uint8Array, expectedPages: number) {
   let doc: PDFDocument
   try { doc = await PDFDocument.load(toOffsetZeroU8(source), loadOptions) }
   catch { throw unsupported() }
+  assertSafeCompressionGraph(doc)
   if (doc.getPageCount() !== expectedPages) throw unsupported()
   inspectGraph(doc, () => {})
 }
@@ -93,6 +101,7 @@ export async function repackPdf(source: Uint8Array, expectedPages: number, check
   try { original = await PDFDocument.load(bytes, loadOptions) }
   catch { throw unsupported() }
   check()
+  assertSafeCompressionGraph(original, check)
   if (original.getPageCount() !== expectedPages) throw unsupported()
   const entries = inspectGraph(original, check)
   const transformed = new Map<PDFRef, PDFRawStream>()
