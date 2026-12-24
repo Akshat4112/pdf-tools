@@ -1,0 +1,46 @@
+name: Bounded format admission probes
+
+on:
+  pull_request:
+    paths:
+      - 'app/spikes/format-admission/**'
+      - 'app/package-lock.json'
+      - '.github/workflows/format-admission-probes.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/spikes/format-admission/**'
+      - 'app/package-lock.json'
+      - '.github/workflows/format-admission-probes.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify-format-admission:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked app dependencies
+        working-directory: app
+        run: npm ci
+      - name: Install independent PDF readback utilities
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: Check synthetic format decisions and output readback
+        run: node --test app/spikes/format-admission/limited-text.test.mjs
+      - name: Install pinned Playwright browsers
+        working-directory: app
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Verify isolated browser downloads and refusals
+        run: |
+          node app/spikes/format-admission/run-browser.mjs chromium
+          node app/spikes/format-admission/run-browser.mjs firefox
+          node app/spikes/format-admission/run-browser.mjs webkit
