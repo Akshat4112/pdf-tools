@@ -1,0 +1,87 @@
+name: Gated converter candidate verification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/converter-candidates.yml'
+      - 'app/candidates/**'
+      - 'app/prototypes/text*.ts'
+      - 'app/prototypes/csv*.ts'
+      - 'app/src/__tests__/textPdfPrototype.test.ts'
+      - 'app/src/__tests__/csvPdfPrototype.test.ts'
+      - 'app/src/__tests__/converterCandidateReadback.test.ts'
+      - 'app/tsconfig.converter-candidates.json'
+      - 'app/vite.converter-candidates.config.ts'
+      - 'app/playwright.converter-candidates.config.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/assets/overlayFont.ts'
+      - 'app/package-lock.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/converter-candidates.yml'
+      - 'app/candidates/**'
+      - 'app/prototypes/text*.ts'
+      - 'app/prototypes/csv*.ts'
+      - 'app/src/__tests__/textPdfPrototype.test.ts'
+      - 'app/src/__tests__/csvPdfPrototype.test.ts'
+      - 'app/src/__tests__/converterCandidateReadback.test.ts'
+      - 'app/tsconfig.converter-candidates.json'
+      - 'app/vite.converter-candidates.config.ts'
+      - 'app/playwright.converter-candidates.config.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/assets/overlayFont.ts'
+      - 'app/package-lock.json'
+
+permissions:
+  contents: read
+
+jobs:
+  candidate-outputs:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      # Match the existing compatibility workflow: use the image's Python
+      # rather than host cache binaries incompatible with the Noble image.
+      - name: Install independent PDF reader for synthetic downloads
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/converter-pdf-reader"
+          "$RUNNER_TEMP/converter-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/converter-pdf-reader/bin/python3" -c 'import pymupdf'
+          printf '%s\n' "$RUNNER_TEMP/converter-pdf-reader/bin" >> "$GITHUB_PATH"
+      - name: Typecheck and build isolated converter candidate
+        run: |
+          npx tsc -p tsconfig.converter-candidates.json
+          npx vite build --config vite.converter-candidates.config.ts
+      - name: Candidate units and independent browser-download tests
+        run: |
+          npx vitest run src/__tests__/textPdfPrototype.test.ts src/__tests__/converterCandidateReadback.test.ts
+          if [ -f src/__tests__/csvPdfPrototype.test.ts ]; then
+            npx vitest run src/__tests__/csvPdfPrototype.test.ts
+          fi
+          npx playwright test -c playwright.converter-candidates.config.ts
+      - name: Verify ordinary custom-domain build does not publish candidate pages
+        env:
+          PDF_TOOLS_CUSTOM_DOMAIN: '1'
+        run: |
+          npm run build
+          test ! -e dist/candidates
+          test ! -e dist/txt-to-pdf
+          test ! -e dist/csv-to-pdf
