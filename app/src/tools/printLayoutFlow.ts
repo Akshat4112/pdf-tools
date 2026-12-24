@@ -2,6 +2,7 @@ import type { PDFDocument } from 'pdf-lib'
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { openDocument, type PdfjsDocument } from '../engines/pdfjs'
 import { loadWritable } from '../engines/pdflib'
+import { assertPageCopyGraph } from '../engines/pageCopyGuard'
 import { parsedRewriteHazard,independentTextCharacters,MAX_DOCUMENT_EVIDENCE } from '../engines/pdfRewriteSafety'
 import { CancelledError, runJob, type JobEvents } from '../jobs/orchestrator'
 import { verifyOutput } from '../outputs/verify'
@@ -32,7 +33,8 @@ async function sourceDocument(file: PrintInput['file'], signal: AbortSignal, ver
     const textEvidence=verifyText?[] as string[]:undefined
     const pages = await readPages(reader, signal,textEvidence)
     const pdf = await loadWritable(file.bytes, { updateMetadata: false })
-    const { PDFName, PDFArray } = await import('pdf-lib')
+    const lib = await import('pdf-lib')
+    const { PDFName, PDFArray } = lib
     if (signal.aborted) throw new CancelledError()
     const hazard=parsedRewriteHazard(pdf,()=>{if(signal.aborted)throw new CancelledError()})
     if(hazard==='signature-indicator')throw toolError('E-CONFIG-01','Interactive or digitally signed PDFs are not supported. Use an unsigned, static copy.','retry-file')
@@ -47,6 +49,9 @@ async function sourceDocument(file: PrintInput['file'], signal: AbortSignal, ver
       const array = annots && pdf.context.lookup(annots)
       return page.node.has(PDFName.of('Group')) || (annots && (!(array instanceof PDFArray) || array.size() > 0))
     })) throw toolError('E-CONFIG-01', 'This PDF contains links, annotations, layers or a page transparency group. Use a static copy.', 'retry-file')
+    // embedPage copies the source page graph into the output before drawing it.
+    // Reuse the established graph guard for both preview admission and export.
+    assertPageCopyGraph(pdf, pages.map((_, index) => index), lib)
     return { pdf, pages, textEvidence }
   } finally { await reader.destroy() }
 }
