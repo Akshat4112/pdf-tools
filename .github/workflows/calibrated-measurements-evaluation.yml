@@ -1,0 +1,72 @@
+name: fixed calibrated PDF measurement evaluation
+# Fixed project-generated benign drawings only; no document artifacts or deploy.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/calibrated-measurements-evaluation.yml'
+      - 'app/research/calibrated-measurements/**'
+      - 'app/vitest.calibrated-measurements.config.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/security/pdfPolicy.ts'
+      - 'app/src/registry.ts'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/index.html'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/public/**'
+      - 'scripts/**'
+      - 'docs/architecture/PT-GAP-400-calibrated-measurements-evaluation.md'
+permissions:
+  contents: read
+concurrency:
+  group: calibrated-measurements-evaluation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fixed-measurement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.10'
+      - run: npm ci
+      - name: Pinned existing independent reader
+        run: |
+          python3 -m venv "$RUNNER_TEMP/measurement-reader"
+          "$RUNNER_TEMP/measurement-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/measurement-reader/bin/python3" -c 'import pymupdf; assert pymupdf.VersionBind == "1.28.0"'
+          printf '%s\n' "$RUNNER_TEMP/measurement-reader/bin" >> "$GITHUB_PATH"
+      - name: Fixed synthetic calibrated PDF geometry and independently verified summaries
+        run: |
+          npx tsc -p tsconfig.calibrated-measurements.json --noEmit
+          PDF_TOOLS_MEASUREMENT_RESEARCH=1 npx vitest run --config vitest.calibrated-measurements.config.ts --maxWorkers=2
+      - name: Both deployment targets exclude research
+        run: |
+          unset PDF_TOOLS_MEASUREMENT_RESEARCH PDF_TOOLS_CUSTOM_DOMAIN
+          check_exclusion() {
+            test ! -e dist/research/calibrated-measurements
+            test -f dist/.vite/manifest.json
+            test -f dist/sitemap.xml
+            if grep -F 'calibrated-measurements' dist/.vite/manifest.json dist/sitemap.xml; then exit 1; else test "$?" -eq 1; fi
+            if grep -R -F -l --include='*.html' --include='*.js' 'Unsupported fixed synthetic measurement' dist; then exit 1; else test "$?" -eq 1; fi
+          }
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          check_exclusion
+          npm run build
+          check_exclusion
+      # In-memory generated PDF and exports; no proof buffers, traces, or uploads.
