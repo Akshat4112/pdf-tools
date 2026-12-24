@@ -13,7 +13,7 @@ type Choice = { value: string; label: string }
 
 export type AcroFormField = { name: string; readOnly: boolean } & (
   | { kind: 'text'; value: string; maxLength: number }
-  | { kind: 'checkbox'; value: boolean }
+  | { kind: 'checkbox'; value: boolean; exportValue: string }
   | { kind: 'radio' | 'dropdown'; value: string | null; options: Choice[] }
   | { kind: 'unsupported' }
 )
@@ -106,7 +106,7 @@ function describeField(field: PDFField, name: string, lib: PdfLib): AcroFormFiel
     })
     if (on.some(state => !state)) return unsupported
     if (field instanceof PDFCheckBox) {
-      return on.every(state => state === on[0]) ? { ...base, kind: 'checkbox', value: field.isChecked() } : unsupported
+      return on.every(state => state === on[0]) && on[0] ? { ...base, kind: 'checkbox', value: field.isChecked(), exportValue: on[0].decodeText() } : unsupported
     }
     const options = field.getOptions()
     return options.length === widgets.length && new Set(on).size === on.length && new Set(options).size === options.length
