@@ -10,6 +10,7 @@ import { previewWidgets, type FormViewport, type FormWidget } from '../tools/for
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { phaseFromJobState } from './screenPhase'
 import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
+import { FormDataExchange } from './FormDataExchange'
 import './FillFormsTool.css'
 
 type Supported = Exclude<AcroFormField, { kind: 'unsupported' }>
@@ -377,6 +378,8 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
                 {error ? <p className="panel-hint" id={hintId}>{error}</p> : null}
               </div>
             })}
+            {fields.length > 0 && inspected?.fields ? <FormDataExchange key={selected.id} fields={inspected.fields} current={valueOf} disabled={checkingReplacement || Boolean(replacement)}
+              onApply={imported => setValues(previous => { const next = new Map(previous); for (const edit of imported) next.set(edit.name, edit.value); return next })}/> : null}
           </section> : null}
           {selected && canShowForm ? <fieldset className="panel forms-output forms-field" aria-describedby="form-output-help">
             <legend className="panel-title">Output format</legend>

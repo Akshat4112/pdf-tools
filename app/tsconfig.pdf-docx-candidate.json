@@ -1,0 +1,5 @@
+{
+  "extends":"./tsconfig.app.json",
+  "include":["spikes/pdf-docx-candidate","vite.pdf-docx-candidate.config.ts"],
+  "compilerOptions":{"types":["node","vite/client"]}
+}

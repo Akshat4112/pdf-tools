@@ -508,3 +508,80 @@ test('keyboard returns to the edited field or picker after a Fill Forms result',
   await expect(field).toHaveCount(0)
   await expect(result).toHaveCount(0)
 })
+
+test('local XFDF review applies exact typed values, preserves skipped fields and exports interoperable XML', async ({ page, context }) => {
+  const audit = await installPrivacyAudit(page, context, 'fill-forms')
+  await page.goto('fill-forms/')
+  const baseline = await audit.snapshot()
+  await page.locator('input[type=file]').setInputFiles({ name: 'mock-intake.pdf', mimeType:'application/pdf', buffer: await formFixture() })
+  const name = page.getByRole('textbox', { name: 'person.name', exact:true })
+  const checkbox = page.getByRole('checkbox', { name:'person.accept' })
+  await expect(page.getByText('Page preview ready.')).toBeVisible()
+  await page.getByRole('button', { name:'Show form data exchange (XFDF)' }).click()
+  const exchange = page.getByRole('region', {name:'Form data exchange'})
+  const input = exchange.getByLabel('Choose XFDF data file')
+  const upload = (body:string) => input.setInputFiles({name:'values.xfdf', mimeType:'application/vnd.adobe.xfdf', buffer:Buffer.from(body)})
+  const xml = (fields:string) => `<?xml version="1.0" encoding="UTF-8"?><xfdf xmlns="http://ns.adobe.com/xfdf/" xml:space="preserve"><fields><field name="person">${fields}</field></fields></xfdf>`
+  await upload(xml('<field name="name"><value>Mara Weiß &amp; Sohn</value></field><field name="accept"><value>Yes</value></field><field name="city"><value>mu</value></field><field name="delivery"><value>invalid</value></field><field name="readonly"><value>Ignore</value></field><field name="extra"><value>Ignore</value></field>'))
+  await expect(exchange.getByText('3 changed fields ready.', {exact:false})).toBeVisible()
+  await expect(exchange.getByText('Choice does not match — skipped')).toBeVisible()
+  await expect(exchange.getByText('Read-only or unsupported field — skipped')).toBeVisible()
+  await expect(exchange.getByText('No matching field — skipped')).toBeVisible()
+  await expect(name).toHaveValue('Original')
+  await expect(checkbox).not.toBeChecked()
+  await exchange.getByRole('button',{name:'Apply matching values'}).click()
+  await expect(name).toHaveValue('Mara Weiß & Sohn')
+  await expect(checkbox).toBeChecked()
+  await expect(page.getByRole('radio',{name:'digital'})).toBeChecked()
+  await expect(page.getByRole('combobox',{name:'person.city'})).toHaveValue('1')
+
+  const xmlWaiting = page.waitForEvent('download')
+  await exchange.getByRole('button',{name:'Download current values (XFDF)'}).click()
+  const data = await xmlWaiting
+  expect(data.suggestedFilename()).toBe('form-values.xfdf')
+  execFileSync('python3',['-c',`
+import xml.etree.ElementTree as ET, sys
+ns = {'x': 'http://ns.adobe.com/xfdf/'}
+root = ET.parse(sys.argv[1]).getroot()
+person = root.find('x:fields/x:field', ns)
+assert person.attrib['name'] == 'person'
+values = {f.attrib['name']: f.find('x:value', ns).text for f in person.findall('x:field',ns)}
+assert values == {'name':'Mara Weiß & Sohn','accept':'Yes','delivery':'digital','city':'mu'}, values
+assert root.find('x:f',ns) is None
+`,(await data.path())!],{stdio:'pipe'})
+  // Import the independently parsed downloaded file back into the same form.
+  await input.setInputFiles({ name: 'values.xfdf', mimeType:'application/vnd.adobe.xfdf', buffer: await readFile((await data.path())!) })
+  await expect(exchange.getByText('Already matches')).toHaveCount(4)
+  await expect(exchange.getByRole('button',{name:'Apply matching values'})).toBeDisabled()
+  await exchange.getByRole('button',{name:'Discard imported values'}).click()
+
+  // Ambiguous and active XML never alter the draft.
+  await upload(xml('<field name="name"><value>First</value></field><field name="name"><value>Second</value></field>'))
+  await expect(exchange.getByText('Duplicate value — skipped')).toHaveCount(2)
+  await expect(exchange.getByRole('button',{name:'Apply matching values'})).toBeDisabled()
+  await upload('<!DOCTYPE xfdf [<!ENTITY x SYSTEM "https://example.invalid/blocked">]>' + xml('<field name="name"><value>&x;</value></field>'))
+  await expect(exchange.getByRole('alert')).toContainText('cannot be imported')
+  await expect(name).toHaveValue('Mara Weiß & Sohn')
+  await upload(xml('<field name="name"><value>one</value><value>two</value></field>'))
+  await expect(exchange.getByRole('alert')).toContainText('cannot be imported')
+  await expect(name).toHaveValue('Mara Weiß & Sohn')
+  await exchange.getByRole('button',{name:'Hide form data exchange (XFDF)'}).click()
+  await page.getByRole('button',{name:'Prepare PDF'}).click()
+  await expect(page.getByRole('region',{name:'Results',exact:true})).toBeVisible()
+  const awaiting = page.waitForEvent('download')
+  await page.getByRole('button',{name:/^Download /}).click()
+  const pdf = await awaiting
+  execFileSync('python3',['-c',`
+import pymupdf,sys
+d=pymupdf.open(sys.argv[1])
+assert len(d)==2
+widgets=[w for p in d for w in p.widgets()]
+assert [w.field_value for w in widgets if w.field_name=='person.name']==['Mara Weiß & Sohn','Mara Weiß & Sohn']
+assert [w.field_value for w in widgets if w.field_name=='person.accept']==['Yes']
+assert [w.field_value for w in widgets if w.field_name=='person.city']==['mu']
+assert [w.field_value for w in widgets if w.field_name=='person.readonly']==['Do not edit']
+`,(await pdf.path())!],{stdio:'pipe'})
+  await audit.assertPrivate(baseline)
+  await page.getByRole('button',{name:'Start over',exact:true}).click()
+  await audit.assertClean()
+})

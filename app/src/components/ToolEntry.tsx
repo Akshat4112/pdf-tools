@@ -1,4 +1,6 @@
 import { useLocale } from '../i18n'
+import { SupportReportToolContext } from '../lib/supportReportContext'
+import { SupportReportControl } from './SupportReportPreview'
 import { lazy, Suspense, type ComponentType } from 'react'
 import { ToolLoadBoundary, ToolLoading } from './ToolLoadBoundary'
 import { breadcrumbHtml, hubForTool } from '../lib/categoryHubs'
@@ -89,11 +91,14 @@ export function ToolEntry({ tool, onExit }: { tool: ToolDefinition; onExit: () =
         <p>{t("Selected files are processed in this browser, not uploaded for conversion. Follow the file and page limits shown below.")}</p>
       </details> : null}
     </div>
+    <SupportReportToolContext.Provider value={tool.implemented ? tool.id : null}>
     <ToolLoadBoundary key={tool.id} title={t(tool.title)} onExit={onExit}>
       <Suspense fallback={<ToolLoading title={t(tool.title)} onExit={onExit} />}>
         <ToolContent tool={tool} onExit={onExit} />
       </Suspense>
     </ToolLoadBoundary>
+    {tool.implemented ? <SupportReportControl /> : null}
+    </SupportReportToolContext.Provider>
     {tool.implemented ? <ToolLoadBoundary key={`${tool.id}:${locale}`} title={t('Usage guidance')} onExit={onExit} subject="guide" headingLevel={2}>
       <Suspense fallback={null}>{GermanGuide ? <GermanGuide /> : spanishTool ? <SpanishToolGuide path={tool.route} /> : <EnglishToolGuide tool={tool} />}</Suspense>
     </ToolLoadBoundary> : null}

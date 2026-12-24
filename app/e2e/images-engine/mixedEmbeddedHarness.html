@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Test-only mixed embedded-image prototype</title></head>
+<body>
+  <h1>Test-only mixed embedded-image prototype</h1>
+  <p>Not a public feature. Copied JPEG bytes and narrow decoded RGB/grayscale PNG samples only.</p>
+  <label>PDF fixture <input id="fixture" type="file" accept="application/pdf"></label>
+  <label>ZIP byte limit <input id="limit" type="number" min="1" max="16777216" value="16777216"></label>
+  <button id="run" type="button">Run prototype</button>
+  <button id="cancel" type="button" disabled>Cancel prototype</button>
+  <p id="status" role="status">Choose a synthetic fixture.</p>
+  <p id="receipt"></p>
+  <div id="output"></div>
+  <script type="module" src="./mixedEmbeddedHarness.ts"></script>
+</body></html>

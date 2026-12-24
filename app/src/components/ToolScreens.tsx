@@ -1,4 +1,5 @@
 import { useLocale } from '../i18n'
+import { SupportReportControl } from './SupportReportPreview'
 /**
  * Preview, progress and result screens — PT-UX-003.
  *
@@ -156,7 +157,7 @@ export function FailurePanel({
     'suggest-browser': 'Try a current browser with the required features.',
   }
   return (
-    <section className="panel state-panel is-error" aria-label={t("Something went wrong")} role="alert">
+    <><section className="panel state-panel is-error" aria-label={t("Something went wrong")} role="alert">
       <h2 ref={heading} tabIndex={-1} className="panel-title">{t("That didn't work")}</h2>
       <p className="panel-summary">{t(formatError?.(error.message) ?? error.message)}</p>
       <p className="panel-hint">{t(recovery[error.recovery])} {t('No download is available from this attempt.')}</p>
@@ -170,7 +171,7 @@ export function FailurePanel({
         </button>
       </div>
       <WorkspaceCleanupNote />
-    </section>
+    </section><SupportReportControl errorCode={error.code} /></>
   )
 }
 

@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { PDFDocument } from 'pdf-lib'
 
 async function configure(page: Page, tool: 'merge' | 'split') {
   await page.goto(`${tool}/`)
@@ -70,21 +72,76 @@ for (const tool of ['merge', 'split'] as const) {
   })
 }
 
-test('PT-UI-006 split: invalidate old plan while a new preview loads', async ({ page }) => {
+test('PT-UI-006 split: recompute range edits without reparsing and invalidate plan on new input', async ({ page }) => {
   const run = await configure(page, 'split')
+  const field = page.getByRole('textbox', { name: 'Ranges (comma separated)' })
+  const preview = page.getByRole('region', { name: 'Preview', exact: true })
+  const results = page.getByRole('region', { name: 'Results', exact: true })
+  const downloads = page.getByRole('button', { name: /^Download / })
+  await expect(page.getByText('Parts: 1, 2–3', { exact: true })).toBeVisible()
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
   let blocked = 0
+  let workersStarted = 0
+  page.on('worker', () => { workersStarted++ })
   await page.route('**/assets/pdf.worker.min.mjs', async route => { blocked++; await gate; await route.continue() })
+  const replacement = await PDFDocument.create()
+  for (let n = 1; n <= 4; n++) replacement.addPage().drawText(`REPLACEMENT PAGE ${n}`)
   try {
-    await page.getByRole('textbox', { name: 'Ranges (comma separated)' }).fill('1-2, 3')
-    await expect.poll(() => blocked).toBeGreaterThan(0)
-    await expect(run).toBeDisabled()
-    await expect(page.getByRole('region', { name: 'Preview', exact: true })).toContainText('Reading the document')
+    await field.fill('1-2, 3')
+    await expect(run).toBeEnabled()
+    await expect(page.getByText('Parts: 1–2, 3', { exact: true })).toBeVisible()
     await expect(page.getByText('Parts: 1, 2–3', { exact: true })).toHaveCount(0)
+    await field.fill('1, 4')
+    await expect(run).toBeDisabled()
+    await expect(preview).toContainText("Range '4' is not valid for a 3-page document.")
+    await expect(page.getByText('Parts: 1–2, 3', { exact: true })).toHaveCount(0)
+    await field.fill('1-2, 3')
+    await expect(run).toBeEnabled()
+    await expect(page.getByText('Parts: 1–2, 3', { exact: true })).toBeVisible()
+    expect(blocked).toBe(0)
+    expect(workersStarted).toBe(0)
+    // New input genuinely needs a new worker. Hold its response while proving
+    // old preview cannot be used, even when the requested range subsequently changes.
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'replacement.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await replacement.save()),
+    })
+    await expect.poll(() => blocked).toBeGreaterThan(0)
+    await expect(page.locator('.file-row')).toHaveCount(1)
+    await expect(page.locator('.file-row')).toContainText('replacement.pdf')
+    await expect(run).toBeDisabled()
+    await expect(preview).toContainText('Reading the document')
+    await expect(page.getByText('Parts: 1–2, 3', { exact: true })).toHaveCount(0)
+    await field.fill('1, 4')
+    await expect(run).toBeDisabled()
+    await expect(preview).toContainText('Reading the document')
+    await expect(results).toHaveCount(0)
+    await expect(downloads).toHaveCount(0)
   } finally { release() }
+  await page.unrouteAll({ behavior: 'wait' })
   await expect(run).toBeEnabled()
-  await expect(page.getByText('Parts: 1–2, 3', { exact: true })).toBeVisible()
+  await expect(preview).toContainText('2 files from a 4-page document')
+  await expect(page.getByText('Parts: 1, 4', { exact: true })).toBeVisible()
+  await expect(page.getByText('Parts: 1–2, 3', { exact: true })).toHaveCount(0)
+  await run.click()
+  await expect(results).toBeVisible()
+  const pending = page.waitForEvent('download')
+  await downloads.click()
+  const download = await pending
+  execFileSync('python3', ['-c', `
+import pymupdf,zipfile,sys
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    assert archive.testzip() is None
+    assert len(archive.namelist()) == 2
+    for name,n in zip(archive.namelist(),[1,4]):
+        with pymupdf.open(stream=archive.read(name),filetype='pdf') as pdf:
+            assert len(pdf)==1
+            assert pdf[0].get_text().strip() == f"REPLACEMENT PAGE {n}"
+`, (await download.path())!], {stdio:'pipe'})
+  await page.getByRole('button', {name:'Start over',exact:true}).click()
+  await expect(results).toHaveCount(0)
+  await expect(downloads).toHaveCount(0)
+  await expect(run).toBeDisabled()
 })
 
 test('PT-UI-006 merge: recover from failure, show actual size and revoke reused URLs', async ({ page }) => {

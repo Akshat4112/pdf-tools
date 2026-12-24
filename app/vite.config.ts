@@ -239,9 +239,14 @@ function prerenderRoutes(): Plugin {
   }
 }
 
+// Only a CI source revision or an explicitly supplied public build revision is reported.
+const buildRevision = process.env.PDF_TOOLS_PUBLIC_BUILD_REVISION ??
+  (process.env.GITHUB_ACTIONS === 'true' ? process.env.GITHUB_SHA : undefined)
+const publicBuildRevision = buildRevision && /^[a-f0-9]{40}$/.test(buildRevision) ? buildRevision : null
+
 export default defineConfig({
   base: SITE_BASE,
-  define: { __PDF_TOOLS_CUSTOM_DOMAIN__: JSON.stringify(CUSTOM_DOMAIN) },
+  define: { __PDF_TOOLS_CUSTOM_DOMAIN__: JSON.stringify(CUSTOM_DOMAIN), __PDF_TOOLS_PUBLIC_BUILD_REVISION__: JSON.stringify(publicBuildRevision) },
   plugins: [react(), copyPdfjsAssets(), prerenderRoutes()],
   build: {
     manifest: true,

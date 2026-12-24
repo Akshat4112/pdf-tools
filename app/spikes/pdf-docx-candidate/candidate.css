@@ -1,0 +1,11 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+body { margin: 0; }
+.docx-candidate { max-width: 46rem; margin-inline: auto; padding: 1rem; }
+.eyebrow { font-weight: bold; font-size: .85rem; }
+.docx-candidate form { display: grid; gap: .75rem; }
+.docx-candidate label { font-weight: 600; }
+.docx-candidate :is(input,button,a) { font: inherit; max-inline-size: 100%; }
+.docx-candidate :is(input,button,a):focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.selected, .docx-candidate section p { overflow-wrap: anywhere; }
+.docx-candidate [role="alert"]:not(:empty) { font-weight:bold; }

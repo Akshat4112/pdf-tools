@@ -9,6 +9,7 @@ import type { VerifiedOutput } from '../outputs/verify'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
 import { phaseFromJobState } from './screenPhase'
+import { FacingPageSplit } from './FacingPageSplit'
 import './CropTool.css'
 
 const edges = ['top', 'right', 'bottom', 'left'] as const
@@ -59,6 +60,13 @@ function CropPreview({ bytes, pageNumber, geometry, margins }: { bytes: Uint8Arr
 }
 
 export default function CropTool({ onExit }: { onExit(): void }) {
+  const [facing, setFacing] = useState(false)
+  const [returned, setReturned] = useState(false)
+  return facing ? <FacingPageSplit onExit={onExit} onBack={() => { setFacing(false); setReturned(true) }}/>
+    : <CropMarginsTool onExit={onExit} onFacing={() => setFacing(true)} restoreFacingFocus={returned}/>
+}
+
+function CropMarginsTool({ onExit, onFacing, restoreFacingFocus }: { onExit(): void; onFacing(): void; restoreFacingFocus: boolean }) {
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const [margins, setMargins] = useState<CropMargins>(NO_MARGINS)
   const [scope, setScope] = useState<'all' | 'selected'>('all')
@@ -71,6 +79,8 @@ export default function CropTool({ onExit }: { onExit(): void }) {
   const [failure, setFailure] = useState<ToolError | null>(null)
   const [session] = useState(() => new FileSession())
   const job = useRef<Job<CropInput, VerifiedOutput> | null>(null)
+  const facingButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (restoreFacingFocus) facingButton.current?.focus() }, [restoreFacingFocus])
   const selected = files.find(file => !file.error)
   const current = selected && source?.id === selected.id ? source : null
   const pages = current?.pages, page = pages?.[previewPage - 1]
@@ -136,6 +146,7 @@ export default function CropTool({ onExit }: { onExit(): void }) {
     </header>
     <p className="panel-hint" role="note"><strong>Cropping is not redaction.</strong> Cropped content remains in the file and may be recovered. The original file stays unchanged.</p>
     {phase === 'configure' ? <>
+      {!files.length ? <button ref={facingButton} type="button" className="btn-ghost" onClick={onFacing}>Split facing-page scans instead</button> : null}
       <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles}/>
       {selected && !current ? <p role="status">Reading PDF pages…</p> : null}
       {current?.error ? <p role="alert">{current.error.message}</p> : null}

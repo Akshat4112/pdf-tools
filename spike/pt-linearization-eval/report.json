@@ -1,0 +1,174 @@
+{
+  "date": "2026-12-23",
+  "baseCommit": "cb98380360c39820d626d203d6d38ee0586b8116",
+  "node": "24.24.0",
+  "python": "3.12",
+  "pymupdf": "1.26.6",
+  "pypdf": "6.21.4",
+  "syntheticOnly": true,
+  "wasmPackage": "@neslinesli93/qpdf-wasm@0.3.1",
+  "pdfjs": "6.4.299",
+  "wasmSha256": "69a17eecb26ef73e6b853487500802b18523c7b453382de0063bb2d387edb6bd",
+  "probe": {
+    "wasmQpdfVersion": [
+      "probe.mjs version 12.2.0",
+      "Run probe.mjs --copyright to see copyright and license information."
+    ],
+    "results": [
+      {
+        "fixture": "small",
+        "qpdfCheck": [
+          "/input.pdf: no linearization errors"
+        ],
+        "qpdfCheckCode": 0,
+        "tamperedCheckCode": 0,
+        "tamperedCheckMessages": [
+          "/input.pdf is not linearized"
+        ]
+      },
+      {
+        "fixture": "large",
+        "qpdfCheck": [
+          "/input.pdf: no linearization errors"
+        ],
+        "qpdfCheckCode": 0,
+        "tamperedCheckCode": 0,
+        "tamperedCheckMessages": [
+          "/input.pdf is not linearized"
+        ]
+      }
+    ],
+    "ranges": {
+      "large": {
+        "firstPageText": "FAST WEB VIEW SYNTHETIC PAGE 1",
+        "fileBytes": 2159570,
+        "requests": [
+          {
+            "range": null,
+            "status": 200,
+            "writtenBodyBytes": 0
+          },
+          {
+            "range": "bytes=0-65535",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          },
+          {
+            "range": "bytes=2097152-2159569",
+            "status": 206,
+            "writtenBodyBytes": 62418
+          },
+          {
+            "range": "bytes=1835008-1900543",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          },
+          {
+            "range": "bytes=1507328-1572863",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          },
+          {
+            "range": "bytes=1179648-1245183",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          },
+          {
+            "range": "bytes=917504-983039",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          },
+          {
+            "range": "bytes=589824-655359",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          },
+          {
+            "range": "bytes=262144-327679",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          }
+        ],
+        "bodyBytesWrittenBeforeFirstPageText": 521170,
+        "bodyBytesWrittenBeforeFirstPagePaint": 521170,
+        "firstPagePixelSha256": "b14f11e27ed8e8f0f05d89d4c39b0dfaf99c83487dc752f107c422429b8e7967"
+      },
+      "large-linearized": {
+        "firstPageText": "FAST WEB VIEW SYNTHETIC PAGE 1",
+        "fileBytes": 2160465,
+        "requests": [
+          {
+            "range": null,
+            "status": 200,
+            "writtenBodyBytes": 0
+          },
+          {
+            "range": "bytes=0-65535",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          },
+          {
+            "range": "bytes=2097152-2160464",
+            "status": 206,
+            "writtenBodyBytes": 63313
+          },
+          {
+            "range": "bytes=1835008-1900543",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          },
+          {
+            "range": "bytes=1507328-1572863",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          },
+          {
+            "range": "bytes=1179648-1245183",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          },
+          {
+            "range": "bytes=917504-983039",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          },
+          {
+            "range": "bytes=589824-655359",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          },
+          {
+            "range": "bytes=262144-327679",
+            "status": 206,
+            "writtenBodyBytes": 65536
+          }
+        ],
+        "bodyBytesWrittenBeforeFirstPageText": 522065,
+        "bodyBytesWrittenBeforeFirstPagePaint": 522065,
+        "firstPagePixelSha256": "b14f11e27ed8e8f0f05d89d4c39b0dfaf99c83487dc752f107c422429b8e7967"
+      }
+    }
+  },
+  "independent": [
+    {
+      "fixture": "small",
+      "inputBytes": 2698,
+      "outputBytes": 3291,
+      "byteDelta": 593,
+      "firstPageSectionEnd": 1500,
+      "pageCount": 3,
+      "inputSha256": "326571cc5a7d24ccd35f3324bfbf9414c220765d96d95d642dddecae0b457404",
+      "independentReaderReadback": "PyMuPDF geometry/rotation/text/pixels and strict pypdf text matched"
+    },
+    {
+      "fixture": "large",
+      "inputBytes": 2159570,
+      "outputBytes": 2160465,
+      "byteDelta": 895,
+      "firstPageSectionEnd": 1189,
+      "pageCount": 8,
+      "inputSha256": "8f9b61aa55c87729bb1c517db2e7fbbf66f1de9aa0f63093e6f038fbb9a34e93",
+      "independentReaderReadback": "PyMuPDF geometry/rotation/text/pixels and strict pypdf text matched"
+    }
+  ]
+}
