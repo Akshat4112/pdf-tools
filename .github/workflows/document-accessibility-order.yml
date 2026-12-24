@@ -1,0 +1,120 @@
+name: Synthetic document accessibility order evidence (#392)
+# Fixed synthetic PDF sources and controlled JSON reports only; no deployment or uploads.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/document-accessibility-order.yml'
+      - 'app/src/tools/documentAccessibility*.ts'
+      - 'app/src/components/DocumentAccessibilityPanel.tsx'
+      - 'app/src/components/DocumentInfoTool.tsx'
+      - 'app/src/tools/documentInfoFlow.ts'
+      - 'app/src/__tests__/documentAccessibility*.ts'
+      - 'app/e2e/documentAccessibility.spec.ts'
+      - 'app/e2e/helpers/**'
+      - 'app/src/engines/**'
+      - 'app/src/validation/**'
+      - 'app/src/security/**'
+      - 'app/src/jobs/**'
+      - 'app/src/session/**'
+      - 'app/src/outputs/**'
+      - 'app/src/registry.ts'
+      - 'app/src/lib/siteConfig.ts'
+      - 'app/src/components/FileSelection.tsx'
+      - 'app/src/components/ToolScreens.tsx'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/playwright.config.ts'
+      - 'app/vite.config.ts'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/public/**'
+      - 'scripts/**'
+      - 'spike/pt-accessibility-order-eval/**'
+      - 'docs/architecture/PT-GAP-392-accessibility-diagnostics.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/document-accessibility-order.yml'
+      - 'app/src/tools/documentAccessibility*.ts'
+      - 'app/src/components/DocumentAccessibilityPanel.tsx'
+      - 'app/src/components/DocumentInfoTool.tsx'
+      - 'app/src/tools/documentInfoFlow.ts'
+      - 'app/src/__tests__/documentAccessibility*.ts'
+      - 'app/e2e/documentAccessibility.spec.ts'
+      - 'app/e2e/helpers/**'
+      - 'app/src/engines/**'
+      - 'app/src/validation/**'
+      - 'app/src/security/**'
+      - 'app/src/jobs/**'
+      - 'app/src/session/**'
+      - 'app/src/outputs/**'
+      - 'app/src/registry.ts'
+      - 'app/src/lib/siteConfig.ts'
+      - 'app/src/components/FileSelection.tsx'
+      - 'app/src/components/ToolScreens.tsx'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/playwright.config.ts'
+      - 'app/vite.config.ts'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/public/**'
+      - 'scripts/**'
+      - 'spike/pt-accessibility-order-eval/**'
+      - 'docs/architecture/PT-GAP-392-accessibility-diagnostics.md'
+permissions:
+  contents: read
+concurrency:
+  group: document-accessibility-order-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic-order:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Locked dependencies and bundled browser
+        run: |
+          npm ci
+          node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+      - name: Pinned independent PDF reader
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/accessibility-order-reader"
+          "$RUNNER_TEMP/accessibility-order-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/accessibility-order-reader/bin/python3" -c 'import pymupdf;print(pymupdf.VersionBind)'
+      - name: Typed fixed synthetic sources and independent declaration/report verification
+        run: |
+          npx tsc -p tsconfig.test.json --noEmit
+          npx tsc -p tsconfig.e2e.json --noEmit
+          receipts=$(mktemp -d "$RUNNER_TEMP/accessibility392-order.XXXXXX")
+          PDF_ACCESSIBILITY_ORDER_RECEIPTS="$receipts" npx vitest run src/__tests__/documentAccessibility.test.ts --maxWorkers=2
+          "$RUNNER_TEMP/accessibility-order-reader/bin/python3" ../spike/pt-accessibility-order-eval/verify.py "$receipts"
+      - name: Actual Document Info browser route against legacy build
+        run: |
+          npm run build
+          npx playwright test e2e/documentAccessibility.spec.ts --max-failures=1
+      - name: Actual Document Info browser route against dedicated-domain build
+        run: |
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npx playwright test e2e/documentAccessibility.spec.ts --max-failures=1
+      # No source PDF, extracted declarations, screenshots, traces or report artifacts uploaded.
