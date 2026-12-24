@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'app/prototypes/pdf-attachments/**'
+      - 'app/e2e/documentAttachments.spec.ts'
+      - 'app/e2e/helpers/privacyAudit.ts'
+      - 'app/playwright.config.ts'
       - 'app/src/**'
       - 'app/package*.json'
       - 'app/tsconfig*.json'
@@ -18,6 +21,9 @@ on:
     branches: [main]
     paths:
       - 'app/prototypes/pdf-attachments/**'
+      - 'app/e2e/documentAttachments.spec.ts'
+      - 'app/e2e/helpers/privacyAudit.ts'
+      - 'app/playwright.config.ts'
       - 'app/src/**'
       - 'app/package*.json'
       - 'app/tsconfig*.json'
@@ -87,4 +93,11 @@ jobs:
           printf '%s\n' "$RUNNER_TEMP/attachment-reader/bin" >> "$GITHUB_PATH"
       - name: Synthetic list, explicitly selected download and independent byte readback
         run: npx playwright test --config playwright.attachments.config.ts --max-failures=1
+      - name: Existing Document Info workspace, bounded catalog list and raw text output
+        run: npx playwright test e2e/documentAttachments.spec.ts e2e/documentInfo.spec.ts e2e/documentInfoLifecycle.spec.ts --max-failures=1
+      - name: Existing Document Info workspace on dedicated-domain build
+        run: |
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npx playwright test e2e/documentAttachments.spec.ts e2e/documentInfo.spec.ts e2e/documentInfoLifecycle.spec.ts --max-failures=1
       # No document artifacts, screenshots, traces, or uploads. No deploy job.
