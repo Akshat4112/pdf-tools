@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.test.json","include":["prototypes/pdf-overlay","vite.overlay.config.ts","vitest.overlay.config.ts","playwright.overlay.config.ts"]}
