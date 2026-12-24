@@ -115,8 +115,8 @@ jobs:
           apt-get install -y --no-install-recommends ca-certificates python3-venv qpdf unzip
           /usr/bin/python3 -m venv "$RUNNER_TEMP/r1-pdf-reader"
           "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -c 'import ssl'
-          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
-          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -c 'import pymupdf'
+          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0 Pillow==13.0.0
+          "$RUNNER_TEMP/r1-pdf-reader/bin/python3" -c 'import pymupdf, PIL; print(pymupdf.VersionBind, PIL.__version__)'
           qpdf --version
           command -v unzip
           printf '%s\n' "$RUNNER_TEMP/r1-pdf-reader/bin" >> "$GITHUB_PATH"
