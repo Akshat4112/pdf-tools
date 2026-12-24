@@ -1,0 +1,2 @@
+import {PDFDocument,degrees,rgb} from 'pdf-lib'
+export async function makeHeaderFooterFixture(){const doc=await PDFDocument.create({updateMetadata:false});for(const [i,r] of [0,90,180,270].entries()){const page=doc.addPage([420+i*20,500-i*15]);if(i%2)page.setCropBox(20,30,380,400);page.setRotation(degrees(r));page.drawText(`Original body ${i+1}`,{x:150,y:220,size:16});page.drawRectangle({x:180,y:200,width:20,height:10,color:rgb(0,.3,.7)})}return doc.save()}
