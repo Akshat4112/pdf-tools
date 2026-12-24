@@ -2,7 +2,8 @@ import { test,expect,type Page } from '@playwright/test'
 import { PDFDocument,degrees,rgb } from 'pdf-lib'
 import { explicitSignatureFixture,indirectStreamLengthFixture } from '../../src/__tests__/rewriteSafetyFixtures'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp,rm,writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdtemp,readFile,rm,writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -41,13 +42,13 @@ first=out[0];widgets={w.field_name:w for w in first.widgets()};widgets['Prüfung
 out.save(sys.argv[3]);filled=p.open(sys.argv[3]);again={w.field_name:w for w in filled[0].widgets()};assert again['Prüfung'].field_value=='Changed' and again['Consent'].field_value=='Off'
 assert min(filled[0].get_pixmap(clip=p.Rect(44,44,156,60)).samples)<100
 `
-async function add(page:Page,opts:{name:string;page:number;kind?:'text'|'checkbox';value:string|boolean;required:boolean;y:number}){
+async function add(page:Page,opts:{name:string;page:number;kind?:'text'|'checkbox';value:string|boolean;required:boolean;y:number;x?:number}){
   const kind=opts.kind??'text'
   await page.getByRole('combobox',{name:'Field type',exact:true}).selectOption(kind)
   await page.getByLabel('Field name (unique, no dots)',{exact:true}).fill(opts.name)
   await page.getByLabel('Field label (tooltip/accessibility)',{exact:true}).fill(`${opts.name} label`)
   await page.getByRole('combobox',{name:'Target page'}).selectOption(String(opts.page))
-  await page.getByLabel('Left (pt)',{exact:true}).fill('40');await page.getByLabel('Top (pt)',{exact:true}).fill(String(opts.y))
+  await page.getByLabel('Left (pt)',{exact:true}).fill(String(opts.x??40));await page.getByLabel('Top (pt)',{exact:true}).fill(String(opts.y))
   await page.getByLabel('Width (pt)',{exact:true}).fill(kind==='checkbox'?'24':'120');await page.getByLabel('Height (pt)',{exact:true}).fill('24')
   if(kind==='checkbox')await page.getByLabel('Checked by default',{exact:true}).setChecked(Boolean(opts.value));else await page.getByLabel('Default text',{exact:true}).fill(String(opts.value))
   await page.getByLabel('Required field',{exact:true}).setChecked(opts.required)
@@ -90,4 +91,94 @@ test('refuse an orphan parsed signature and ambiguous indirect stream Length bef
     await page.goto('prototypes/acroform-authoring/');await page.getByLabel('Choose a static PDF').setInputFiles({name:'guard.pdf',mimeType:'application/pdf',buffer:Buffer.from(bytes)})
     await expect(page.getByRole('alert')).toContainText(/requires a readable unsigned static PDF|digital signature indicator|cannot be safely rewritten/);await expect(page.getByRole('button',{name:'Create verified editable copy'})).toHaveCount(0)
   }
+})
+
+// Characterization only: a green test demonstrates trustworthy observed evidence,
+// not that the reader necessarily follows the requested array order.
+test('synthetic PDF.js keyboard order characterization',async({page,browser,browserName,baseURL})=>{
+  const origin=new URL(baseURL!).origin,external:string[]=[]
+  await page.context().route('**/*',route=>{
+    const req=route.request(),url=new URL(req.url())
+    if(['blob:','data:'].includes(url.protocol)||url.origin===origin&&req.method()==='GET'&&!req.postData())return route.continue()
+    external.push('Unexpected request outside local assets');return route.abort()
+  })
+  const source=await fixture(),original=Buffer.from(source)
+  await page.goto('prototypes/acroform-authoring/')
+  await page.getByLabel('Choose a static PDF').setInputFiles({name:'source.pdf',mimeType:'application/pdf',buffer:source})
+  await expect(page.getByText('Source ready. Enter a field and choose its position.')).toBeVisible()
+  await add(page,{name:'Right',page:1,x:165,y:40,value:'Right',required:false})
+  await add(page,{name:'Lower',page:1,y:90,kind:'checkbox',value:true,required:true})
+  await add(page,{name:'Left',page:1,y:40,value:'Left',required:true})
+  await add(page,{name:'Next',page:2,y:40,value:'Next',required:false})
+  await page.getByRole('button',{name:'Create verified editable copy'}).click()
+  await expect(page.getByText('Verified editable PDF copy ready.',{exact:true})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Download editable PDF copy'})).toBeEnabled()
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download editable PDF copy'}).click()])
+  const dir=await mkdtemp(join(tmpdir(),'authoring-tab-order-'))
+  try{
+    const out=join(dir,'authored.pdf');await download.saveAs(out)
+    expect(source).toEqual(original)
+    execFileSync('python3',['-c',`
+import pymupdf as p,sys
+d=p.open(sys.argv[1])
+assert [w.field_name for w in d[0].widgets()]==['Right','Lower','Left']
+assert [w.field_name for w in d[1].widgets()]==['Next']
+assert d.xref_get_key(d[0].xref,'Tabs')[0]=='null'
+assert d.xref_get_key(d[1].xref,'Tabs')[0]=='null'
+for page in d:
+    for w in page.widgets() or []:
+        assert w.field_label==w.field_name+' label'
+`,out],{stdio:'pipe'})
+    const authored=await readFile(out),digest=createHash('sha256').update(authored).digest('hex')
+    const handoff={role:'authoring-tab-order376-controlled-test',bytes:Array.from(authored),digest,length:authored.length}
+    const openEvidence=async(expectedDigest:string)=>{
+      await page.goto('prototypes/acroform-authoring/tab-order.html')
+      await expect(page.locator('input[type=file]')).toHaveCount(0)
+      await page.evaluate(async data=>{
+        const modulePath='/prototypes/acroform-authoring/tab-order.ts'
+        const reader=await import(modulePath)
+        await reader.runSyntheticEvidence(data)
+      },{...handoff,digest:expectedDigest})
+    }
+    // Same benign bytes, deliberately incorrect transfer hash; no parser
+    // entry or widget affordance should be offered on this rejected handoff.
+    await openEvidence((digest[0]==='0'?'1':'0')+digest.slice(1))
+    await expect(page.getByRole('status')).toHaveText('Synthetic reader could not render the controlled copy')
+    await expect(page.locator('#viewer .annotationLayer input, #viewer canvas')).toHaveCount(0)
+    await expect(page.getByRole('button',{name:'Start keyboard traversal'})).toBeDisabled()
+    await openEvidence(digest)
+    await expect(page.getByRole('status')).toHaveText('PDF.js 6.4.299 annotation layers ready')
+    const controls=page.locator('#viewer .annotationLayer input')
+    await expect(controls).toHaveCount(4)
+    for(const c of await controls.all())await expect(c).toBeVisible()
+    const active=()=>page.evaluate(()=>{
+      const a=document.activeElement
+      return a instanceof HTMLInputElement?{name:a.name,label:a.getAttribute('aria-label')||a.closest('section')?.title||a.title}:null
+    })
+    await page.getByRole('button',{name:'Start keyboard traversal'}).click()
+    const forward=[]
+    for(let i=0;i<4;i++){await page.keyboard.press('Tab');forward.push(await active())}
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button',{name:'End keyboard traversal'})).toBeFocused()
+    const reverse=[]
+    for(let i=0;i<4;i++){await page.keyboard.press('Shift+Tab');reverse.push(await active())}
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.getByRole('button',{name:'Start keyboard traversal'})).toBeFocused()
+    const names=forward.map(v=>v?.name)
+    expect([...names].sort()).toEqual(['Left','Lower','Next','Right'])
+    expect(reverse).toEqual([...forward].reverse())
+    for(const entry of forward)expect(entry?.label).toBe(entry?.name+' label')
+    const requested=['Right','Lower','Left','Next']
+    console.log(JSON.stringify({reader:'PDF.js 6.4.299 annotation layer',browser:browserName,browserVersion:browser.version(),requested,forward,reverse,matchesRequested:JSON.stringify(names)===JSON.stringify(requested)}))
+    await page.evaluate(async()=>{
+      const modulePath='/prototypes/acroform-authoring/tab-order.ts'
+      const reader=await import(modulePath)
+      await reader.disposeSyntheticEvidence()
+    })
+    await expect(controls).toHaveCount(0)
+    await expect(page.locator('#viewer canvas')).toHaveCount(0)
+    await expect(page.getByRole('button',{name:'Start keyboard traversal'})).toBeDisabled()
+    await expect(page.getByRole('status')).toHaveText('Synthetic reading session closed')
+    expect(external).toEqual([])
+  }finally{await rm(dir,{recursive:true,force:true})}
 })
