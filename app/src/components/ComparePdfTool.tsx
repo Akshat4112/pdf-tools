@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type Ref } from 'react'
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type Ref } from 'react'
 import { sanitizeFileName } from '../security/fileNames'
 import { QUOTAS, type ToolError } from '../registry'
 import {
@@ -123,7 +123,15 @@ function ComparisonProgress({ progress, cancel }: { progress: { done: number; to
   </section>
 }
 
+const SelectableTextCompareTool = lazy(() => import('./SelectableTextCompareTool'))
+
 export default function ComparePdfTool({ onExit }: { onExit(): void }) {
+  const [textMode, setTextMode] = useState(false)
+  const [returned, setReturned] = useState(false)
+  return textMode ? <Suspense fallback={<p role="status">Opening selectable-text comparison…</p>}><SelectableTextCompareTool onBack={() => {setReturned(true);setTextMode(false)}} onExit={onExit} /></Suspense> : <VisualCompareTool onExit={onExit} onText={() => setTextMode(true)} returned={returned} />
+}
+
+function VisualCompareTool({ onExit, onText, returned }: { onExit(): void; onText(): void; returned:boolean }) {
   const [original, setOriginal] = useState<File | null>(null)
   const [revised, setRevised] = useState<File | null>(null)
   const [selectionVersion, setSelectionVersion] = useState(0)
@@ -138,7 +146,7 @@ export default function ComparePdfTool({ onExit }: { onExit(): void }) {
   const originalButton = useRef<HTMLButtonElement>(null)
 
   // Explicit resets also remount the pickers, clearing their local drop warnings.
-  useLayoutEffect(() => { if (selectionVersion > 0) originalButton.current?.focus() }, [selectionVersion])
+  useLayoutEffect(() => { if (selectionVersion > 0 || returned) originalButton.current?.focus() }, [selectionVersion, returned])
   useEffect(() => () => { const task = active.current; active.current = null; task?.abort() }, [])
   const overSize = [original, revised].some(file => file && file.size > COMPARE_LIMITS.maxBytes)
 
@@ -208,6 +216,7 @@ export default function ComparePdfTool({ onExit }: { onExit(): void }) {
     {!running && !result && <form className="panel" onSubmit={run}>
       <h2 className="panel-title">Choose two PDFs</h2>
       <p>Up to 25 MiB and 40 pages per file. Use unlocked PDFs.</p>
+      <button className="btn-ghost" type="button" onClick={onText}>Switch to selectable-text comparison (clears selected files)</button>
       <div className="compare-pdf-grid">
         <CompareFileInput key={`original-${selectionVersion}`} buttonRef={originalButton} label="Choose original PDF" file={original} onChange={file => changeFile(setOriginal, file)} />
         <CompareFileInput key={`revised-${selectionVersion}`} label="Choose revised PDF" file={revised} onChange={file => changeFile(setRevised, file)} />

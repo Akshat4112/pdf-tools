@@ -11,6 +11,10 @@ on:
       - 'app/src/tools/textComparePrototype.ts'
       - 'app/src/__tests__/textComparePrototype.test.ts'
       - 'app/src/tools/compareFlow.ts'
+      - 'app/src/components/ComparePdfTool.tsx'
+      - 'app/src/components/SelectableTextCompareTool.*'
+      - 'app/e2e/comparePdf.spec.ts'
+      - 'app/e2e/selectableTextCompare.spec.ts'
       - 'app/src/engines/pdfjs.ts'
       - 'app/src/security/pdfPolicy.ts'
       - 'app/src/outputs/verify.ts'
@@ -28,6 +32,10 @@ on:
       - 'app/src/tools/textComparePrototype.ts'
       - 'app/src/__tests__/textComparePrototype.test.ts'
       - 'app/src/tools/compareFlow.ts'
+      - 'app/src/components/ComparePdfTool.tsx'
+      - 'app/src/components/SelectableTextCompareTool.*'
+      - 'app/e2e/comparePdf.spec.ts'
+      - 'app/e2e/selectableTextCompare.spec.ts'
       - 'app/src/engines/pdfjs.ts'
       - 'app/src/security/pdfPolicy.ts'
       - 'app/src/outputs/verify.ts'
@@ -86,10 +94,15 @@ jobs:
           PDF_TOOLS_TEXT_RESEARCH=1 PDF_TEXT_RESEARCH_OUT_DIR="$output" npx vite build --config research/text-compare/vite.config.ts
       - name: Actual synthetic-only desktop and mobile-emulated Chromium checks
         run: npx playwright test --config research/text-compare/playwright.config.ts
-      - name: Verify the normal production build contains no research route or module marker
+      - name: Verify the normal production build excludes the separate harness and includes the chosen workspace
         run: |
           unset PDF_TEXT_RESEARCH_OUT_DIR PDF_TOOLS_TEXT_RESEARCH
           npm run build
           test ! -e dist/research
           if grep -R -F -l --include='*.html' --include='*.js' 'Local selectable-text comparison research harness' dist; then exit 1; else test "$?" -eq 1; fi
-          if grep -R -F -l --include='*.js' 'exact-extracted-text-only' dist; then exit 1; else test "$?" -eq 1; fi
+          test -f dist/.vite/manifest.json
+          if grep -F 'research/text-compare' dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
+          grep -F 'src/components/SelectableTextCompareTool.tsx' dist/.vite/manifest.json
+          grep -R -F -l --include='*.js' 'exact-extracted-text-only' dist
+      - name: Actual existing public route visual and explicit selectable-text regression
+        run: npx playwright test e2e/comparePdf.spec.ts e2e/selectableTextCompare.spec.ts
