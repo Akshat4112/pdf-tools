@@ -12,4 +12,4 @@ No response-time guarantee or independent security certification is claimed. Thi
 
 ## Scope and evidence
 
-The current public deployment is the primary supported target; no historical version support window has been established. See the [privacy notice](https://akshat4112.github.io/pdf-tools/privacy/), [trust evidence](https://akshat4112.github.io/pdf-tools/trust/), [local-processing audit](docs/security/PT-SEC-002-local-processing-audit.md) and [supply-chain policy](docs/security/PT-SEC-003-supply-chain.md). Website hosting requests remain subject to GitHub Pages' data collection policy. Clearing a workspace is not secure erasure.
+The current public deployment is the primary supported target; no historical version support window has been established. See the [privacy notice](https://mypdfplace.de/privacy/), [trust evidence](https://mypdfplace.de/trust/), [local-processing audit](docs/security/PT-SEC-002-local-processing-audit.md) and [supply-chain policy](docs/security/PT-SEC-003-supply-chain.md). Website hosting requests remain subject to GitHub Pages' data collection policy. Clearing a workspace is not secure erasure.
