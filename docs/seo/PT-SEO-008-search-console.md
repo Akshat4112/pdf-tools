@@ -7,35 +7,35 @@ Status: **in progress; owner-account actions are pending**. A public crawl check
 | Setting | Intended value |
 | --- | --- |
 | Property type | URL prefix |
-| Exact property | `https://akshat4112.github.io/pdf-tools/` |
-| Sitemap | `https://akshat4112.github.io/pdf-tools/sitemap.xml` |
-| Hosting | Existing GitHub Pages project site; no domain change |
-| Public prerequisite report | `PT-SEO-008-public-readiness.json` beside this document |
+| Exact property | `https://mypdfplace.de/` |
+| Sitemap | `https://mypdfplace.de/sitemap.xml` |
+| Hosting | Dedicated domain for the GitHub Pages PDF Tools project |
+| Historical prerequisite report | `PT-SEO-008-public-readiness.json` (legacy property, October 26; not current migration evidence) |
 
-This prefix covers this project, including its tool and category routes. Keep the HTTPS protocol, `/pdf-tools/` path and final slash. A property for the whole GitHub Pages origin would include other projects; a Domain property requires DNS verification and is not the choice for this subdirectory. A custom domain remains a separate owner decision.
+The dedicated domain has been selected for PDF Tools only. Prefer this exact HTTPS URL-prefix property; an already verified `mypdfplace.de` Domain property in the owner's account may also cover it. Keep the old exact `https://akshat4112.github.io/pdf-tools/` prefix for migration observations, not the current sitemap submission. Do not select or modify the separate portfolio property. The old path-level property cannot use Change of Address; see the [migration runbook](../operations/custom-domain-migration.md).
 
 ## Public readiness evidence
 
-The report records the observation time, deployed sitemap, HTTP responses, HTML-declared canonicals, HTML/header indexing directives and origin robots check. It compares the deployed inventory with a local build from merge `05ead73f53ca1926a91ccc5b78ec267afa5427fd` (PR #68). Matching public prerequisites does not prove which commit is deployed or which URLs Google has indexed.
-
-Reproduce from the repository root:
+The checked-in historical receipt compared a legacy build with the then-deployed inventory. It must not be interpreted as evidence that the custom domain is indexed. Reproduce both offline gates from the repository root, using each build before overwriting `dist`:
 
 ```sh
 npm --prefix app ci
-npm --prefix app run build
 python3 -B -m unittest discover -s scripts -p test_search_console_readiness.py
-python3 -B scripts/check_search_console_readiness.py
-python3 -B scripts/check_search_console_readiness.py --live --output /tmp/pdf-tools-readiness.json
+npm --prefix app run build
+python3 -B scripts/check_search_console_readiness.py --target legacy
+PDF_TOOLS_CUSTOM_DOMAIN=1 npm --prefix app run build
+python3 -B scripts/check_search_console_readiness.py --target custom
+python3 -B scripts/check_search_console_readiness.py --target custom --live --check-legacy-redirects --output /tmp/pdf-tools-custom-readiness.json
 ```
 
-The live option sends credential-free GET requests only to this property's exact public sitemap/directory URLs and the shared origin's `/robots.txt`. It refuses cross-site redirects, query strings, fragments and noncanonical paths. It never opens, selects or uploads a document. Tests exercise rejected URLs, redirects, sitemap duplicates, canonical failures, noindex headers and implicit HTML heads. CI runs the offline check against each build; production checks remain explicit to avoid coupling PRs to deployment timing or network availability.
+The explicitly selected target is checked against its own sitemap and declared canonicals. The custom build must also declare the custom sitemap in its root robots file. The optional live mode sends credential-free bounded GET requests only to the selected public sitemap/routes and origin robots file. It does not follow redirects. The separate migration check observes a direct permanent 301/308 for each old listed equivalent to its exact new route, while independently checking new HTTP 200, canonical and robots state. The robots check recognizes only the exact simple generated wildcard allow-all layout (with the intended sitemap on custom); any competing group, directive, pattern, missing file or other layout requires manual review. This is not a simulation of Googlebot parsing or proof of crawl permission. Wrong destination, redirect on the current canonical route, an unsupported/missing robots policy or a failed fetch requires investigation. CI runs only offline checks for both targets; a live run is an explicit observation, not a recurring crawler.
 
-`/pdf-tools/robots.txt` does not govern crawling on a shared origin. The controlling file is `https://akshat4112.github.io/robots.txt`, owned by the separate website repository. A missing origin robots file is recorded as missing, not as a file published by this task. Broader origin changes require their own scope.
+For legacy deployment/rollback, select `--target legacy`; `/pdf-tools/robots.txt` does not govern that shared origin, and the portfolio's origin-root robots file remains separately owned. The dedicated site's controlling robots file is `https://mypdfplace.de/robots.txt`. Neither audit changes DNS, the portfolio, Google property ownership, submitted sitemaps or indexing.
 
-## Owner-account steps remaining
+## Owner-account steps remaining (not performed by public audit)
 
 1. Sign in to Search Console using the intended site-owner Google account. First inspect the property selector: reuse this exact URL-prefix property if present, rather than creating a duplicate under another scope/account. Existing verified owner access may already cover it; read back that state.
-2. If verification is required, choose HTML file verification and obtain Google's exact filename, bytes and required public URL. Do not invent a token. The expected project-root location maps to `app/public/<Google-provided-filename>.html`, copied unchanged by Vite to `dist/` and deployed beneath `/pdf-tools/`. If Google specifies an origin-root location outside this prefix, stop and resolve the property/method; do not modify the portfolio repository implicitly. HTML meta verification is an alternative only when explicitly selected from Google's verification options and supported in the static homepage source.
+2. If verification is required, choose HTML file verification and obtain Google's exact filename, bytes and required public URL. Do not invent a token. The expected project-root location maps to `app/public/<Google-provided-filename>.html`, copied unchanged by Vite to `dist/` and deployed at the dedicated domain root. If Google specifies a different property or URL, stop and resolve the property/method; do not modify the portfolio repository implicitly. HTML meta verification is an alternative only when explicitly selected from Google's verification options and supported in the static homepage source.
 3. Review and deploy only the owner-provided public verification proof. Confirm its exact public content with a credential-free request, then click Verify and read back the ownership result. Keep the verification proof deployed. Never commit OAuth tokens, cookies, passwords or account recovery data. The intentionally public Google verification file/tag is distinct from these secrets.
 4. In this exact property's Sitemaps report, submit the full sitemap URL above (or `sitemap.xml` when the UI already supplies the prefix). Reuse an existing submission if correct. Record the submitted URL, submission/read time, status, discovered-page count and any reported errors. An accessible XML file does not prove submission or processing success.
 5. Inspect the priority URLs below. Record indexed-page results first; use Test live URL separately when needed. A successful live test is not proof of indexing or Google's selected canonical. Request indexing for representative changed URLs only when appropriate and permitted; repeated requests do not guarantee faster inclusion.
