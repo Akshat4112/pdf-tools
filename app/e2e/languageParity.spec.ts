@@ -9,6 +9,7 @@ import { makeTextRuleFixture, textRuleSplitLines } from '../src/__tests__/textRu
 import { makeBlankReviewFixture, EXPECTED_RETAINED } from './helpers/blankPageFixtures'
 import { png } from '../src/__tests__/imageFixtures'
 import german from '../src/germanUi'
+import { SITE_BASE, siteHref } from '../src/lib/siteConfig'
 
 const publishedPairs = [
   { path: '', staticEn: 'Free PDF tools in your browser', staticDe: 'PDF-Tools direkt im Browser verwenden' },
@@ -149,21 +150,21 @@ test('PT-IMP-002 published English and German no-JS copy remains readable and lo
           await expect(article.locator('h1')).toBeVisible()
           if (de && !pair.path) {
             await expect(article.getByRole('heading', { name: 'Verfügbare PDF-Werkzeuge', exact: true })).toBeVisible()
-            await expect(article.getByRole('link', { name: 'English version', exact: true })).toHaveAttribute('href', '/pdf-tools/')
+            await expect(article.getByRole('link', { name: 'English version', exact: true })).toHaveAttribute('href', SITE_BASE)
           } else {
             await expect(article.getByText(de ? /Aktiviere JavaScript/ : /JavaScript is required/).first()).toBeVisible()
           }
           if (de) {
             await expect(article.getByText('JavaScript is required to process files locally.', { exact: true })).toHaveCount(0)
             await expect(article.getByRole('link', { name: 'English version', exact: true }))
-              .toHaveAttribute('href', '/pdf-tools/' + pair.path)
+              .toHaveAttribute('href', siteHref(pair.path))
             await assertNoKnownEnglishFallback(page, `no-JS ${pair.path}`)
           } else {
             const german = article.getByRole('link', { name: 'Deutsche Version', exact: true })
             await expect(german).toBeVisible()
             await expect(german).toHaveAttribute('lang', 'de')
             await expect(german).toHaveAttribute('hreflang', 'de')
-            await expect(german).toHaveAttribute('href', '/pdf-tools/de/' + pair.path)
+            await expect(german).toHaveAttribute('href', siteHref('de/' + pair.path))
             await german.focus()
             await expect(german).toBeFocused()
             await german.press('Enter')
@@ -240,7 +241,7 @@ for (const pair of publishedPairs) {
   }
 }
 
-test('PT-IMP-002 JPG progress and cancellation are localized and retain settings', async ({ page }) => {
+test('PT-IMP-002 JPG progress and cancellation are localized and retain settings', async ({ page, baseURL }) => {
   // Hold result verification deterministically so cancellation is tested before it can finish.
   await page.addInitScript(() => {
     const decode = window.createImageBitmap.bind(window)
@@ -277,15 +278,17 @@ test('PT-IMP-002 JPG progress and cancellation are localized and retain settings
     await control('releaseOne')
     await expect.poll(() => control('pending')).toBeGreaterThan(0)
     await expect(status).toHaveText('Konvertierung: 25 % abgeschlossen.')
+    await assertNoKnownEnglishFallback(page, 'JPG processing at 25 percent')
     await locale.selectOption('en')
-    await expect(page).toHaveURL(/\/pdf-tools\/pdf-to-jpg\/$/)
+    await expect(page).toHaveURL(new URL('pdf-to-jpg/', baseURL).href)
     await expect(page.getByRole('region', { name: 'Processing', exact: true })).toBeVisible()
     await expect(status).toHaveText('Conversion: 25% complete.')
     await locale.selectOption('de')
-    await expect(page).toHaveURL(/\/pdf-tools\/de\/pdf-to-jpg\/$/)
+    await expect(page).toHaveURL(new URL('de/pdf-to-jpg/', baseURL).href)
     await exactButton(page, 'Abbrechen').press('Enter')
     await expect(page.getByRole('status', { name: 'Abgebrochen', exact: true })).toBeVisible()
     await expect(status).toBeEmpty()
+    await assertNoKnownEnglishFallback(page, 'JPG cancelled after locale switch')
   } finally { await control('resume') }
   await exactButton(page, 'Einstellungen anpassen').press('Enter')
   await expect(page.getByRole('combobox', { name: 'Bildformat', exact: true })).toBeFocused()
@@ -306,6 +309,7 @@ test('PT-IMP-002 JPG progress and cancellation are localized and retain settings
   await expect(page.locator('.file-row')).toHaveCount(0)
   await expect(run).toBeDisabled()
   await expect(page.getByRole('region', { name: 'Ergebnisse', exact: true })).toHaveCount(0)
+  await assertNoKnownEnglishFallback(page, 'JPG reset after cancellation')
 })
 
 test('PT-IMP-002 German Split reports invalid and single ranges before a successful recovered download', async ({ page }) => {
@@ -379,9 +383,9 @@ test('PT-IMP-002 German scan pairing explains an empty stack and recovers after 
   expect(output.getPages().map(p => p.getWidth())).toEqual([300, 320, 310])
 })
 
-// Complement the existing Merge/Split/JPG cancellation journeys. Hold a real
+// Cover every ordinary writer route, complementing the locale-switch journeys. Hold a real
 // PDF.js worker request after configuration; no synthetic application state.
-for (const path of ['rotate/', 'delete-pages/', 'extract-pages/', 'organize/', 'images-to-pdf/'] as const) {
+for (const path of ['merge/', 'split/', 'rotate/', 'delete-pages/', 'extract-pages/', 'organize/', 'images-to-pdf/'] as const) {
   test(`PT-IMP-002 German ${path} processing/cancel/recovery has localized accessible controls`, async ({ page }) => {
     await page.goto(localePath(path, true))
     await loadAndConfigure(page, path, true)
@@ -398,7 +402,7 @@ for (const path of ['rotate/', 'delete-pages/', 'extract-pages/', 'organize/', '
       await expect.poll(() => blocked).toBeGreaterThan(0)
       const processing = page.getByRole('region', { name: 'Verarbeitung', exact: true })
       await expect(processing).toBeVisible()
-      const label = { 'delete-pages/': 'Markierte Seiten werden entfernt', 'extract-pages/': 'Ausgewählte Seiten werden extrahiert', 'images-to-pdf/': 'PDF-Datei wird erstellt', 'rotate/': 'Neue Kopie wird erstellt und geprüft', 'organize/': 'Neue PDF-Kopie wird erstellt und geprüft' }[path]
+      const label = { 'merge/': 'Deine PDFs werden zusammengefügt', 'split/': 'Dein PDF wird geteilt', 'delete-pages/': 'Markierte Seiten werden entfernt', 'extract-pages/': 'Ausgewählte Seiten werden extrahiert', 'images-to-pdf/': 'PDF-Datei wird erstellt', 'rotate/': 'Neue Kopie wird erstellt und geprüft', 'organize/': 'Neue PDF-Kopie wird erstellt und geprüft' }[path]
       await expect(processing.getByRole('heading')).toHaveText(label)
       await expect(processing.getByRole('progressbar')).toHaveAccessibleName(label)
       await expect(processing.getByText('Verarbeitung auf deinem Gerät. Downloads sind verfügbar, sobald die Ergebnisse geprüft wurden.', { exact: true })).toBeVisible()
@@ -416,7 +420,7 @@ for (const path of ['rotate/', 'delete-pages/', 'extract-pages/', 'organize/', '
     } finally { release() }
     await page.unrouteAll({ behavior: 'wait' })
     await exactButton(page, 'Einstellungen anpassen').click()
-    await expect(page.locator('.file-row')).toHaveCount(1)
+    await expect(page.locator('.file-row')).toHaveCount(path === 'merge/' ? 2 : 1)
     if (path === 'delete-pages/') {
       await expect(run).toBeDisabled()
       await page.locator('.page-delete-confirmation input[type=checkbox]').check()
@@ -430,10 +434,25 @@ for (const path of ['rotate/', 'delete-pages/', 'extract-pages/', 'organize/', '
     const output = await (await pending).path()
     if (!output) throw new Error('No local readback for the synthetic export')
     await verifyDownloadedStructure(path, await readFile(output))
+    if (path === 'merge/' || path === 'split/') {
+      execFileSync('python3', ['-c', `
+import pymupdf as p, sys, zipfile
+mode, path = sys.argv[1:]
+if mode == 'merge/':
+ with p.open(path) as copy: assert [page.rect.width for page in copy] == [300,310,320,330]
+else:
+ with zipfile.ZipFile(path) as archive:
+  assert archive.testzip() is None and len(archive.namelist()) == 3
+  for name,width in zip(archive.namelist(), [300,310,320]):
+   with p.open(stream=archive.read(name),filetype='pdf') as copy:
+    assert len(copy)==1 and copy[0].rect.width==width
+`, path, output], { stdio: 'pipe' })
+    }
     await exactButton(page, 'Neu beginnen').click()
     await expect(page.locator('.file-row')).toHaveCount(0)
     await expect(run).toBeDisabled()
     await expect(result).toHaveCount(0)
+    await assertNoKnownEnglishFallback(page, `${path} reset after recovery`)
   })
 }
 
@@ -446,10 +465,10 @@ test('PT-IMP-002 German catalog visible dictionary fallback gate and explicit la
   await expect(catalog).toBeVisible()
   for (const pair of publishedPairs) {
     if (!pair.path) continue
-    await expect(catalog.locator(`a[href="/pdf-tools/de/${pair.path}"]`)).toBeVisible()
+    await expect(catalog.locator(`a[href="${siteHref('de/' + pair.path)}"]`)).toBeVisible()
   }
   await expect(catalog.getByText(/Werkzeug derzeit auf Englisch/).first()).toBeVisible()
-  await expect(page.getByRole('link', { name: 'English version', exact: true })).toHaveAttribute('href', '/pdf-tools/')
+  await expect(page.getByRole('link', { name: 'English version', exact: true })).toHaveAttribute('href', SITE_BASE)
   await assertNoKnownEnglishFallback(page, 'catalog initial')
 })
 
@@ -613,4 +632,52 @@ test('PT-IMP-002 German blank page review requires explicit removal, download an
   await expect(page.getByText('Möglicherweise leere Ausgabeseiten: 2, 8, 11', { exact: true })).toHaveCount(0)
   await expect(create).toBeDisabled()
   await assertNoKnownEnglishFallback(page, 'German blank removal reset')
+})
+
+// The separate German TOC mode has explicit output language disclosure. The
+// fixed English title belongs to the PDF format contract, not fallback UI.
+test('PT-IMP-002 German contents mode review, output language disclosure and reset', async ({ page }) => {
+  const source = await makeTextRuleFixture([['Erste Seite'], ['Zweite Seite'], ['Dritte Seite']]), before = source.slice()
+  await page.goto('de/organize/')
+  const toggle = exactButton(page, 'Inhaltsverzeichnis und Lesezeichen erstellen')
+  await toggle.click()
+  await expect(page.getByRole('heading', { name: 'Inhaltsverzeichnis und Lesezeichen erstellen', exact: true })).toBeFocused()
+  await assertNoKnownEnglishFallback(page, 'German contents initial')
+  await choose(page).setInputFiles({ name: 'synthetic-toc-de.pdf', mimeType: 'application/pdf', buffer: Buffer.from(source) })
+  await expect(page.getByText('synthetic-toc-de.pdf', { exact: true })).toBeVisible()
+  await expect(page.getByText(/festen englischen Titel Contents/)).toBeVisible()
+  const field = page.getByLabel('Überschriftenzeilen (Ebene | Originalseite | Überschrift)', { exact: true })
+  await expect(field).toHaveAttribute('placeholder', /Drittes Kapitel/)
+  const review = exactButton(page, 'Überschriften und Ziele prüfen')
+  const preview = page.getByRole('region', { name: 'Inhaltsverzeichnisvorschau', exact: true })
+  await field.fill('1 | 4 | Kapitel')
+  await review.click()
+  await expect(page.getByRole('alert')).toContainText('Originalseite')
+  await expect(preview).toHaveCount(0)
+  await assertNoKnownEnglishFallback(page, 'German contents invalid destination')
+  await field.fill('1 | 3 | Drittes Kapitel')
+  await review.click()
+  await expect(preview.getByTestId('toc-entry')).toContainText('Originalseite 3 → Ausgabeseite 4')
+  await expect(preview.getByText('Ausgabeseite 1: Contents', { exact: true })).toBeVisible()
+  await assertNoKnownEnglishFallback(page, 'German contents review')
+  await exactButton(page, 'Geprüftes Inhaltsverzeichnis-PDF erstellen').click()
+  const output = page.getByRole('region', { name: 'Geprüfte Inhaltsverzeichnis-Kopie', exact: true })
+  await expect(output.getByRole('img', { name: 'Gespeicherte Inhaltsverzeichnisseite', exact: true })).toBeVisible()
+  await expect(output.getByRole('status')).toHaveText('Seitenvorschau bereit.')
+  await assertNoKnownEnglishFallback(page, 'German contents saved preview')
+  const [download] = await Promise.all([page.waitForEvent('download'), exactButton(page, 'PDF-Kopie herunterladen').click()])
+  const saved = await download.path(); if (!saved) throw new Error('Missing local contents receipt')
+  execFileSync('python3', ['-c', `
+import pymupdf as p,sys
+with p.open(sys.argv[1]) as d:
+ assert len(d)==4 and d.get_toc()==[[1,'Drittes Kapitel',4]]
+ assert 'Contents' in d[0].get_text() and len(d[0].get_links())==1
+ assert [x.get_text().strip() for x in d][1:]==['Erste Seite','Zweite Seite','Dritte Seite']
+`, saved], { stdio: 'pipe' })
+  expect(source).toEqual(before)
+  await exactButton(page, 'Neu beginnen').click()
+  await expect(output).toHaveCount(0)
+  await expect(page.getByText('synthetic-toc-de.pdf', { exact: true })).toHaveCount(0)
+  await expect(exactButton(page, 'PDF-Kopie herunterladen')).toHaveCount(0)
+  await assertNoKnownEnglishFallback(page, 'German contents reset')
 })

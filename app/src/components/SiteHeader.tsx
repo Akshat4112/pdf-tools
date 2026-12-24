@@ -1,4 +1,4 @@
-import { loadLocale, useLocale } from '../i18n'
+import { useLocale } from '../i18n'
 import { hubForTool, hubPath, publicHref } from '../lib/categoryHubs'
 import { useEffect, useRef, useState } from 'react'
 import { SITE_BASE } from '../lib/seo'
@@ -9,11 +9,12 @@ import './SiteHeader.css'
 
 /** Shared navigation never holds document or job state. */
 export function SiteHeader() {
-  const { t, locale, setLocale } = useLocale()
+  const { t, locale } = useLocale()
   const catalogHref = localizedPath('/', locale)
   const toolHref = (path: string): string => locale !== 'en' && hasPublishedLocale(path, locale) ? localizedPath(path, locale) : href(path)
   const englishFallback = (label: string): string => t(label) + (locale === 'de' ? ' (Englisch)' : locale === 'es' ? ' (en inglés)' : '')
   const route = parseLocalizedPath(window.location.pathname)
+  const offerGerman = Boolean(route && hasPublishedLocale(route.path, 'de'))
   const offerSpanish = Boolean(route && hasPublishedLocale(route.path, 'es'))
   const [open, setOpen] = useState(false)
   const [languageError, setLanguageError] = useState(false)
@@ -97,17 +98,15 @@ export function SiteHeader() {
           <select value={locale} aria-label={t('Language')} onChange={event => {
             const next = event.target.value as PageLocale
             setLanguageError(false)
-            if (switchPageLocale(next) || next === 'es') return
-            const pending = loadLocale(next)
-            if (pending) void pending.then(() => setLocale(next), () => setLanguageError(true))
-            else setLocale(next)
-          }}>
-            <option value="en">EN</option><option value="de">DE</option>{offerSpanish ? <option value="es">ES</option> : null}
+            // Language is tied to a published URL, never a UI-only fallback.
+            if (!switchPageLocale(next)) event.currentTarget.value = locale
+          }} aria-describedby={!offerGerman && !offerSpanish ? 'language-availability' : undefined}>
+            <option value="en">EN</option><option value="de" disabled={!offerGerman}>DE</option>{offerSpanish ? <option value="es">ES</option> : null}
           </select>
         </label>
       </div>
       {languageError ? <p role="alert">{t("Could not load the language. Try again.")}</p> : null}
-      <p className="folio-trust"><strong>{t("Free forever · Open source")}</strong><span>{t("PDF processing on your device. No account required.")}</span></p>
+      <p className="folio-trust"><strong>{t("Free forever · Open source")}</strong><span>{t("PDF processing on your device. No account required.")}</span>{!offerGerman && !offerSpanish ? <span id="language-availability" lang="en">This page is available in English only.</span> : null}</p>
     </header>
   )
 }

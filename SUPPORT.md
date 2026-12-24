@@ -2,7 +2,7 @@
 
 ## Using the application
 
-Visit [PDF Tools](https://akshat4112.github.io/pdf-tools/), [help and FAQ](https://akshat4112.github.io/pdf-tools/help/), [guides](https://akshat4112.github.io/pdf-tools/guides/) and [limitations](https://akshat4112.github.io/pdf-tools/limitations/) before reporting an issue.
+Visit [PDF Tools](https://mypdfplace.de/), [help and FAQ](https://mypdfplace.de/help/), [guides](https://mypdfplace.de/guides/) and [limitations](https://mypdfplace.de/limitations/) before reporting an issue.
 
 If a file fails, check the displayed format and size limits, try a small synthetic example, and record the tool, browser version, steps and expected result. Review outputs before sharing; retain the original documents.
 
