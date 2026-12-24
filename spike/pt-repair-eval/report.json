@@ -1,0 +1,183 @@
+{
+  "date": "2026-12-23",
+  "baseCommit": "cb98380360c39820d626d203d6d38ee0586b8116",
+  "node": "24.24.0",
+  "python": "3.12",
+  "pypdf": "6.21.4",
+  "pymupdf": "1.26.6",
+  "pdfLib": "1.17.1",
+  "syntheticOnly": true,
+  "results": {
+    "clean": {
+      "inputDiagnosis": {
+        "sha256": "ddf4d44dc90d1e94d7a48a519409843a5ec15e64647bc7b8cc6acb241988174e",
+        "bytes": 899,
+        "classicXref": "Classic xref entries and terminal pointer checked",
+        "strictReader": "Read pages/text",
+        "strictReaderPageCount": 2,
+        "mupdf": "Opened without repair",
+        "mupdfPageCount": 2
+      },
+      "candidateWritten": false,
+      "classification": "Parseable; no repair offered"
+    },
+    "bad-startxref": {
+      "inputDiagnosis": {
+        "sha256": "f59bbc455c8d7910c80afa127f651e41cdd9fda37a50b4ab567e12b4b46940fc",
+        "bytes": 897,
+        "classicXref": "startxref does not point to a classic xref table",
+        "strictReader": "Failed",
+        "mupdf": "Repair mode",
+        "mupdfPageCount": 2
+      },
+      "candidateWritten": true,
+      "writerPageCount": 2,
+      "classification": "Recovered synthetic reference copy",
+      "candidateBytes": 916,
+      "validation": "Classic xref, strict pypdf page text, PyMuPDF non-repair geometry/rotation/text/pixels"
+    },
+    "missing-xref": {
+      "inputDiagnosis": {
+        "sha256": "ea99d7c146d1848c1ac68d6a80eaadd5d0864d5ea6018880f774460fd50952d7",
+        "bytes": 682,
+        "classicXref": "Missing complete terminal startxref/EOF",
+        "strictReader": "Failed",
+        "mupdf": "Repair mode",
+        "mupdfPageCount": 2
+      },
+      "candidateWritten": true,
+      "writerPageCount": 2,
+      "classification": "Recovered synthetic reference copy",
+      "candidateBytes": 916,
+      "validation": "Classic xref, strict pypdf page text, PyMuPDF non-repair geometry/rotation/text/pixels"
+    },
+    "missing-eof": {
+      "inputDiagnosis": {
+        "sha256": "f882bc9aee176059b4947056a8d8ccfc0767862648b89c48e660ff9349ff465d",
+        "bytes": 893,
+        "classicXref": "Missing complete terminal startxref/EOF",
+        "strictReader": "Failed",
+        "mupdf": "Opened without repair",
+        "mupdfPageCount": 2
+      },
+      "candidateWritten": true,
+      "writerPageCount": 2,
+      "classification": "Recovered synthetic reference copy",
+      "candidateBytes": 916,
+      "validation": "Classic xref, strict pypdf page text, PyMuPDF non-repair geometry/rotation/text/pixels"
+    },
+    "missing-page-stream": {
+      "inputDiagnosis": {
+        "sha256": "54f4836ab25a93926550c70137f66609ebc36cdfa12127f37ba19848e79f2013",
+        "bytes": 791,
+        "classicXref": "startxref does not point to a classic xref table",
+        "strictReader": "Failed",
+        "mupdf": "Repair mode",
+        "mupdfPageCount": 2
+      },
+      "candidateWritten": true,
+      "writerPageCount": 2,
+      "classification": "Failed independent readback",
+      "candidateBytes": 790,
+      "validation": "Mismatch/refusal; deleted candidate",
+      "syntheticDiagnostic": "Could not find object."
+    },
+    "truncated": {
+      "inputDiagnosis": {
+        "sha256": "2d1f384f9f8cadfd8eb7ce79d3c1ad329e3b9e308d2fdb43204ac19e6e4505b1",
+        "bytes": 1214,
+        "classicXref": "Missing complete terminal startxref/EOF",
+        "strictReader": "Failed",
+        "mupdf": "Repair mode",
+        "mupdfPageCount": 3
+      },
+      "candidateWritten": false,
+      "classification": "Failed or refused by writer",
+      "writerErrorKind": "Error"
+    },
+    "empty": {
+      "inputDiagnosis": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0,
+        "classicXref": "Missing complete terminal startxref/EOF",
+        "strictReader": "Failed",
+        "mupdf": "Failed"
+      },
+      "candidateWritten": false,
+      "classification": "Failed or refused by writer",
+      "writerErrorKind": "Error"
+    },
+    "locked": {
+      "inputDiagnosis": {
+        "sha256": "821758ee4de060cd9d3902834f8e7d4a8f0a8cc627036a233e3c8840e16f6572",
+        "bytes": 1721,
+        "classicXref": "Classic xref entries and terminal pointer checked",
+        "strictReader": "Refused locked file",
+        "mupdf": "Locked",
+        "mupdfPageCount": 1
+      },
+      "candidateWritten": false,
+      "classification": "Failed or refused by writer",
+      "writerErrorKind": "Error"
+    },
+    "form": {
+      "inputDiagnosis": {
+        "sha256": "4ff343f21830efa7b0f3452a0d8c851147ae712ab6acfaa6e509ab62f9940c84",
+        "bytes": 2178,
+        "classicXref": "Classic xref entries and terminal pointer checked",
+        "strictReader": "Read pages/text",
+        "strictReaderPageCount": 1,
+        "mupdf": "Opened without repair",
+        "mupdfPageCount": 1
+      },
+      "candidateWritten": false,
+      "writerPageCount": 1,
+      "classification": "Refused unsupported or unverified corpus case"
+    }
+  },
+  "pdfjs": "6.4.299",
+  "pdfjsReadback": {
+    "candidate-bad-startxref.pdf": [
+      {
+        "text": "REPAIR SYNTHETIC PAGE ALPHA",
+        "width": 200,
+        "height": 300,
+        "rotation": 90
+      },
+      {
+        "text": "REPAIR SYNTHETIC PAGE BRAVO",
+        "width": 320,
+        "height": 240,
+        "rotation": 0
+      }
+    ],
+    "candidate-missing-eof.pdf": [
+      {
+        "text": "REPAIR SYNTHETIC PAGE ALPHA",
+        "width": 200,
+        "height": 300,
+        "rotation": 90
+      },
+      {
+        "text": "REPAIR SYNTHETIC PAGE BRAVO",
+        "width": 320,
+        "height": 240,
+        "rotation": 0
+      }
+    ],
+    "candidate-missing-xref.pdf": [
+      {
+        "text": "REPAIR SYNTHETIC PAGE ALPHA",
+        "width": 200,
+        "height": 300,
+        "rotation": 90
+      },
+      {
+        "text": "REPAIR SYNTHETIC PAGE BRAVO",
+        "width": 320,
+        "height": 240,
+        "rotation": 0
+      }
+    ]
+  }
+}
