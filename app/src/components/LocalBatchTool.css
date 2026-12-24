@@ -1,0 +1,7 @@
+.local-batch-tool .batch-field { display:grid; gap:.3rem; margin-block:.6rem; min-width:0; }
+.local-batch-tool input,.local-batch-tool textarea,.local-batch-tool select { max-width:100%; min-width:0; }
+.local-batch-tool textarea { width:100%; box-sizing:border-box; font:inherit; }
+.local-batch-previews { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.8rem; }
+.local-batch-previews figure { margin:0; min-width:0; }
+.local-batch-previews canvas { display:block; max-width:100%; height:auto; border:1px solid currentColor; }
+.local-batch-tool .batch-status { overflow-wrap:anywhere; }

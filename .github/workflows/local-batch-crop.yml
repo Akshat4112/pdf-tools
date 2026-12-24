@@ -1,0 +1,85 @@
+name: existing Crop local batch recipes
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/src/**'
+      - 'app/e2e/localBatch.spec.ts'
+      - 'app/e2e/cropPdf.spec.ts'
+      - 'app/e2e/helpers/**'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.ts'
+      - 'app/playwright.config.ts'
+      - 'app/public/**'
+      - 'scripts/**'
+      - '.github/workflows/local-batch-crop.yml'
+permissions:
+  contents: read
+concurrency:
+  group: local-batch-crop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify-batch:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: ['legacy','custom']
+    env:
+      HOME: /root
+      PDF_TOOLS_CUSTOM_DOMAIN: ${{ matrix.domain == 'custom' && '1' || '0' }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: node ../scripts/check_supply_chain.mjs --self-test --write-notices
+      - name: Recipe core and production typecheck
+        run: |
+          npx vitest run src/__tests__/localBatchRecipe.test.ts
+          npx tsc -p tsconfig.e2e.json --noEmit
+      - name: Both domain build targets, exclusion, lazy entry and startup budget
+        run: |
+          npm run build
+          test -f dist/crop/index.html
+          test ! -e dist/research/batch-workflow
+          if grep -F 'research/batch-workflow' dist/.vite/manifest.json dist/sitemap.xml; then exit 1; else test "$?" -eq 1; fi
+          node ../scripts/report_release_capacity.mjs dist "$RUNNER_TEMP/local-batch-capacity.json"
+          if [ "$PDF_TOOLS_CUSTOM_DOMAIN" = '1' ]; then node ../scripts/verify-custom-domain.mjs dist; fi
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import {readFileSync} from 'node:fs'
+          import {gzipSync} from 'node:zlib'
+          const m=JSON.parse(readFileSync('dist/.vite/manifest.json','utf8')),ui='src/components/LocalBatchTool.tsx',core='src/tools/localBatchRecipe.ts',crop='src/components/CropTool.tsx'
+          assert.ok(m[crop].dynamicImports.includes(ui));assert.ok(m[ui].dynamicImports.includes(core))
+          function closure(key,seen=new Set(),files=new Set()){if(seen.has(key))return {seen,files};seen.add(key);const x=m[key];files.add(x.file);for(const f of x.css??[])files.add(f);for(const dep of x.imports??[])closure(dep,seen,files);return {seen,files}}
+          const initial=closure('index.html'),defaultCrop=closure(crop),batchSetup=closure(ui)
+          assert.ok(!initial.seen.has(ui)&&!initial.seen.has(core)&&!defaultCrop.seen.has(ui)&&!defaultCrop.seen.has(core)&&!batchSetup.seen.has(core))
+          for(const [ext,raw,gzip] of [['.js',283048,88000],['.css',45000,10000]]){
+            const b=[...initial.files].filter(f=>f.endsWith(ext)).map(f=>readFileSync('dist/'+f))
+            assert.ok(b.reduce((n,x)=>n+x.length,0)<=raw);assert.ok(b.reduce((n,x)=>n+gzipSync(x).length,0)<=gzip)
+          }
+          JS
+          node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+      - name: Independent PDF reader
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/local-batch-reader"
+          "$RUNNER_TEMP/local-batch-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/local-batch-reader/bin/python3" -c 'import fitz'
+          printf '%s\n' "$RUNNER_TEMP/local-batch-reader/bin" >> "$GITHUB_PATH"
+      - name: Existing Crop route, exact output approval, cancellation, privacy and downloaded bytes
+        run: npx playwright test e2e/localBatch.spec.ts e2e/cropPdf.spec.ts --max-failures=1
+      # No document artifacts, screenshots, traces, or uploads. No deploy job.
