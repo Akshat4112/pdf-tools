@@ -43,6 +43,8 @@ jobs:
       - name: Static release capacity and PDF.js copy inventory (custom domain)
         run: node ../scripts/report_release_capacity.mjs dist "$RUNNER_TEMP/release-capacity.json"
       - run: node ../scripts/verify-custom-domain.mjs dist
+      - name: Search Console custom-domain public prerequisites (offline)
+        run: python3 -B ../scripts/check_search_console_readiness.py --target custom --dist dist
       - run: node ../scripts/write-release-canary-manifest.mjs dist "$GITHUB_SHA"
       - name: Browser routes, outputs and privacy
         run: npm run test:pages-ui -- customDomain.spec.ts productionPdfToJpg.spec.ts privacy.spec.ts --project=desktop-chromium --max-failures=1
@@ -94,7 +96,7 @@ jobs:
       - name: Search Console public readiness prerequisites
         run: |
           python3 -B -m unittest discover -s ../scripts -p test_search_console_readiness.py
-          python3 -B ../scripts/check_search_console_readiness.py --dist dist
+          python3 -B ../scripts/check_search_console_readiness.py --target legacy --dist dist
 
       - name: Public production smoke regression checks (offline)
         run: node --test ../scripts/test_verify_production_release.mjs ../scripts/test_release_canary_manifest.mjs

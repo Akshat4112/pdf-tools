@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { OVERLAY_SUPPORTED_CODEPOINTS } from '../assets/overlayCoverage'
 import { fillAcroForm, inspectAcroForm, type AcroFormEdit, type AcroFormField } from '../engines/acroform'
 import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
@@ -164,7 +164,14 @@ function validationMessage(field: Supported, value: FieldValue) {
   return ''
 }
 
+const AuthorFormTool = lazy(() => import('./AuthorFormTool'))
+
 export default function FillFormsTool({ onExit }: { onExit(): void }) {
+  const [author, setAuthor] = useState(false)
+  return author ? <Suspense fallback={<p role="status">Opening form authoring…</p>}><AuthorFormTool onBack={()=>setAuthor(false)} onExit={onExit}/></Suspense> : <ExistingFillFormsTool onExit={onExit} onAuthor={()=>setAuthor(true)}/>
+}
+
+function ExistingFillFormsTool({ onExit, onAuthor }: { onExit(): void; onAuthor(): void }) {
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const selected = files.find(file => !file.error)
   const [source, setSource] = useState<InspectedSource>()
@@ -338,6 +345,7 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
     </header>
     <p className="panel-hint" role="note">Open an unsigned PDF with existing form fields or visible markup. Locked PDFs, XFA and scripted forms are not supported. This tool does not sign the output.</p>
     {phase === 'configure' ? <>
+      {!selected ? <button className="btn-ghost" type="button" onClick={onAuthor}>Create fillable fields on a static PDF</button> : null}
       <FileSelection expected="pdf" multiple={false} files={files} pickerButtonRef={picker}
         pdfNotice="Your PDF is processed on your device. Keep your original; Prepare PDF creates a new copy."
         compactSingle={selected && canShowWorkspace ? { file: selected, onSelectionStart: clearReplacement } : undefined}

@@ -1,0 +1,13 @@
+.authoring-tool .author-layout { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr)); gap:.75rem; }
+.authoring-tool label { display:grid; gap:.2rem; margin:.5rem 0; min-width:0; overflow-wrap:anywhere; }
+.authoring-tool label:has(input[type=checkbox]) { display:flex; align-items:center; }
+.authoring-tool input,.authoring-tool select { max-width:100%; min-width:0; }
+.authoring-tool .author-coords { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+.authoring-tool .author-coords input { width:100%; }
+.authoring-tool .editor-preview-scroll { overflow:auto; max-height:80vh; background:#ecf0f7; padding:.5rem; }
+.authoring-tool .editor-preview-sheet { position:relative; margin:auto; background:white; }
+.authoring-tool .editor-preview-sheet canvas { display:block; width:100%; height:100%; object-fit:contain; }
+.authoring-tool .author-mark { position:absolute; background:#d6eafa90; border:2px solid #2357a0; color:#152742; font-size:.72rem; overflow:hidden; padding:.15rem; pointer-events:none; }
+.authoring-tool .author-proposal { border:2px dashed #9f4b00; background:#ffe4b180; }
+.authoring-tool .author-field-list { padding-left:1.4rem; overflow-wrap:anywhere; }
+.authoring-tool .author-field-list li { margin:.5rem 0; }

@@ -4,6 +4,26 @@ on:
     branches: [main]
     paths:
       - 'app/prototypes/acroform-authoring/**'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/src/components/FillFormsTool.css'
+      - 'app/src/components/FormDataExchange.tsx'
+      - 'app/src/tools/formPreviewGeometry.ts'
+      - 'app/e2e/helpers/**'
+      - 'app/playwright.config.ts'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/package.json'
+      - 'scripts/**'
+      - 'docs/architecture/PT-GAP-376-manual-acroform-authoring.md'
+      - 'app/src/components/AuthorFormTool.*'
+      - 'app/src/components/FillFormsTool.tsx'
+      - 'app/e2e/formAuthoring.spec.ts'
+      - 'app/e2e/fillForms.spec.ts'
+      - 'app/src/lib/publicInfo.ts'
       - 'app/src/engines/authorAcroForm.ts'
       - 'app/src/engines/pdfRewriteSafety.ts'
       - 'app/src/__tests__/rewriteSafetyFixtures.ts'
@@ -23,6 +43,26 @@ on:
     branches: [main]
     paths:
       - 'app/prototypes/acroform-authoring/**'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/src/components/FillFormsTool.css'
+      - 'app/src/components/FormDataExchange.tsx'
+      - 'app/src/tools/formPreviewGeometry.ts'
+      - 'app/e2e/helpers/**'
+      - 'app/playwright.config.ts'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/package.json'
+      - 'scripts/**'
+      - 'docs/architecture/PT-GAP-376-manual-acroform-authoring.md'
+      - 'app/src/components/AuthorFormTool.*'
+      - 'app/src/components/FillFormsTool.tsx'
+      - 'app/e2e/formAuthoring.spec.ts'
+      - 'app/e2e/fillForms.spec.ts'
+      - 'app/src/lib/publicInfo.ts'
       - 'app/src/engines/authorAcroForm.ts'
       - 'app/src/engines/pdfRewriteSafety.ts'
       - 'app/src/__tests__/rewriteSafetyFixtures.ts'
@@ -46,6 +86,7 @@ concurrency:
 jobs:
   local-prototype:
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     env:
@@ -55,18 +96,34 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: app/package.json
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
-      - run: npx tsc -p tsconfig.authoring.json --noEmit
+      - run: npx tsc -p tsconfig.authoring.json --noEmit && npx tsc -p tsconfig.e2e.json --noEmit
+      - name: Dedicated-domain build excludes the separate harness
+        run: |
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          test ! -e dist/prototypes/acroform-authoring
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -qi 'prototypes/acroform-authoring' dist/sitemap.xml dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
+          grep -F 'src/components/AuthorFormTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local verification candidate – not published in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
       - run: npm run build
       - name: Confirm prototype is not published
         run: |
           test ! -e dist/prototypes/acroform-authoring
-          ! grep -qi 'acroform-authoring' dist/sitemap.xml
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -qi 'prototypes/acroform-authoring' dist/sitemap.xml dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
+          grep -F 'src/components/AuthorFormTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local verification candidate – not published in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
       - name: Install independent PDF readers
         run: |
           apt-get update
@@ -76,4 +133,6 @@ jobs:
           printf '%s\n' "$RUNNER_TEMP/authoring-reader/bin" >> "$GITHUB_PATH"
       - name: Synthetic local authoring and independent output verification
         run: npx playwright test --config playwright.authoring.config.ts --max-failures=1
+      - name: Existing public Fill Forms route authoring verification
+        run: npx playwright test e2e/formAuthoring.spec.ts e2e/fillForms.spec.ts --max-failures=1
       # Do not publish document-bearing artifacts or browser traces.
