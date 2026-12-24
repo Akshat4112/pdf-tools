@@ -1,5 +1,5 @@
-/** Fixed project-owned synthetic sources, generated locally. No upload picker,
- * arbitrary input path or API for personal PDFs is exposed by this harness. */
+/** Fixed project-owned synthetic sources, generated locally. The gated picker
+ * accepts only an exact byte-identical copy of a known fixture. */
 import {PDFDocument,StandardFonts} from 'pdf-lib'
 import {png} from '../../src/__tests__/imageFixtures'
 export const FIXTURES=Object.freeze({
@@ -22,4 +22,38 @@ export async function makeFixture(id:FixtureId):Promise<File>{
   bytes=await d.save()
  }
  const file=new File([new Uint8Array(bytes)],`synthetic-${id}.pdf`,{type:'application/pdf'});owned.add(file);return file
+}
+
+/** Select from disk only copies of our generated fixtures. Check names, sizes
+ * and distinct IDs before reading candidate bytes; hash locally before admitting
+ * any File. Nothing unknown is passed to the PDF parser. */
+export async function admitSelectedFixtures(files:readonly File[],signal:AbortSignal):Promise<FixtureId[]>{
+ const refused=()=>new Error('Choose only exact project-owned synthetic fixture files.')
+ const owner=new AbortController(),abort=()=>owner.abort()
+ signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort()
+ const timer=setTimeout(abort,10_000),check=()=>{if(owner.signal.aborted)throw refused()}
+ const bounded=async<T>(pending:Promise<T>):Promise<T>=>{
+  let reject:()=>void=()=>{};const stop=new Promise<never>((_,r)=>{reject=()=>r(refused())})
+  owner.signal.addEventListener('abort',reject,{once:true});if(owner.signal.aborted)reject()
+  try{return await Promise.race([pending,stop])}finally{owner.signal.removeEventListener('abort',reject)}
+ }
+ try{
+  check()
+  if(files.length<2||files.length>4||files.reduce((n,f)=>n+f.size,0)>8*1024*1024)throw refused()
+  const ids=files.map(f=>Object.keys(FIXTURES).find(id=>f.name===`synthetic-${id}.pdf`))
+  if(ids.some(id=>!id||!fixtureId(id))||new Set(ids).size!==ids.length)throw refused()
+  const typed=ids as FixtureId[],expected:File[]=[]
+  for(const id of typed){check();expected.push(await bounded(makeFixture(id)))}
+  if(files.some((f,i)=>f.size!==expected[i].size))throw refused()
+  for(const [i,f] of files.entries()){
+   check()
+   const canonical=await bounded(expected[i].arrayBuffer());check()
+   const candidate=await bounded(f.arrayBuffer());check()
+   const [a,b]=await bounded(Promise.all([crypto.subtle.digest('SHA-256',canonical),crypto.subtle.digest('SHA-256',candidate)]));check()
+   const aa=new Uint8Array(a),bb=new Uint8Array(b)
+   if(!aa.every((v,j)=>v===bb[j]))throw refused()
+  }
+  check();for(const f of files)owned.add(f)
+  return typed
+ }finally{clearTimeout(timer);signal.removeEventListener('abort',abort);owner.abort()}
 }
