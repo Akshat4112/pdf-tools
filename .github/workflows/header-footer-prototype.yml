@@ -7,6 +7,10 @@ on:
     paths:
       - '.github/workflows/header-footer-prototype.yml'
       - 'app/prototypes/header-footer/**'
+      - 'app/e2e/headerFooter.spec.ts'
+      - 'app/e2e/overlays.spec.ts'
+      - 'app/e2e/batesBatch.spec.ts'
+      - 'app/e2e/pageLabels.spec.ts'
       - 'app/src/**'
       - 'app/package*.json'
       - 'app/tsconfig*.json'
@@ -21,6 +25,10 @@ on:
     paths:
       - '.github/workflows/header-footer-prototype.yml'
       - 'app/prototypes/header-footer/**'
+      - 'app/e2e/headerFooter.spec.ts'
+      - 'app/e2e/overlays.spec.ts'
+      - 'app/e2e/batesBatch.spec.ts'
+      - 'app/e2e/pageLabels.spec.ts'
       - 'app/src/**'
       - 'app/package*.json'
       - 'app/tsconfig*.json'
@@ -71,16 +79,18 @@ jobs:
           test ! -e dist/prototypes/header-footer
           test -f dist/sitemap.xml
           test -f dist/.vite/manifest.json
-          if grep -F 'header-footer' dist/sitemap.xml dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
-          if grep -R -F -l --include='*.html' --include='*.js' 'Review header/footer copy' dist; then exit 1; else test "$?" -eq 1; fi
+          if grep -F 'prototypes/header-footer' dist/sitemap.xml dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
+          grep -F 'src/components/HeaderFooterTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local-only verification candidate · not in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
       - name: Legacy-base production build excludes the prototype
         run: |
           npm run build
           test ! -e dist/prototypes/header-footer
           test -f dist/sitemap.xml
           test -f dist/.vite/manifest.json
-          if grep -F 'header-footer' dist/sitemap.xml dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
-          if grep -R -F -l --include='*.html' --include='*.js' 'Review header/footer copy' dist; then exit 1; else test "$?" -eq 1; fi
+          if grep -F 'prototypes/header-footer' dist/sitemap.xml dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
+          grep -F 'src/components/HeaderFooterTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local-only verification candidate · not in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
       - name: Verify the bundled Chromium matches Playwright
         run: node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
       - name: Install pinned independent PDF and image readers
@@ -93,4 +103,6 @@ jobs:
           printf '%s\n' "$RUNNER_TEMP/header-footer-reader/bin" >> "$GITHUB_PATH"
       - name: Synthetic local desktop and mobile-emulated output verification
         run: npx playwright test --config playwright.headerfooter.config.ts --max-failures=1
+      - name: Existing public Page numbers route header/footer verification
+        run: npx playwright test e2e/headerFooter.spec.ts --max-failures=1
       # No trace, screenshot, generated PDF or test result uploads.

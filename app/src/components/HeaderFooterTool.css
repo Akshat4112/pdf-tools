@@ -1,0 +1,5 @@
+.header-footer-file { display:block; max-width:100%; margin-block:.5rem; }
+.header-footer-settings > label { min-width:0; overflow-wrap:anywhere; }
+.header-footer-settings input { max-width:100%; }
+.header-footer-toggle { display:flex; gap:.5rem; align-items:center; }
+.header-footer-canvas { max-width:100%; height:auto; border:1px solid currentColor; }
