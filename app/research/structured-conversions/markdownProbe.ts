@@ -117,13 +117,17 @@ export async function renderMarkdownSubset(bytes:Uint8Array){
  * This is not a browser MIME parser or a general email conversion endpoint. */
 export function renderEmailProbe(input:unknown){
   if(!input||typeof input!=='object')return refuse()
-  const msg=input as {status?:unknown;metadata?:Record<string,unknown>;body?:unknown;attachments?:unknown}
-  if(msg.status!=='eligible-synthetic-plain'||msg.attachments!==0||!msg.metadata||!Array.isArray(msg.body))return refuse()
+  const msg=input as {status?:unknown;metadata?:Record<string,unknown>;body?:unknown;attachments?:unknown;selectedLabel?:unknown;declaredType?:unknown;contentIncluded?:unknown}
+  const plain=msg.status==='eligible-synthetic-plain'&&msg.attachments===0
+  const selected=msg.status==='eligible-synthetic-attachment-label'&&msg.attachments===1&&msg.selectedLabel==='note.txt'&&msg.declaredType==='text/plain'&&msg.contentIncluded===false
+  if((!plain&&!selected)||!msg.metadata||!Array.isArray(msg.body))return refuse()
   const keys=['From','To','Date','Subject']
   if(Object.keys(msg.metadata).length!==keys.length||keys.some(k=>typeof msg.metadata![k]!=='string')||!msg.body.every(v=>typeof v==='string'))return refuse()
+  if(selected&&(JSON.stringify(keys.map(k=>msg.metadata![k]))!==JSON.stringify(['Example Sender <sender@example.invalid>','Example Recipient <recipient@example.invalid>','Thu, 24 Dec 2026 10:00:00 +0000','Synthetic meeting notes'])||JSON.stringify(msg.body)!==JSON.stringify(['The local message body.','Reference https://example.invalid/meeting'])))return refuse()
   const blocks:Block[]=[{kind:'heading',level:1,text:'Email research copy'},
     ...keys.map(k=>({kind:'line' as const,text:printable(k+': '+msg.metadata![k])})),
-    {kind:'line',text:'Attachments: 0 (plain fixture only)'},{kind:'heading',level:2,text:'Message body'},
+    {kind:'line',text:plain?'Attachments: 0 (plain fixture only)':'Attachments: 1 (explicit label only)'},
+    ...(selected?[{kind:'line' as const,text:'Selected attachment: note.txt (declared text/plain)'},{kind:'line' as const,text:'Attachment content omitted; no file embedded.'}]:[]),{kind:'heading',level:2,text:'Message body'},
     ...msg.body.map(v=>({kind:'line' as const,text:printable(v)}))]
   return renderStructuredProbe(blocks,'email-research.pdf')
 }
