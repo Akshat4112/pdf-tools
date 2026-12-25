@@ -35,7 +35,7 @@ Use generated documents with invented content only; keep originals and expected 
 6. **Privacy/reliability:** exercise cancellation, malformed input, repeat runs and reset; assert no document-bearing storage, telemetry, third-party fetch, leaked object URLs or workers.
 7. **Decision:** classify each direction independently as *supported limited local*, *gated*, or *deferred*. Publish only documented passing subsets. No candidate receives a general “faithful Office conversion” claim based on one fixture.
 
-## Decision table (unverified, not approvals)
+## Decision table (original unverified planning matrix, not approvals)
 
 | Direction | Intended first subset | Current gate |
 | --- | --- | --- |
@@ -68,6 +68,8 @@ The separate O-05 chart slice prints one synthetic clustered column chart while 
 Implement/generate O-01–O-12 fixtures and candidate-specific browser harnesses; record actual license/version/security evidence; run cross-browser tests and independent target-program readback; quantify fidelity and memory; document final supported-versus-deferred decisions with reproducible results. Until those checks exist, keep PT-SP-006 **In progress**, and do not change the public feature catalog.
 
 ## December 23 evidence and interim decisions (after isolation merges)
+
+**Historical snapshot:** these entries record the evidence before the subsequent #475 Office input/inverse experiment. For the newer matched-fixture classification and its successful locked-browser receipts, see [PT-SP-006 browser input and inverse reconstruction probes](PT-SP-006-browser-input-inverse-evidence.md#locked-browser-hosted-receipts). The experiment narrows local reconstruction possibilities, but does not approve any arbitrary-input parser, shipping feature or native-device release.
 
 On main `cb98380360c39820d626d203d6d38ee0586b8116`, isolated prototypes from #421 and #453–460 are merged; no Office conversion route was enabled by those merges. The following evidence narrows the product decisions but is not a full release sign-off:
 
