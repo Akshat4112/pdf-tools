@@ -19,6 +19,16 @@ const stroke = {
 } as const satisfies EditorObject
 
 describe('PDF editor state and undo/redo', () => {
+  it('defaults to the trusted regular face, preserves bold through history and rejects unknown fonts', () => {
+    const initial = act(createEditorState(pages), { type: 'add', object: text('font') })
+    expect(initial.objects[0]).toMatchObject({ fontFace: 'regular' })
+    const changed = act(initial, { type: 'update', object: { ...text('font'), fontFace: 'bold' } })
+    expect(changed.objects[0]).toMatchObject({ fontFace: 'bold' })
+    expect(act(changed, { type: 'undo' }).objects).toBe(initial.objects)
+    expect(act(act(changed, { type: 'undo' }), { type: 'redo' }).objects).toBe(changed.objects)
+    expect(() => validateEditorObject({ ...text('font'), fontFace: 'arbitrary-font' as never }, pages)).toThrow('supported editor font face')
+  })
+
   it('retains a single selection without changing the saved document or history', () => {
     const initial = createEditorState(pages)
     const one = act(initial, { type: 'add', object: text('one') })
