@@ -175,3 +175,32 @@ for (const mode of ['preserve', 'raster'] as const) test(`refuses an unsafe stre
     await expect(page.getByRole('button', { name: /^Download / })).toHaveCount(0)
   }
 })
+
+test('image-only comparison shows input and output after changing quality settings', async ({ page }) => {
+  await page.goto('compress/')
+  await pick(page, await source())
+  await page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption('raster')
+  await page.getByRole('checkbox', { name: 'I accept an image-only PDF copy' }).check()
+  for (const [resolution, quality] of [['96', '0.45'], ['150', '0.85']]) {
+    await page.getByRole('combobox', { name: 'Resolution', exact: true }).selectOption(resolution)
+    await page.getByRole('combobox', { name: 'JPEG quality', exact: true }).selectOption(quality)
+    await page.getByRole('button', { name: 'Compress PDF', exact: true }).click()
+    await page.getByRole('button', { name: 'Compare first-page quality' }).click()
+    for (const label of ['Original', 'Output']) {
+      const preview = page.getByRole('img', { name: label + ': page 1' })
+      await expect(preview).toBeVisible()
+      // The fixture's first page contains a large red rectangle. A canvas
+      // can be visible and report ready even when the page pixels are blank.
+      const snapshot = await preview.screenshot()
+      const count = Number(execFileSync('python3', ['-c', `
+import pymupdf, sys
+doc = pymupdf.open(stream=sys.stdin.buffer.read(), filetype='png')
+color = doc[0].get_pixmap(colorspace=pymupdf.csRGB, alpha=False).samples
+print(sum(r > 165 and g < 95 and b < 95 for r,g,b in zip(color[::3],color[1::3],color[2::3])))
+`], { input: snapshot, encoding: 'utf8' }).trim())
+      expect.soft(count, `${label} has rendered content at ${resolution} DPI`).toBeGreaterThan(300)
+    }
+    await page.getByRole('button', { name: 'Adjust settings', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Download PDF', exact: true })).toHaveCount(0)
+  }
+})
