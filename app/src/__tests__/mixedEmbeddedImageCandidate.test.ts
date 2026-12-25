@@ -97,6 +97,16 @@ describe('isolated combined embedded-image scanner and ZIP', () => {
     if (path) { writeFileSync(`${path}/alpha-refusal-source.pdf`,input.bytes); writeFileSync(`${path}/alpha-refusal-images.zip`,new Uint8Array(await result.blob.arrayBuffer())) }
   })
 
+  it('charges every unique attempted image, including a skipped one, against one encoded-input ceiling', async () => {
+    const input = await fixture()
+    let encoded = 0
+    await probeEmbeddedJpegs(input, undefined, { onImageObject(object) { encoded += object.getContents().length; return true } })
+    const exact = await buildMixedEmbeddedImageCandidate(input, { maxInputBytes: encoded })
+    expect(exact.kind).toBe('complete')
+    expect(await buildMixedEmbeddedImageCandidate(input, { maxInputBytes: encoded - 1 })).toEqual({ kind: 'over-limit' })
+    await expect(buildMixedEmbeddedImageCandidate(input, { maxInputBytes: 16 * 1024 * 1024 + 1 })).rejects.toThrow(RangeError)
+  })
+
   it('fails closed on Flate budget exhaustion, even after reaching a valid JPEG', async () => {
     const doc = await PDFDocument.create()
     const page = doc.addPage([180, 90])
