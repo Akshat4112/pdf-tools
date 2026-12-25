@@ -1,0 +1,87 @@
+name: synthetic hidden-data review prototype
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/prototypes/hidden-data-review/**'
+      - 'app/src/**'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/vitest.hiddenreview.config.ts'
+      - 'app/playwright.hiddenreview.config.ts'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'scripts/**'
+      - '.github/workflows/hidden-data-review-prototype.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/prototypes/hidden-data-review/**'
+      - 'app/src/**'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/vitest.hiddenreview.config.ts'
+      - 'app/playwright.hiddenreview.config.ts'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'scripts/**'
+      - '.github/workflows/hidden-data-review-prototype.yml'
+permissions:
+  contents: read
+concurrency:
+  group: synthetic-hidden-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic-inventory-plan:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Typecheck and synthetic focused units
+        run: |
+          npx tsc -p tsconfig.hiddenreview.json --noEmit
+          npx vitest run --config vitest.hiddenreview.config.ts
+      - name: Dedicated-domain production excludes review candidate
+        run: |
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          test ! -e dist/prototypes/hidden-data-review
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -RqiE 'prototypes/hidden-data-review|Inspect synthetic declarations|Review selected and kept plan' dist; then echo 'Candidate unexpectedly published' >&2; exit 1; fi
+      - name: Legacy-base production excludes review candidate
+        run: |
+          npm run build
+          test ! -e dist/prototypes/hidden-data-review
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -RqiE 'prototypes/hidden-data-review|Inspect synthetic declarations|Review selected and kept plan' dist; then echo 'Candidate unexpectedly published' >&2; exit 1; fi
+      - name: Verify matching installed Chromium
+        run: node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+      - name: Install pinned independent reader
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/hidden-review-reader"
+          "$RUNNER_TEMP/hidden-review-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/hidden-review-reader/bin/python3" -c 'import fitz'
+          printf '%s\n' "$RUNNER_TEMP/hidden-review-reader/bin" >> "$GITHUB_PATH"
+      - name: Actual synthetic selected/kept review and independent UI receipt
+        run: npx playwright test --config playwright.hiddenreview.config.ts --max-failures=1
+      # No document artifacts, screenshots, traces, downloads or uploads. No deploy job.

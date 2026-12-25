@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "baseCommit": "8c04747f8b0df5a1f74897ae4081eac6c9629ab4",
+  "syntheticOnly": true,
+  "admission": {
+    "fixtureFactorySha256": "f0f3da23e1d7f192b7f649a2fff774a271b788860ab5f13e359cb46a92f6beb5",
+    "fixedFixtureIds": [
+      "reader",
+      "a",
+      "b",
+      "many",
+      "none",
+      "scan",
+      "unreadable",
+      "overPages",
+      "large"
+    ],
+    "fixtureIdRegistryRuntimeFrozen": true,
+    "immutableFileIdentityPrivateWeakSet": true,
+    "publicFilePicker": false,
+    "fixtureReceiptsMatchPriorGeneration": true,
+    "gatedActualFilePicker": true,
+    "pickerDistinctFiles": true,
+    "pickerRequiresExactFixtureNameSizeAndSha256": true,
+    "rejectArbitraryFileBeforePdfParsing": true,
+    "unrecognizedNameOrSizeRefusedBeforeRead": true,
+    "pickerSoftAdmissionDeadlineMs": 10000,
+    "rejectUnadmittedFileBeforeParserReading": true
+  },
+  "scope": {
+    "reflow": "one selected source page, exact extracted character sequence and reported EOL; responsive wrapping only",
+    "search": "explicit 2-4 fixed fixture selection via built-in choices or actual local FileList of verified synthetic copies, exact case-sensitive nonoverlapping literal substring",
+    "semanticReadingOrder": false,
+    "ocr": false,
+    "tagStructureInterpretation": false,
+    "persistentIndex": false,
+    "notes": false,
+    "publicRoute": false
+  },
+  "limits": {
+    "files": 4,
+    "inputBytes": 8388608,
+    "pagesPerFile": 6,
+    "totalPages": 24,
+    "pageUtf16Units": 32768,
+    "totalUtf16Units": 240000,
+    "pageItems": 5000,
+    "totalItems": 30000,
+    "pageChunks": 256,
+    "totalChunks": 1536,
+    "queryCodePoints": 64,
+    "contextCodePointsPerSide": 32,
+    "hitsPerPage": 5,
+    "totalHits": 48,
+    "softDeadlineMs": 25000
+  },
+  "independentSourceReadback": {
+    "syntheticOnly": true,
+    "pdfs": 5,
+    "sourcePages": 9,
+    "exactIndependentText": true,
+    "scanImageWithoutText": true,
+    "pymupdf": "1.26.6",
+    "receiptSha256": {
+      "synthetic-reader.pdf": "3f50ffa491ce4d32a06833e5a12a1a9647ca8b96396006fadaa0ddb0436e0a08",
+      "synthetic-a.pdf": "15e45ccd6048ac47940716e32ca376c5c2d79714faa84a00dd7cf38f2b286757",
+      "synthetic-b.pdf": "c0dba7738e48f5b3ce558fe17d848cdf7b0ece3680b83644d7472b39e78cffe5",
+      "synthetic-many.pdf": "e99eae94048cf6c33003ddf9061dc8148ea4be5ce80958719e20a8c9abe5dcd6",
+      "synthetic-scan.pdf": "a6c29a2dbd71e285fefb4d57502ae230f4f27628e9138a518b7eaf19a660764e"
+    }
+  },
+  "localTests": {
+    "unitPassed": 8,
+    "strictTypeScript": true,
+    "actualChromiumDesktopPassed": 4,
+    "actualChromiumMobileEmulatedPassed": 4,
+    "chromiumVersion": "158.0.8127.0",
+    "genuinelyPendingReaderCancelModeQueryReplacement": true,
+    "responsive175PercentWrap": true,
+    "exactPageSnippetResults": true,
+    "boundedResultAndUnavailableStates": true,
+    "healthyRecovery": true,
+    "trackedStorageOrIndexedDBOpenCalls": 0,
+    "trackedBeaconCalls": 0,
+    "offOriginRequests": 0,
+    "pageErrors": 0,
+    "activeWorkersAfterReset": 0,
+    "objectUrlsAfterReset": 0,
+    "nativePhysicalDeviceOrAT": false,
+    "actualPickerSourceOrderPageSnippets": true,
+    "actualPickerDigestRefusalBeforeParser": true,
+    "actualPickerClearAndRecovery": true
+  },
+  "productionExclusion": {
+    "customDomainIndexedArtifacts": 50,
+    "legacyBaseIndexedArtifacts": 50,
+    "germanArtifactsEach": 9,
+    "customDomainVerificationErrors": 0,
+    "researchPathManifestSitemapAndThreeMarkersAbsentBothBuilds": true
+  }
+}

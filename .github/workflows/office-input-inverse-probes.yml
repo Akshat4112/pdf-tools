@@ -1,0 +1,89 @@
+name: Office synthetic input and inverse reconstruction probes
+
+on:
+  pull_request:
+    paths:
+      - 'app/spikes/office-input-inverse/**'
+      - 'app/spikes/office-reflow/**'
+      - 'scripts/generate_office_probes.py'
+      - 'scripts/benchmark_office_rendering.py'
+      - 'app/src/assets/overlayFont.ts'
+      - 'app/src/security/pdfPolicy.ts'
+      - 'app/package-lock.json'
+      - 'fixtures/pdf/F-001-plain-text-3p.pdf'
+      - 'fixtures/pdf/F-008-scan-like.pdf'
+      - '.github/workflows/office-input-inverse-probes.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/spikes/office-input-inverse/**'
+      - 'app/spikes/office-reflow/**'
+      - 'scripts/generate_office_probes.py'
+      - 'scripts/benchmark_office_rendering.py'
+      - 'app/src/assets/overlayFont.ts'
+      - 'app/src/security/pdfPolicy.ts'
+      - 'app/package-lock.json'
+      - 'fixtures/pdf/F-001-plain-text-3p.pdf'
+      - 'fixtures/pdf/F-008-scan-like.pdf'
+      - '.github/workflows/office-input-inverse-probes.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  office-input-inverse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked app dependencies
+        working-directory: app
+        run: npm ci
+      - name: Install pinned synthetic fixture and independent document readers
+        run: python3 -m pip install python-pptx==1.0.2 python-docx==1.2.0 XlsxWriter==3.3.5 lxml==6.1.1 Pillow==13.0.0 typing-extensions==4.16.0
+      - name: Install independent desktop renderer and PDF text utilities
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress poppler-utils
+      - name: Install relevant locked Playwright browser
+        working-directory: app
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Generate synthetic input fixtures
+        run: |
+          python3 scripts/generate_office_probes.py
+          python3 scripts/generate_office_probes.py --check
+          PYTHONPATH=scripts python3 -c 'from benchmark_office_rendering import complex_docx, CORPUS, DOCX_SLICE; complex_docx(CORPUS / DOCX_SLICE)'
+          python3 app/spikes/office-reflow/reflow_fixture.py
+          python3 app/spikes/office-input-inverse/complex_fixture.py
+          node app/spikes/office-input-inverse/generate-fixtures.mjs
+      - name: Run browser synthetic downloads and independent structural readback
+        run: |
+          mkdir -p synthetic-office-output
+          set -o pipefail
+          node app/spikes/office-input-inverse/run.mjs ${{ matrix.browser }} synthetic-office-output | tee synthetic-office-output/browser-report.json
+      - name: Measure differences against independent desktop renderer
+        run: python3 app/spikes/office-input-inverse/compare-layout.py synthetic-office-output > synthetic-office-output/geometry-report.json
+      - name: Repeat independent complex Writer and Calc reference probes
+        if: matrix.browser == 'chromium'
+        run: |
+          python3 -m unittest discover -s scripts -p test_measure_office_layout.py
+          python3 scripts/benchmark_office_rendering.py > synthetic-office-output/desktop-baseline.json
+      - name: Retain synthetic-only results and measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-input-inverse-${{ matrix.browser }}
+          path: synthetic-office-output/
+          retention-days: 7

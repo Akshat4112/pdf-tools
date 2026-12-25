@@ -50,6 +50,7 @@ describe('tool registry (PT-FND-002)', () => {
     expect(enginesFor('pdf-to-png')).toContain('zip')
     expect(enginesFor('pdf-to-png')).toContain('pdfjs')
     expect(getTool('extract-images')).toMatchObject({ readOnly: true, engines: ['pdflib', 'zip'] })
+    expect(getTool('compare-pdfs')).toMatchObject({outputKind:'pdf',readOnly:false,engines:['pdfjs','pdflib']})
   })
 
   it('routes resolve back to their tool', () => {

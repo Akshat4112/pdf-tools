@@ -1,0 +1,140 @@
+name: Local batch workflow research evidence (#384)
+
+# Fixed synthetic inputs only. No deployment, user documents, artifact uploads,
+# persistent options, repository write operations or production entry point.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/local-batch-workflow-probe.yml'
+      - 'app/research/batch-workflow/**'
+      - 'app/vitest.batch-workflow.config.ts'
+      - 'app/src/tools/localBatchPlan.ts'
+      - 'app/src/tools/localBatchRecipe.ts'
+      - 'app/src/tools/cropFlow.ts'
+      - 'app/src/tools/cropPlan.ts'
+      - 'app/src/tools/compressFlow.ts'
+      - 'app/src/tools/pdfImagePlan.ts'
+      - 'app/src/engines/**'
+      - 'app/src/security/**'
+      - 'app/src/validation/**'
+      - 'app/src/outputs/**'
+      - 'app/src/jobs/**'
+      - 'app/src/session/**'
+      - 'app/src/lib/pageRanges.ts'
+      - 'app/src/lib/siteConfig.ts'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/index.html'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/public/**'
+      - 'app/tsconfig*.json'
+      - 'scripts/**'
+      - 'app/src/registry.ts'
+      - 'app/package*.json'
+      - 'app/vite.config.ts'
+      - 'docs/architecture/PT-GAP-384-local-batch-workflow-probe.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/local-batch-workflow-probe.yml'
+      - 'app/research/batch-workflow/**'
+      - 'app/vitest.batch-workflow.config.ts'
+      - 'app/src/tools/localBatchPlan.ts'
+      - 'app/src/tools/localBatchRecipe.ts'
+      - 'app/src/tools/cropFlow.ts'
+      - 'app/src/tools/cropPlan.ts'
+      - 'app/src/tools/compressFlow.ts'
+      - 'app/src/tools/pdfImagePlan.ts'
+      - 'app/src/engines/**'
+      - 'app/src/security/**'
+      - 'app/src/validation/**'
+      - 'app/src/outputs/**'
+      - 'app/src/jobs/**'
+      - 'app/src/session/**'
+      - 'app/src/lib/pageRanges.ts'
+      - 'app/src/lib/siteConfig.ts'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/index.html'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/public/**'
+      - 'app/tsconfig*.json'
+      - 'scripts/**'
+      - 'app/src/registry.ts'
+      - 'app/package*.json'
+      - 'app/vite.config.ts'
+      - 'docs/architecture/PT-GAP-384-local-batch-workflow-probe.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-batch-workflow-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gated-local-batch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container:
+      # Same pinned browser/tooling image as the existing app and compatibility workflows.
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked app dependencies and verify bundled Chromium
+        run: |
+          npm ci
+          node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+      - name: Install pinned independent PDF reader
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/local-batch-pdf-reader"
+          "$RUNNER_TEMP/local-batch-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/local-batch-pdf-reader/bin/python3" -c 'import pymupdf; print(pymupdf.VersionBind)'
+          printf '%s\n' "$RUNNER_TEMP/local-batch-pdf-reader/bin" >> "$GITHUB_PATH"
+      - name: Strict type check of isolated harness and synthetic recipe tests
+        run: |
+          npx tsc --ignoreConfig --noEmit --target ES2023 --module ESNext --moduleResolution bundler --types node,vite/client --lib ES2023,DOM,DOM.Iterable --skipLibCheck --strict \
+            research/batch-workflow/*.ts vitest.batch-workflow.config.ts
+          PDF_TOOLS_BATCH_RESEARCH=1 npx vitest run -c vitest.batch-workflow.config.ts --maxWorkers=2
+      - name: Build explicitly gated loopback research harness outside repository
+        run: |
+          output=$(mktemp -d "$RUNNER_TEMP/pdf-batch384.XXXXXX")
+          printf 'PDF_BATCH_RESEARCH_OUT_DIR=%s\n' "$output" >> "$GITHUB_ENV"
+          PDF_TOOLS_BATCH_RESEARCH=1 PDF_BATCH_RESEARCH_OUT_DIR="$output" npx vite build --config research/batch-workflow/vite.config.ts
+      - name: Synthetic desktop and mobile-emulated workflow and independent readback
+        env:
+          PDF_TOOLS_BATCH_RESEARCH: '1'
+        run: npx playwright test -c research/batch-workflow/playwright.config.ts --max-failures=1
+      - name: Dedicated-domain and legacy-base production builds exclude research
+        run: |
+          unset PDF_TOOLS_BATCH_RESEARCH PDF_BATCH_RESEARCH_OUT_DIR PDF_TOOLS_CUSTOM_DOMAIN
+          check_exclusion() {
+            test ! -e dist/research/batch-workflow
+            test -f dist/.vite/manifest.json
+            test -f dist/sitemap.xml
+            if grep -F 'batch-workflow' dist/.vite/manifest.json dist/sitemap.xml; then exit 1; else test "$?" -eq 1; fi
+            for marker in 'Local-only synthetic batch workflow research harness' 'Default crop then preserve-compress recipe validated.'; do
+              if grep -R -F -l --include='*.html' --include='*.js' "$marker" dist; then exit 1; else test "$?" -eq 1; fi
+            done
+          }
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          check_exclusion
+          npm run build
+          check_exclusion
+      # No trace, screenshot, generated document, preset or test result uploads.

@@ -1,0 +1,76 @@
+name: fixed drawing revision evaluation
+# Fixed benign synthetic drawing review; no production or uploaded proofs.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/drawing-revision-evaluation.yml'
+      - 'app/research/drawing-revision/**'
+      - 'app/vitest.drawing-revision.config.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/tools/editorFlow.ts'
+      - 'app/src/editor/**'
+      - 'app/src/engines/pdflib.ts'
+      - 'app/src/engines/pageCopyGuard.ts'
+      - 'app/src/security/pdfPolicy.ts'
+      - 'app/src/registry.ts'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/index.html'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/public/**'
+      - 'scripts/**'
+      - 'docs/architecture/PT-GAP-404-drawing-revision-evaluation.md'
+permissions:
+  contents: read
+concurrency:
+  group: drawing-revision-evaluation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fixed-drawing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12.10'
+      - run: npm ci
+      - name: Pinned existing independent readers (synthetic drawings only)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/drawing-revision-reader"
+          "$RUNNER_TEMP/drawing-revision-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0 Pillow==13.0.0
+          "$RUNNER_TEMP/drawing-revision-reader/bin/python3" -c 'import pymupdf,PIL; assert pymupdf.VersionBind == "1.28.0" and PIL.__version__ == "13.0.0"'
+          printf '%s\n' "$RUNNER_TEMP/drawing-revision-reader/bin" >> "$GITHUB_PATH"
+      - name: Bounded preview, native rectangle and independent readback
+        run: |
+          npx tsc -p tsconfig.drawing-revision.json --noEmit
+          PDF_TOOLS_DRAWING_REVISION_RESEARCH=1 npx vitest run --config vitest.drawing-revision.config.ts --maxWorkers=2 --silent=false
+      - name: Both deployment targets exclude research
+        run: |
+          unset PDF_TOOLS_DRAWING_REVISION_RESEARCH PDF_TOOLS_CUSTOM_DOMAIN
+          check_exclusion() {
+            test ! -e dist/research/drawing-revision
+            test -f dist/.vite/manifest.json
+            test -f dist/sitemap.xml
+            if grep -F 'research/drawing-revision' dist/.vite/manifest.json dist/sitemap.xml; then exit 1; else test "$?" -eq 1; fi
+            if grep -R -F -l --include='*.html' --include='*.js' 'Outside fixed synthetic drawing revision evaluation' dist; then exit 1; else test "$?" -eq 1; fi
+          }
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          check_exclusion
+          npm run build
+          check_exclusion
+      # In-memory generated PDF and outputs; no proof buffers, traces or uploads.

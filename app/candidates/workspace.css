@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+body { margin: 0; }
+.candidate { max-width: 46rem; margin-inline: auto; padding: 1rem; }
+.candidate-eyebrow { font-size: .85rem; font-weight: bold; }
+.candidate label, .candidate legend { font-weight: 600; }
+.candidate form { display: grid; gap: .75rem; }
+.candidate fieldset { display: grid; min-inline-size: 0; gap: .55rem; }
+.candidate :is(input, select, button, a) { font: inherit; max-inline-size: 100%; }
+.candidate :is(input, select, button, a):focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.candidate-selection, .candidate section p { overflow-wrap: anywhere; }
+.candidate-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.candidate [role="alert"]:not(:empty) { font-weight: bold; }

@@ -1,0 +1,136 @@
+name: Advanced reading research evidence (#396)
+
+# Fixed synthetic inputs only. No deployment, user documents, artifact uploads,
+# persistent text index, repository write operations or production entry point.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/advanced-reading-probe.yml'
+      - 'app/research/advanced-reading/**'
+      - 'app/vitest.advanced-reading.config.ts'
+      - 'app/src/components/PdfReaderTool.tsx'
+      - 'app/src/__tests__/imageFixtures.ts'
+      - 'app/src/engines/**'
+      - 'app/src/security/**'
+      - 'app/src/validation/**'
+      - 'app/src/outputs/**'
+      - 'app/src/jobs/**'
+      - 'app/src/session/**'
+      - 'app/src/lib/pageRanges.ts'
+      - 'app/src/lib/siteConfig.ts'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/index.html'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/public/**'
+      - 'app/tsconfig*.json'
+      - 'scripts/**'
+      - 'app/src/registry.ts'
+      - 'app/package*.json'
+      - 'app/vite.config.ts'
+      - 'docs/architecture/PT-GAP-396-advanced-reading-probe.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/advanced-reading-probe.yml'
+      - 'app/research/advanced-reading/**'
+      - 'app/vitest.advanced-reading.config.ts'
+      - 'app/src/components/PdfReaderTool.tsx'
+      - 'app/src/__tests__/imageFixtures.ts'
+      - 'app/src/engines/**'
+      - 'app/src/security/**'
+      - 'app/src/validation/**'
+      - 'app/src/outputs/**'
+      - 'app/src/jobs/**'
+      - 'app/src/session/**'
+      - 'app/src/lib/pageRanges.ts'
+      - 'app/src/lib/siteConfig.ts'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/index.html'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/public/**'
+      - 'app/tsconfig*.json'
+      - 'scripts/**'
+      - 'app/src/registry.ts'
+      - 'app/package*.json'
+      - 'app/vite.config.ts'
+      - 'docs/architecture/PT-GAP-396-advanced-reading-probe.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: advanced-reading-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gated-local-reading:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container:
+      # Same pinned browser/tooling image as the existing app and compatibility workflows.
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked app dependencies and verify bundled Chromium
+        run: |
+          npm ci
+          node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+      - name: Install pinned independent PDF reader
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/local-reading-pdf-reader"
+          "$RUNNER_TEMP/local-reading-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/local-reading-pdf-reader/bin/python3" -c 'import pymupdf; print(pymupdf.VersionBind)'
+          printf '%s\n' "$RUNNER_TEMP/local-reading-pdf-reader/bin" >> "$GITHUB_PATH"
+      - name: Strict type check of isolated harness and fixed synthetic source tests
+        run: |
+          npx tsc --ignoreConfig --noEmit --target ES2023 --module ESNext --moduleResolution bundler --types node,vite/client --lib ES2023,DOM,DOM.Iterable --skipLibCheck --strict \
+            research/advanced-reading/*.ts vitest.advanced-reading.config.ts
+          proof=$(mktemp -d "$RUNNER_TEMP/pdf-reading396-proof.XXXXXX")
+          PDF_TOOLS_READING_RESEARCH=1 PDF_READING_PROOF_DIR="$proof" npx vitest run -c vitest.advanced-reading.config.ts --maxWorkers=2
+          python3 research/advanced-reading/verify.py "$proof" > "$RUNNER_TEMP/pdf-reading396-readback.json"
+          cat "$RUNNER_TEMP/pdf-reading396-readback.json"
+          python3 -c 'import hashlib,json,sys; from pathlib import Path; expected=json.loads(Path("research/advanced-reading/report.json").read_text()); actual=json.loads(Path(sys.argv[1]).read_text()); assert actual["receiptSha256"]==expected["independentSourceReadback"]["receiptSha256"]; assert hashlib.sha256(Path("research/advanced-reading/syntheticSources.ts").read_bytes()).hexdigest()==expected["admission"]["fixtureFactorySha256"]' "$RUNNER_TEMP/pdf-reading396-readback.json"
+      - name: Build explicitly gated loopback research harness outside repository
+        run: |
+          output=$(mktemp -d "$RUNNER_TEMP/pdf-reading396.XXXXXX")
+          printf 'PDF_READING_RESEARCH_OUT_DIR=%s\n' "$output" >> "$GITHUB_ENV"
+          PDF_TOOLS_READING_RESEARCH=1 PDF_READING_RESEARCH_OUT_DIR="$output" npx vite build --config research/advanced-reading/vite.config.ts
+      - name: Synthetic desktop and mobile-emulated reading/search and cancellation checks
+        env:
+          PDF_TOOLS_READING_RESEARCH: '1'
+        run: npx playwright test -c research/advanced-reading/playwright.config.ts --max-failures=1
+      - name: Dedicated-domain and legacy-base production builds exclude research
+        run: |
+          unset PDF_TOOLS_READING_RESEARCH PDF_READING_RESEARCH_OUT_DIR PDF_TOOLS_CUSTOM_DOMAIN
+          check_exclusion() {
+            test ! -e dist/research/advanced-reading
+            test -f dist/.vite/manifest.json
+            test -f dist/sitemap.xml
+            if grep -F 'advanced-reading' dist/.vite/manifest.json dist/sitemap.xml; then exit 1; else test "$?" -eq 1; fi
+            for marker in 'Local-only synthetic advanced reading research harness' 'Choose only a project-owned synthetic fixture.' 'Choose only project-owned synthetic fixtures.' 'Choose exact synthetic PDFs from disk (2–4)'; do
+              if grep -R -F -l --include='*.html' --include='*.js' "$marker" dist; then exit 1; else test "$?" -eq 1; fi
+            done
+          }
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          check_exclusion
+          npm run build
+          check_exclusion
+      # No trace, screenshot, generated synthetic document, extracted text or test result uploads.

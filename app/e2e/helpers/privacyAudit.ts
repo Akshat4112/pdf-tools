@@ -21,7 +21,7 @@ interface AuditState {
 declare global { interface Window { privacyAudit: AuditState } }
 
 /** Test-only observers call the native APIs; they never suppress an app write or retain bytes. */
-export async function installPrivacyAudit(page: Page, context: BrowserContext, route: string) {
+export async function installPrivacyAudit(page: Page, context: BrowserContext, route: string, workerHold?: { wait(): Promise<boolean>; cancelled(): boolean }) {
   // zip.js caches its immutable worker loader URL even after workers terminate.
   // Exempt only those exact bytes, never arbitrary JavaScript-typed blobs.
   const zipWorker = await import(new URL('../../node_modules/@zip.js/zip.js/lib/core/web-worker-inline-wasm.js', import.meta.url).href) as {
@@ -31,7 +31,7 @@ export async function installPrivacyAudit(page: Page, context: BrowserContext, r
   zipWorker.configureWebWorker(options => { workerSource = options.workerURI(false) })
   const expectedHash = createHash('sha256').update(Buffer.from(workerSource.split(',')[1], 'base64')).digest('hex')
   const violations: string[] = [], logs: string[] = [], requests: string[] = []
-  await context.route('**/*', request => {
+  await context.route('**/*', async request => {
     const req = request.request(), url = new URL(req.url())
     if (['blob:', 'data:'].includes(url.protocol)) return request.continue()
     const allowed = url.origin === origin && !url.search &&
@@ -41,7 +41,16 @@ export async function installPrivacyAudit(page: Page, context: BrowserContext, r
       violations.push('unexpected-request'); return request.abort()
     }
     requests.push(url.pathname)
-    return request.continue()
+    // Optional test-only timing gate after full request validation. Do not bypass
+    // the audit for a page-level route or suppress failures on ordinary requests.
+    if (!workerHold || url.pathname !== siteHref('assets/pdf.worker.min.mjs')) return request.continue()
+    const held = await workerHold.wait()
+    if (!held) return request.continue()
+    try { await request.continue() } catch (error) {
+      // Chromium aborts a pending worker request when the owned parser is
+      // cancelled; Playwright may already have finalized that exact route.
+      if (!workerHold.cancelled() || !String(error).includes('Route is already handled')) throw error
+    }
   })
   page.on('console', message => {
     const text = message.text()

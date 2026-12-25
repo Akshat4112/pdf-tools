@@ -30,6 +30,8 @@ describe('task and format discovery', () => {
   })
   it('labels actual view and download formats accurately', () => {
     expect(formatCue(getTool('reader'))).toBe('PDF → View')
+    expect(formatCue(getTool('compare-pdfs'))).toBe('PDF → View / PDF')
+    expect(matchesTool(getTool('compare-pdfs'),'overlay align')).toBe(true)
     expect(formatCue(getTool('split'))).toBe('PDF → PDF / ZIP')
     expect(formatCue(getTool('images-to-pdf'))).toBe('JPG / PNG → PDF')
     expect(formatCue(getTool('pdf-to-jpg'))).toBe('PDF → JPG / ZIP')

@@ -1,0 +1,157 @@
+name: contents and outline prototype
+
+# Local-only synthetic harness; no production route or document artifacts.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/prototypes/toc-outline/**'
+      - 'app/src/tools/tocOutline*.ts'
+      - 'app/src/__tests__/tocOutline*.ts'
+      - 'app/src/__tests__/rewriteSafetyFixtures.ts'
+      - 'app/src/__tests__/textRuleFixtures.ts'
+      - 'app/src/engines/**'
+      - 'app/src/registry.ts'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/src/components/PdfReaderTool.tsx'
+      - 'app/src/components/ReaderNavigationPanel.tsx'
+      - 'app/src/components/OrganizeTool.tsx'
+      - 'app/src/components/TocOutlineTool.*'
+      - 'app/src/components/EditorPdfPreview.tsx'
+      - 'app/e2e/tocOutlineOrganize.spec.ts'
+      - 'app/e2e/organize.spec.ts'
+      - 'app/e2e/germanOrganize.spec.ts'
+      - 'app/e2e/helpers/**'
+      - 'app/playwright.config.ts'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'app/src/jobs/**'
+      - 'app/src/session/**'
+      - 'app/src/outputs/**'
+      - 'app/src/security/**'
+      - 'app/src/validation/**'
+      - 'app/src/lib/siteConfig.ts'
+      - 'app/src/lib/publicBuildRevision.ts'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/playwright.tocoutline.config.ts'
+      - 'scripts/**'
+      - 'docs/tools/toc-outline-prototype.md'
+      - '.github/workflows/toc-outline-prototype.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/prototypes/toc-outline/**'
+      - 'app/src/tools/tocOutline*.ts'
+      - 'app/src/__tests__/tocOutline*.ts'
+      - 'app/src/__tests__/rewriteSafetyFixtures.ts'
+      - 'app/src/__tests__/textRuleFixtures.ts'
+      - 'app/src/engines/**'
+      - 'app/src/registry.ts'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/src/components/PdfReaderTool.tsx'
+      - 'app/src/components/ReaderNavigationPanel.tsx'
+      - 'app/src/components/OrganizeTool.tsx'
+      - 'app/src/components/TocOutlineTool.*'
+      - 'app/src/components/EditorPdfPreview.tsx'
+      - 'app/e2e/tocOutlineOrganize.spec.ts'
+      - 'app/e2e/organize.spec.ts'
+      - 'app/e2e/germanOrganize.spec.ts'
+      - 'app/e2e/helpers/**'
+      - 'app/playwright.config.ts'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'app/src/jobs/**'
+      - 'app/src/session/**'
+      - 'app/src/outputs/**'
+      - 'app/src/security/**'
+      - 'app/src/validation/**'
+      - 'app/src/lib/siteConfig.ts'
+      - 'app/src/lib/publicBuildRevision.ts'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/playwright.tocoutline.config.ts'
+      - 'scripts/**'
+      - 'docs/tools/toc-outline-prototype.md'
+      - '.github/workflows/toc-outline-prototype.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toc-outline-prototype-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-prototype:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Typecheck and exercise the gated prototype
+        run: |
+          npx tsc -p tsconfig.tocoutline.json --noEmit
+          npx tsc -p tsconfig.e2e.json --noEmit
+          npx vitest run src/__tests__/tocOutlineFlow.test.ts --maxWorkers=2
+      - name: Dedicated-domain build excludes the prototype
+        run: |
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          test ! -e dist/prototypes/toc-outline
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -qi 'prototypes/toc-outline' dist/sitemap.xml dist/.vite/manifest.json; then
+            echo 'TOC outline prototype unexpectedly published' >&2
+            exit 1
+          else test "$?" -eq 1
+          fi
+          grep -F 'src/components/TocOutlineTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local-only verification candidate · not in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
+      - name: Legacy-base build excludes the prototype
+        run: |
+          npm run build
+          test ! -e dist/prototypes/toc-outline
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -qi 'prototypes/toc-outline' dist/sitemap.xml dist/.vite/manifest.json; then
+            echo 'TOC outline prototype unexpectedly published' >&2
+            exit 1
+          else test "$?" -eq 1
+          fi
+          grep -F 'src/components/TocOutlineTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local-only verification candidate · not in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
+      - name: Verify the bundled Chromium matches Playwright
+        run: node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+      - name: Install independent PDF reader
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/toc-outline-reader"
+          "$RUNNER_TEMP/toc-outline-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/toc-outline-reader/bin/python3" -c 'import pymupdf'
+          printf '%s\n' "$RUNNER_TEMP/toc-outline-reader/bin" >> "$GITHUB_PATH"
+      - name: Synthetic local contents and outline and independent output verification
+        run: npx playwright test --config playwright.tocoutline.config.ts --max-failures=1
+      - name: Existing Organize route and ordinary mode browser regression
+        run: npx playwright test e2e/tocOutlineOrganize.spec.ts e2e/organize.spec.ts e2e/germanOrganize.spec.ts --max-failures=1
+      # Browser traces, screenshots, and document-bearing artifacts are not uploaded.

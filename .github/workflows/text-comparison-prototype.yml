@@ -1,0 +1,108 @@
+name: Text comparison research evidence (#389)
+
+# Dedicated synthetic-only research checks. Never deploy this harness, upload
+# reports or screenshots, or give this job access to repository write tokens.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/text-comparison-prototype.yml'
+      - 'app/research/text-compare/**'
+      - 'app/src/tools/textComparePrototype.ts'
+      - 'app/src/__tests__/textComparePrototype.test.ts'
+      - 'app/src/tools/compareFlow.ts'
+      - 'app/src/components/ComparePdfTool.tsx'
+      - 'app/src/components/SelectableTextCompareTool.*'
+      - 'app/e2e/comparePdf.spec.ts'
+      - 'app/e2e/selectableTextCompare.spec.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/security/pdfPolicy.ts'
+      - 'app/src/outputs/verify.ts'
+      - 'app/src/jobs/orchestrator.ts'
+      - 'app/src/registry.ts'
+      - 'app/src/validation/**'
+      - 'app/package*.json'
+      - 'app/vite.config.ts'
+      - 'docs/architecture/PT-GAP-389-text-compare-prototype.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/text-comparison-prototype.yml'
+      - 'app/research/text-compare/**'
+      - 'app/src/tools/textComparePrototype.ts'
+      - 'app/src/__tests__/textComparePrototype.test.ts'
+      - 'app/src/tools/compareFlow.ts'
+      - 'app/src/components/ComparePdfTool.tsx'
+      - 'app/src/components/SelectableTextCompareTool.*'
+      - 'app/e2e/comparePdf.spec.ts'
+      - 'app/e2e/selectableTextCompare.spec.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/security/pdfPolicy.ts'
+      - 'app/src/outputs/verify.ts'
+      - 'app/src/jobs/orchestrator.ts'
+      - 'app/src/registry.ts'
+      - 'app/src/validation/**'
+      - 'app/package*.json'
+      - 'app/vite.config.ts'
+      - 'docs/architecture/PT-GAP-389-text-compare-prototype.md'
+
+concurrency:
+  group: text-comparison-prototype-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gated-research:
+    name: Gated local research and production exclusion
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container:
+      # Same pinned browser/tooling image as the existing app and compatibility workflows.
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+      PDF_TOOLS_CUSTOM_DOMAIN: '1'
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked dependencies and check pinned Chromium
+        run: |
+          npm ci
+          node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+      - name: Synthetic text comparison and unchanged visual-mode unit tests
+        run: npx vitest run --maxWorkers=2 src/__tests__/textComparePrototype.test.ts src/__tests__/compareFlow.test.ts
+      - name: Type-check tests and separate research harness
+        run: |
+          npx tsc -p tsconfig.test.json --noEmit
+          npx tsc --ignoreConfig --noEmit --target ES2023 --module ESNext --moduleResolution bundler --types node,vite/client --lib ES2023,DOM,DOM.Iterable --skipLibCheck --strict \
+            research/text-compare/harness.ts research/text-compare/harness.spec.ts research/text-compare/vite.config.ts research/text-compare/playwright.config.ts
+      - name: Build gated loopback research harness outside repository
+        run: |
+          output=$(mktemp -d "$RUNNER_TEMP/pdf-text389.XXXXXX")
+          printf 'PDF_TEXT_RESEARCH_OUT_DIR=%s\nPDF_TOOLS_TEXT_RESEARCH=1\n' "$output" >> "$GITHUB_ENV"
+          PDF_TOOLS_TEXT_RESEARCH=1 PDF_TEXT_RESEARCH_OUT_DIR="$output" npx vite build --config research/text-compare/vite.config.ts
+      - name: Actual synthetic-only desktop and mobile-emulated Chromium checks
+        run: npx playwright test --config research/text-compare/playwright.config.ts
+      - name: Verify the normal production build excludes the separate harness and includes the chosen workspace
+        run: |
+          unset PDF_TEXT_RESEARCH_OUT_DIR PDF_TOOLS_TEXT_RESEARCH
+          npm run build
+          test ! -e dist/research
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local selectable-text comparison research harness' dist; then exit 1; else test "$?" -eq 1; fi
+          test -f dist/.vite/manifest.json
+          if grep -F 'research/text-compare' dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
+          grep -F 'src/components/SelectableTextCompareTool.tsx' dist/.vite/manifest.json
+          grep -R -F -l --include='*.js' 'exact-extracted-text-only' dist
+      - name: Actual existing public route visual and explicit selectable-text regression
+        run: npx playwright test e2e/comparePdf.spec.ts e2e/selectableTextCompare.spec.ts

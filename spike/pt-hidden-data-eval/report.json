@@ -1,0 +1,276 @@
+{
+  "date": "2026-12-23",
+  "baseCommit": "cb98380360c39820d626d203d6d38ee0586b8116",
+  "node": "24.24.0",
+  "python": "3.12",
+  "pypdf": "6.21.4",
+  "pymupdf": "1.26.6",
+  "pdfLib": "1.17.1",
+  "syntheticOnly": true,
+  "before": {
+    "eligible": {
+      "inventory": {
+        "infoTitle": "SYNTHETIC_INFO_SENTINEL",
+        "hasXmpSentinel": true,
+        "attachmentNames": [
+          "synthetic-test.txt"
+        ],
+        "hasAttachmentSentinel": true,
+        "hasScriptSentinel": true,
+        "comments": [
+          "SYNTHETIC_COMMENT_SENTINEL"
+        ],
+        "layers": [],
+        "hasPriorRevision": false,
+        "rawPriorRevisionSentinel": false,
+        "priorRevisionTitle": ""
+      },
+      "independentRawAndDecodedSentinels": {
+        "info": true,
+        "xmp": true,
+        "attachment": true,
+        "script": true,
+        "comment": true,
+        "layerName": false,
+        "hiddenText": false,
+        "priorRevision": false
+      },
+      "sha256": "3a36bbcf8832b67257760e3cf5312815c8bdba3d34a3a13bdab027485d5ace01"
+    },
+    "complex": {
+      "inventory": {
+        "infoTitle": "SYNTHETIC_INFO_SENTINEL",
+        "hasXmpSentinel": true,
+        "attachmentNames": [
+          "synthetic-test.txt"
+        ],
+        "hasAttachmentSentinel": true,
+        "hasScriptSentinel": true,
+        "comments": [
+          "SYNTHETIC_COMMENT_SENTINEL"
+        ],
+        "layers": [
+          "SYNTHETIC_LAYER_SENTINEL"
+        ],
+        "hasPriorRevision": true,
+        "rawPriorRevisionSentinel": true,
+        "priorRevisionTitle": "SYNTHETIC_PRIOR_REVISION_SENTINEL"
+      },
+      "independentRawAndDecodedSentinels": {
+        "info": true,
+        "xmp": true,
+        "attachment": true,
+        "script": true,
+        "comment": true,
+        "layerName": true,
+        "hiddenText": true,
+        "priorRevision": true
+      },
+      "sha256": "6c95766950f8b20602ef45e2880843567240b6a3d17d525d5b124072584bcee5"
+    },
+    "layers-only": {
+      "inventory": {
+        "infoTitle": "SYNTHETIC_INFO_SENTINEL",
+        "hasXmpSentinel": true,
+        "attachmentNames": [
+          "synthetic-test.txt"
+        ],
+        "hasAttachmentSentinel": true,
+        "hasScriptSentinel": true,
+        "comments": [
+          "SYNTHETIC_COMMENT_SENTINEL"
+        ],
+        "layers": [
+          "SYNTHETIC_LAYER_SENTINEL"
+        ],
+        "hasPriorRevision": false,
+        "rawPriorRevisionSentinel": false,
+        "priorRevisionTitle": ""
+      },
+      "independentRawAndDecodedSentinels": {
+        "info": true,
+        "xmp": true,
+        "attachment": true,
+        "script": true,
+        "comment": true,
+        "layerName": true,
+        "hiddenText": true,
+        "priorRevision": false
+      },
+      "sha256": "1c979d591966dc89fe5168baef73eff0ee8e85d71d81f636208f4b5b2867bc71"
+    },
+    "revision-only": {
+      "inventory": {
+        "infoTitle": "SYNTHETIC_INFO_SENTINEL",
+        "hasXmpSentinel": true,
+        "attachmentNames": [
+          "synthetic-test.txt"
+        ],
+        "hasAttachmentSentinel": true,
+        "hasScriptSentinel": true,
+        "comments": [
+          "SYNTHETIC_COMMENT_SENTINEL"
+        ],
+        "layers": [],
+        "hasPriorRevision": true,
+        "rawPriorRevisionSentinel": true,
+        "priorRevisionTitle": "SYNTHETIC_PRIOR_REVISION_SENTINEL"
+      },
+      "independentRawAndDecodedSentinels": {
+        "info": true,
+        "xmp": true,
+        "attachment": true,
+        "script": true,
+        "comment": true,
+        "layerName": false,
+        "hiddenText": false,
+        "priorRevision": true
+      },
+      "sha256": "a2d23a3b3cb815b952167bd84d7efb02bf57b75e21f97373f38c3a137a852ce9"
+    },
+    "unsupported-annotation": {
+      "inventory": {
+        "infoTitle": "SYNTHETIC_INFO_SENTINEL",
+        "hasXmpSentinel": true,
+        "attachmentNames": [
+          "synthetic-test.txt"
+        ],
+        "hasAttachmentSentinel": true,
+        "hasScriptSentinel": true,
+        "comments": [
+          "SYNTHETIC_COMMENT_SENTINEL"
+        ],
+        "layers": [],
+        "hasPriorRevision": false,
+        "rawPriorRevisionSentinel": false,
+        "priorRevisionTitle": ""
+      },
+      "independentRawAndDecodedSentinels": {
+        "info": true,
+        "xmp": true,
+        "attachment": true,
+        "script": true,
+        "comment": true,
+        "layerName": false,
+        "hiddenText": false,
+        "priorRevision": false
+      },
+      "sha256": "42a95a478ccba38506513d6ed80a94f77b4a7efafb82241c24f73bd88d6e5c4a"
+    }
+  },
+  "candidate": {
+    "inventory": {
+      "infoTitle": "",
+      "hasXmpSentinel": false,
+      "attachmentNames": [],
+      "hasAttachmentSentinel": false,
+      "hasScriptSentinel": false,
+      "comments": [],
+      "layers": [],
+      "hasPriorRevision": false,
+      "rawPriorRevisionSentinel": false,
+      "priorRevisionTitle": ""
+    },
+    "independentRawAndDecodedSentinels": {
+      "info": false,
+      "xmp": false,
+      "attachment": false,
+      "script": false,
+      "comment": false,
+      "layerName": false,
+      "hiddenText": false,
+      "priorRevision": false
+    },
+    "sha256": "0e2c755139d341b96855d82efed15a50807b2bcd6fb06906c344bbff7b049eeb"
+  },
+  "decisions": {
+    "selected": {
+      "reviewSelection": [
+        "Info",
+        "XMP",
+        "embedded files",
+        "catalog script",
+        "text comments"
+      ],
+      "confirmed": true,
+      "candidateWritten": true,
+      "status": "Candidate only; independent readback required"
+    },
+    "complex": {
+      "reviewSelection": [
+        "Info",
+        "XMP",
+        "embedded files",
+        "catalog script",
+        "text comments"
+      ],
+      "confirmed": true,
+      "candidateWritten": false,
+      "status": "Refused",
+      "detail": "Revision history unsupported\n\n2 !== 1\n"
+    },
+    "layers-only": {
+      "reviewSelection": [
+        "Info",
+        "XMP",
+        "embedded files",
+        "catalog script",
+        "text comments"
+      ],
+      "confirmed": true,
+      "candidateWritten": false,
+      "status": "Refused",
+      "detail": "Unsupported catalog structure (e.g. layers/actions/forms)"
+    },
+    "revision-only": {
+      "reviewSelection": [
+        "Info",
+        "XMP",
+        "embedded files",
+        "catalog script",
+        "text comments"
+      ],
+      "confirmed": true,
+      "candidateWritten": false,
+      "status": "Refused",
+      "detail": "Revision history unsupported\n\n2 !== 1\n"
+    },
+    "unsupported-annotation": {
+      "reviewSelection": [
+        "Info",
+        "XMP",
+        "embedded files",
+        "catalog script",
+        "text comments"
+      ],
+      "confirmed": true,
+      "candidateWritten": false,
+      "status": "Refused",
+      "detail": "Only selected text comments supported\n\n'/Link' !== '/Text'\n"
+    },
+    "no-confirmation": {
+      "reviewSelection": [
+        "Info",
+        "XMP",
+        "embedded files",
+        "catalog script",
+        "text comments"
+      ],
+      "confirmed": false,
+      "candidateWritten": false,
+      "status": "Refused",
+      "detail": "Explicit complete fixture selection required"
+    },
+    "partial-selection": {
+      "reviewSelection": [
+        "Info",
+        "XMP"
+      ],
+      "confirmed": true,
+      "candidateWritten": false,
+      "status": "Refused",
+      "detail": "Explicit complete fixture selection required"
+    }
+  },
+  "readback": "Independent pypdf/MuPDF inventory and all raw/decoded ASCII sentinel checks; exact visible page text/geometry/pixels excluding selected comment appearance; original bytes unchanged"
+}

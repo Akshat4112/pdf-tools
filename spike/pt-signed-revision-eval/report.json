@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-23",
+  "baseCommit": "cb98380360c39820d626d203d6d38ee0586b8116",
+  "python": "3.12",
+  "pypdf": "6.21.4",
+  "pymupdf": "1.26.6",
+  "cryptography": "50.0.0",
+  "syntheticOnly": true,
+  "openssl": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+  "results": {
+    "pristine": {
+      "revocation": "Unknown (offline, no CRL/OCSP evidence)",
+      "timestamp": "Not validated",
+      "certificateTrust": "Chains to explicit synthetic anchor only",
+      "cryptographicIntegrity": "Verified detached CMS over signed bytes",
+      "revisionStatus": "Coverage ends at current file end",
+      "integrityExitCode": 0,
+      "signedRevisionBytes": 17406,
+      "fileBytes": 17406,
+      "fixtureAnchorExitCode": 0
+    },
+    "coveredByteTampered": {
+      "revocation": "Unknown (offline, no CRL/OCSP evidence)",
+      "timestamp": "Not validated",
+      "certificateTrust": "Not evaluated",
+      "cryptographicIntegrity": "FAILED signed bytes",
+      "revisionStatus": "Coverage ends at current file end",
+      "integrityExitCode": 4,
+      "signedRevisionBytes": 17406,
+      "fileBytes": 17406
+    },
+    "laterRevision": {
+      "revocation": "Unknown (offline, no CRL/OCSP evidence)",
+      "timestamp": "Not validated",
+      "certificateTrust": "Chains to explicit synthetic anchor only",
+      "cryptographicIntegrity": "Verified detached CMS over signed bytes",
+      "revisionStatus": "Later bytes present; changes/permissions not certified",
+      "integrityExitCode": 0,
+      "signedRevisionBytes": 17406,
+      "fileBytes": 17611,
+      "fixtureAnchorExitCode": 0
+    },
+    "unrelatedChain": {
+      "revocation": "Unknown (offline, no CRL/OCSP evidence)",
+      "timestamp": "Not validated",
+      "certificateTrust": "Does not chain to explicit synthetic anchor",
+      "cryptographicIntegrity": "Verified detached CMS over signed bytes",
+      "revisionStatus": "Coverage ends at current file end",
+      "integrityExitCode": 0,
+      "signedRevisionBytes": 17406,
+      "fileBytes": 17406,
+      "fixtureAnchorExitCode": 4
+    },
+    "malformedByteRange": {
+      "revocation": "Unknown (offline, no CRL/OCSP evidence)",
+      "timestamp": "Not validated",
+      "certificateTrust": "Not evaluated",
+      "cryptographicIntegrity": "Rejected fixture coverage/envelope",
+      "revisionStatus": "Not evaluated",
+      "detail": "Invalid signature coverage"
+    },
+    "visualMarker": {
+      "revocation": "Unknown (offline, no CRL/OCSP evidence)",
+      "timestamp": "Not validated",
+      "certificateTrust": "Not evaluated",
+      "cryptographicIntegrity": "No signed field",
+      "revisionStatus": "Not evaluated"
+    }
+  },
+  "independentReadback": "PyMuPDF and pypdf confirm page A/B text; later revision preserves all signed bytes"
+}

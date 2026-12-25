@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "syntheticOnly": true,
+  "pdfToMarkdown": {
+    "decision": "known-tagged-fixture-only-defer-general-export",
+    "visuallyIdenticalAt2x": true,
+    "sameTextWhitespaceNormalized": true,
+    "declaredHeadingAndTableOnlyInTaggedFixture": true,
+    "linksSeparateFromText": true,
+    "markdownOutput": true,
+    "independentPopplerTextRolesAndPyMuPDFLink": true
+  },
+  "markdownToPdf": {
+    "decision": "bounded-offline-visual-feasibility",
+    "pages": 1,
+    "headingSizes": [
+      20,
+      16
+    ],
+    "tableRowsIncludingHeader": 3,
+    "tableColumns": 3,
+    "fontEmbedded": true,
+    "textInBounds": true,
+    "activeLinks": 0,
+    "structureTags": false,
+    "browserIntegration": false
+  },
+  "emailToPdf": {
+    "decision": "offline-synthetic-feasibility-defer-browser-mime",
+    "pages": 1,
+    "metadataFields": 4,
+    "plainBody": true,
+    "attachmentCount": 0,
+    "explicitSelectedAttachmentLabelProof": true,
+    "attachmentContentIncluded": false,
+    "activeLinks": 0,
+    "browserIntegration": false
+  },
+  "independentReadback": {
+    "pdfCount": 5,
+    "pymupdf": "1.28.0",
+    "popplerStruct": true,
+    "qpdfCheckLocal": false,
+    "qpdfReason": "Native qpdf CLI unavailable; mandatory hosted check retained"
+  }
+}

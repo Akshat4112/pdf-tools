@@ -5,7 +5,8 @@
  * No screenshots, traces, downloads or uploaded files are retained by CI.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { PDFDocument, StandardFonts } from 'pdf-lib'
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, StandardFonts } from 'pdf-lib'
+import { makeLayerFixture } from './helpers/layerFixtures'
 import { unzipSync } from 'fflate'
 import { readImageMetadata } from '../src/engines/imageMetadata'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -359,4 +360,84 @@ test('PT-QA-002: rotate preserves readable text without stream async iteration',
   expect(output.getPageCount()).toBe(1)
   expect(output.getPage(0).getRotation().angle).toBe(90)
   expect(output.getPage(0).node.Contents()).toBeDefined()
+})
+
+
+test('PT-QA-002: PDF layer preview toggles real pixels and saves only default visibility', async ({ page }) => {
+  const requests: string[] = []
+  page.on('pageerror', failure => { throw failure })
+  page.on('request', request => requests.push(new URL(request.url()).pathname))
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.hostname !== '127.0.0.1' && !['blob:', 'data:', 'about:'].includes(url.protocol)) throw new Error(`External request: ${url.origin}`)
+    return route.continue()
+  })
+  await page.goto('reader/')
+  const sourceBytes = Buffer.from(await makeLayerFixture())
+  await pick(page, [{ name: 'synthetic-layers.pdf', mimeType: 'application/pdf', buffer: sourceBytes }])
+  const opener = page.getByRole('button', { name: 'PDF layers', exact: true })
+  await expect(opener).toBeVisible()
+  expect(requests.some(url => url.includes('ReaderLayersPanel'))).toBe(false)
+  await opener.click()
+  const panel = page.getByRole('region', { name: 'PDF layer visibility' })
+  await expect(panel.getByText('Hiding a layer does not remove its content and is not redaction.')).toBeVisible()
+  const red = panel.getByRole('checkbox', { name: /Red plan/ }), blue = panel.getByRole('checkbox', { name: /Blauer Entwurf/ })
+  const previewStatus = panel.getByRole('status', { name: 'Layer preview status' })
+  const previewColors = () => panel.locator('canvas').evaluate(canvas => {
+    const c = canvas as HTMLCanvasElement, ctx = c.getContext('2d')!
+    if (!c.width || !c.height) return []
+    return [.25, .75].map(x => Array.from(ctx.getImageData(Math.floor(c.width * x), Math.floor(c.height * .4), 1, 1).data))
+  })
+  await expect(red).toBeChecked(); await expect(blue).not.toBeChecked()
+  await expect(previewStatus).toHaveText('Preview ready.')
+  await expect.poll(previewColors).toEqual([[255,0,0,255],[255,255,255,255]])
+  expect(requests.filter(url => url.includes('ReaderLayersPanel') && url.endsWith('.js'))).toHaveLength(1)
+  const prepare = panel.getByRole('button', { name: 'Prepare layer visibility copy' })
+  await expect(prepare).toBeDisabled()
+  await red.uncheck(); await blue.check()
+  await expect(previewStatus).toHaveText('Preview ready.')
+  await expect.poll(previewColors).toEqual([[255,255,255,255],[0,0,255,255]])
+  await expect(prepare).toBeEnabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await prepare.click()
+  await expect(panel.getByRole('status', { name: 'Layer check status' })).toContainText('Verified copy ready')
+  const waiting = page.waitForEvent('download')
+  await panel.getByRole('button', { name: 'Download synthetic-layers-layer-visibility.pdf' }).click()
+  const download = await waiting
+  const bytes = await readFile((await download.path())!)
+  expect(download.suggestedFilename()).toBe('synthetic-layers-layer-visibility.pdf')
+  const original = await PDFDocument.load(sourceBytes,{updateMetadata:false}), saved = await PDFDocument.load(bytes,{updateMetadata:false})
+  const properties = saved.catalog.lookup(PDFName.of('OCProperties'),PDFDict), refs = properties.lookup(PDFName.of('OCGs'),PDFArray).asArray(), defaults = properties.lookup(PDFName.of('D'),PDFDict)
+  expect(defaults.lookup(PDFName.of('ON'),PDFArray).asArray()).toEqual([refs[1]])
+  expect(defaults.lookup(PDFName.of('OFF'),PDFArray).asArray()).toEqual([refs[0]])
+  for (let i=0;i<2;i++) expect(saved.getPage(i).node.lookup(PDFName.of('Contents'),PDFStream).getContents()).toEqual(original.getPage(i).node.lookup(PDFName.of('Contents'),PDFStream).getContents())
+  // Closing a layer draft restores original settings; re-opening the real saved
+  // PDF through the reader independently verifies its new default visibility.
+  await opener.click(); await expect(panel).toHaveCount(0)
+  await opener.click(); await expect(red).toBeChecked(); await expect(blue).not.toBeChecked()
+  await page.locator('input[type=file]').setInputFiles({name:'saved-layers.pdf',mimeType:'application/pdf',buffer:bytes})
+  await expect(panel).toHaveCount(0)
+  await opener.click(); await expect(red).not.toBeChecked(); await expect(blue).toBeChecked()
+  await expect(previewStatus).toHaveText('Preview ready.')
+  await expect.poll(previewColors).toEqual([[255,255,255,255],[0,0,255,255]])
+  // The hidden original content can still be revealed. That is not redaction.
+  await red.check(); await expect(previewStatus).toHaveText('Preview ready.')
+  await expect.poll(previewColors).toEqual([[255,0,0,255],[0,0,255,255]])
+})
+
+test('PT-QA-002: unsupported and ordinary PDF layer inspection keeps reader available', async ({ page }) => {
+  await page.goto('reader/')
+  await pick(page, [{name:'unsupported-layers.pdf',mimeType:'application/pdf',buffer:Buffer.from(await makeLayerFixture('nested-order'))}])
+  const opener = page.getByRole('button', { name: 'PDF layers', exact: true })
+  await opener.click()
+  const panel = page.getByRole('region', { name: 'PDF layer visibility' })
+  await expect(panel.getByRole('alert')).toContainText('Layer editing is unavailable')
+  await expect(panel.getByRole('checkbox')).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Prepare layer visibility copy' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Next page', exact: true }).click()
+  await expect(page.getByLabel('Page', { exact: true })).toHaveValue('2')
+  await pick(page, [{name:'ordinary.pdf',mimeType:'application/pdf',buffer:await fixture()}])
+  await opener.click()
+  await expect(panel.getByRole('status', { name: 'Layer check status' })).toContainText('No supported optional-content layers')
+  await expect(panel.getByRole('alert')).toHaveCount(0)
 })

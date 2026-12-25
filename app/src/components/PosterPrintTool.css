@@ -1,0 +1,6 @@
+.poster-preview-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:1rem; }
+.poster-figure { position:relative; max-width:100%; overflow:hidden; background:white; border:1px solid currentColor; }
+.poster-figure canvas { display:block; width:100%; height:100%; }
+.poster-figure svg { position:absolute; inset:0; width:100%; height:100%; }
+.poster-sheet { display:block; width:100%; max-height:440px; background:white; border:1px solid currentColor; }
+.poster-file-input { display:block; max-width:100%; margin-block:.5rem; }

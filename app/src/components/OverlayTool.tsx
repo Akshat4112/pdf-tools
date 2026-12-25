@@ -13,11 +13,15 @@ import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
 import type { ToolError } from '../registry'
 import type { VerifiedOutput } from '../outputs/verify'
 
+const BatesTool = lazy(() => import('./BatesTool'))
 const PageLabelsTool = lazy(() => import('./PageLabelsTool'))
 const ImageStampTool = lazy(() => import('./ImageStampTool'))
+const HeaderFooterTool = lazy(() => import('./HeaderFooterTool'))
 
 export function OverlayTool({mode,onExit}:{mode:OverlayMode;onExit():void}) {
   const [labels,setLabels]=useState(false)
+  const [bates,setBates]=useState(false)
+  const [headerFooter,setHeaderFooter]=useState(false)
   const [isImage,setImageMode]=useState(false)
   const backToText=()=>setImageMode(false)
   if(mode==='watermark')return isImage
@@ -25,10 +29,12 @@ export function OverlayTool({mode,onExit}:{mode:OverlayMode;onExit():void}) {
     : <TextOverlayTool mode={mode} onExit={onExit} onImage={()=>setImageMode(true)}/>
   return <>
     <div className="panel-actions" role="group" aria-label="Page number mode">
-      <button type="button" className="btn-ghost" aria-pressed={!labels} onClick={()=>setLabels(false)}>Visible page numbers</button>
-      <button type="button" className="btn-ghost" aria-pressed={labels} onClick={()=>setLabels(true)}>Edit PDF page labels</button>
+      <button type="button" className="btn-ghost" aria-pressed={!labels&&!bates&&!headerFooter} onClick={()=>{setHeaderFooter(false);setBates(false);setLabels(false)}}>Visible page numbers</button>
+      <button type="button" className="btn-ghost" aria-pressed={labels&&!bates&&!headerFooter} onClick={()=>{setHeaderFooter(false);setBates(false);setLabels(true)}}>Edit PDF page labels</button>
+      <button type="button" className="btn-ghost" aria-pressed={bates&&!headerFooter} onClick={()=>{setHeaderFooter(false);setLabels(false);setBates(true)}}>Batch Bates numbering</button>
+      <button type="button" className="btn-ghost" aria-pressed={headerFooter} onClick={()=>{setLabels(false);setBates(false);setHeaderFooter(true)}}>Headers and footers (clears selected PDF)</button>
     </div>
-    {labels?<Suspense fallback={<p role="status">Opening page labels…</p>}><PageLabelsTool onExit={onExit}/></Suspense>:<TextOverlayTool mode={mode} onExit={onExit}/>}
+    {headerFooter?<Suspense fallback={<p role="status">Opening headers and footers…</p>}><HeaderFooterTool onExit={onExit}/></Suspense>:bates?<Suspense fallback={<p role="status">Opening batch Bates numbering…</p>}><BatesTool onExit={onExit}/></Suspense>:labels?<Suspense fallback={<p role="status">Opening page labels…</p>}><PageLabelsTool onExit={onExit}/></Suspense>:<TextOverlayTool mode={mode} onExit={onExit}/>}
   </>
 }
 

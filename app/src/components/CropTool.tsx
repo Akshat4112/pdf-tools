@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
 import { FileSession } from '../session/fileSession'
 import { inspectCropSource, startCrop, type CropInput } from '../tools/cropFlow'
@@ -9,7 +9,10 @@ import type { VerifiedOutput } from '../outputs/verify'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
 import { phaseFromJobState } from './screenPhase'
+import { FacingPageSplit } from './FacingPageSplit'
 import './CropTool.css'
+
+const LocalBatchTool = lazy(() => import('./LocalBatchTool'))
 
 const edges = ['top', 'right', 'bottom', 'left'] as const
 const LABELS = { top: 'Top', right: 'Right', bottom: 'Bottom', left: 'Left' }
@@ -59,6 +62,15 @@ function CropPreview({ bytes, pageNumber, geometry, margins }: { bytes: Uint8Arr
 }
 
 export default function CropTool({ onExit }: { onExit(): void }) {
+  const [mode, setMode] = useState<'crop'|'facing'|'batch'>('crop')
+  const [returned, setReturned] = useState<'facing'|'batch'|null>(null)
+  const back = (from:'facing'|'batch') => { setMode('crop'); setReturned(from) }
+  if(mode==='batch') return <Suspense fallback={<p role="status">Loading local batch workspace…</p>}><LocalBatchTool onExit={onExit} onBack={()=>back('batch')}/></Suspense>
+  return mode==='facing' ? <FacingPageSplit onExit={onExit} onBack={()=>back('facing')}/>
+    : <CropMarginsTool onExit={onExit} onFacing={() => setMode('facing')} onBatch={()=>setMode('batch')} restoreFocus={returned}/>
+}
+
+function CropMarginsTool({ onExit, onFacing, onBatch, restoreFocus }: { onExit(): void; onFacing(): void; onBatch():void; restoreFocus:'facing'|'batch'|null }) {
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const [margins, setMargins] = useState<CropMargins>(NO_MARGINS)
   const [scope, setScope] = useState<'all' | 'selected'>('all')
@@ -71,6 +83,9 @@ export default function CropTool({ onExit }: { onExit(): void }) {
   const [failure, setFailure] = useState<ToolError | null>(null)
   const [session] = useState(() => new FileSession())
   const job = useRef<Job<CropInput, VerifiedOutput> | null>(null)
+  const facingButton = useRef<HTMLButtonElement>(null)
+  const batchButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (restoreFocus==='facing') facingButton.current?.focus(); if(restoreFocus==='batch')batchButton.current?.focus() }, [restoreFocus])
   const selected = files.find(file => !file.error)
   const current = selected && source?.id === selected.id ? source : null
   const pages = current?.pages, page = pages?.[previewPage - 1]
@@ -126,7 +141,13 @@ export default function CropTool({ onExit }: { onExit(): void }) {
     if (!output.verified) return
     const file = session.listOutputs().find(item => item.name === output.name) ?? session.addOutput(output.name, output.mimeType, output.bytes)
     const link = document.createElement('a')
-    link.href = session.objectUrlFor(file.id); link.download = file.name; link.click()
+    link.href = session.objectUrlFor(file.id)
+    link.download = file.name
+    // Keep the click inside the user gesture, on a connected link. A detached
+    // synthetic link is less reliable in some browser download implementations.
+    link.hidden = true
+    document.body.appendChild(link)
+    try { link.click() } finally { link.remove() }
   }
 
   return <div className="tool-screen">
@@ -136,6 +157,7 @@ export default function CropTool({ onExit }: { onExit(): void }) {
     </header>
     <p className="panel-hint" role="note"><strong>Cropping is not redaction.</strong> Cropped content remains in the file and may be recovered. The original file stays unchanged.</p>
     {phase === 'configure' ? <>
+      {!files.length ? <div className="panel-actions"><button ref={facingButton} type="button" className="btn-ghost" onClick={onFacing}>Split facing-page scans instead</button><button ref={batchButton} type="button" className="btn-ghost" onClick={onBatch}>Local batch recipes: crop and preserve-compress</button></div> : null}
       <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles}/>
       {selected && !current ? <p role="status">Reading PDF pages…</p> : null}
       {current?.error ? <p role="alert">{current.error.message}</p> : null}

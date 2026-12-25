@@ -32,7 +32,7 @@ async function save(page:Page,dir:string,name:string,button?:string) {
 function validate(dir:string) {
   execFileSync('python3',['../scripts/validate_outputs.py','--manifest',join(dir,'manifest.json')],{stdio:'pipe'})
 }
-// Compare PDFs has no downloadable output. comparePdf.spec.ts verifies its two input previews and results.
+// Compare PDFs default view has no downloadable output; rasterOverlay.spec.ts independently verifies the explicit image-only overlay mode.
 // Compress uses both modes and independent readers in compress.spec.ts.
 for(const tool of TOOLS.filter(t=>t.implemented && t.id !== 'compare-pdfs' && t.id !== 'compress')) test(`independent output: ${tool.id}`,async({page})=>{
   test.setTimeout(90_000)
@@ -172,8 +172,11 @@ for(const tool of TOOLS.filter(t=>t.implemented && t.id !== 'compare-pdfs' && t.
 })
 
 // Each supported PDF corpus case is exported by the page-copy engine through the UI.
-// Forms/annotations are reviewed separately: page-copy output does not promise interactive preservation.
-for(const fixture of ['F-001-plain-text-3p.pdf','F-002-plain-text-30p.pdf','F-003-mixed-sizes.pdf','F-004-rotated-pages.pdf','F-005-form-acroform.pdf','F-006-annotations.pdf','F-007-image-page.pdf','F-008-scan-like.pdf','F-009-signed-marker.pdf','F-014-outline.pdf','F-015-pages-60p.pdf']) test(`independent corpus export: ${fixture}`,async({page})=>{
+// F-009 contains a visual/text signature marker, not a cryptographic signature dictionary.
+// F-014 tests page appearance only, not preservation of document-level outlines.
+// Interactive widgets and unsupported markup/navigation are refused below, rather
+// than ignoring their appearances and claiming successful page-copy output.
+for(const fixture of ['F-001-plain-text-3p.pdf','F-002-plain-text-30p.pdf','F-003-mixed-sizes.pdf','F-004-rotated-pages.pdf','F-007-image-page.pdf','F-008-scan-like.pdf','F-009-signed-marker.pdf','F-014-outline.pdf','F-015-pages-60p.pdf']) test(`independent corpus export: ${fixture}`,async({page})=>{
   test.setTimeout(120_000)
   const dir=await mkdtemp(join(tmpdir(),'pdf-tools-corpus-'))
   try {
@@ -184,7 +187,36 @@ for(const fixture of ['F-001-plain-text-3p.pdf','F-002-plain-text-30p.pdf','F-00
     const count=Number(execFileSync('python3',['-c',`import pymupdf; print(len(pymupdf.open(${JSON.stringify(join(dir,'source.pdf'))})))`],{encoding:'utf8'}).trim())
     await page.getByRole('textbox',{name:'Pages to extract',exact:true}).fill(`1-${count}`)
     await click(page,'Extract pages');await expect(page.getByRole('region',{name:'Results',exact:true})).toBeVisible();await save(page,dir,'output.pdf')
-    await writeFile(join(dir,'manifest.json'),JSON.stringify({outputs:[{file:'output.pdf',kind:'pdf',pages:count,reference:{file:'source.pdf',pages:Array.from({length:count},(_,i)=>i),ignore_annotations:fixture.startsWith('F-005')||fixture.startsWith('F-006')}}]}));validate(dir)
+    await writeFile(join(dir,'manifest.json'),JSON.stringify({outputs:[{file:'output.pdf',kind:'pdf',pages:count,reference:{file:'source.pdf',pages:Array.from({length:count},(_,i)=>i)}}]}));validate(dir)
+  } finally {await rm(dir,{recursive:true,force:true})}
+})
+
+// These valid, independently readable sources have annotation graphs that the
+// page-copy writer cannot faithfully preserve. Verify refusal and a fresh
+// supported recovery through the real workspace, not a forced engine bypass.
+for(const fixture of ['F-005-form-acroform.pdf','F-006-annotations.pdf']) test(`independent corpus refusal and recovery: ${fixture}`,async({page})=>{
+  const dir=await mkdtemp(join(tmpdir(),'pdf-tools-corpus-refusal-'))
+  try {
+    const bytes=await readFile(`../fixtures/pdf/${fixture}`);await writeFile(join(dir,'unsupported.pdf'),bytes)
+    const count=Number(execFileSync('python3',['-c',`import pymupdf,sys; d=pymupdf.open(sys.argv[1]); assert any(list(p.widgets() or []) or list(p.annots() or []) or p.get_links() for p in d); print(len(d))`,join(dir,'unsupported.pdf')],{encoding:'utf8'}).trim())
+    await page.goto('extract-pages/');await page.locator('input[type=file]').setInputFiles({name:'unsupported.pdf',mimeType:'application/pdf',buffer:bytes})
+    await expect(page.getByRole('button',{name:'Page 1',exact:true})).toBeVisible()
+    const ranges=page.getByRole('textbox',{name:'Pages to extract',exact:true})
+    await ranges.fill(`1-${count}`);await click(page,'Extract pages')
+    const failure=page.getByRole('alert')
+    await expect(failure).toContainText('This PDF contains page-linked or unsupported structures that cannot be safely separated.')
+    await expect(failure).toContainText('No output was created.')
+    await expect(failure).toContainText('Choose a different file or try a fresh copy.')
+    await failure.locator('summary').click();await expect(failure.getByText('E-INPUT-03',{exact:true})).toBeVisible()
+    await expect(page.getByRole('region',{name:'Results',exact:true})).toHaveCount(0)
+    await expect(page.getByRole('button',{name:/^Download /})).toHaveCount(0)
+    await click(page,'Review settings');await expect(ranges).toHaveValue(`1-${count}`)
+    const supported=await readFile('../fixtures/pdf/F-001-plain-text-3p.pdf');await writeFile(join(dir,'source.pdf'),supported)
+    await page.locator('input[type=file]').setInputFiles({name:'source.pdf',mimeType:'application/pdf',buffer:supported})
+    await expect(page.getByRole('button',{name:'Page 3',exact:true})).toBeVisible()
+    await ranges.fill('3,1');await click(page,'Extract pages')
+    await expect(page.getByRole('region',{name:'Results',exact:true})).toBeVisible();await save(page,dir,'output.pdf')
+    await writeFile(join(dir,'manifest.json'),JSON.stringify({outputs:[{file:'output.pdf',kind:'pdf',pages:2,reference:{file:'source.pdf',pages:[2,0]}}]}));validate(dir)
   } finally {await rm(dir,{recursive:true,force:true})}
 })
 

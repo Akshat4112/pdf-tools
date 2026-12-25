@@ -1,0 +1,150 @@
+name: Color transformation and isolated prototype evidence
+on:
+  pull_request:
+    paths:
+      - 'app/e2e/images-engine/colorTransform*'
+      - 'app/playwright.color-probe.config.ts'
+      - 'app/playwright.color-production.config.ts'
+      - 'app/playwright.config.ts'
+      - 'app/src/components/ColorTransformTool.*'
+      - 'app/src/components/PdfToImagesTool.tsx'
+      - 'app/src/components/FileSelection.tsx'
+      - 'app/src/tools/colorTransformFlow.ts'
+      - 'app/src/jobs/**'
+      - 'app/src/session/**'
+      - 'app/src/validation/**'
+      - 'app/src/security/**'
+      - 'app/src/outputs/**'
+      - 'app/e2e/helpers/**'
+      - 'app/e2e/pdfToImages.spec.ts'
+      - 'app/e2e/germanPdfToJpg.spec.ts'
+      - 'app/src/lib/siteConfig.ts'
+      - 'app/src/App.tsx'
+      - 'app/src/main.tsx'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'scripts/**'
+      - 'spike/pt-color-eval/README.md'
+      - 'app/playwright.images.config.ts'
+      - 'app/vite.images.config.ts'
+      - 'app/vite.color-probe.config.ts'
+      - 'app/vite.config.ts'
+      - 'app/tsconfig.e2e.json'
+      - 'app/src/registry.ts'
+      - 'app/src/outputs/verify.ts'
+      - 'app/package.json'
+      - 'app/src/engines/pdfRaster.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/engines/pdflib.ts'
+      - 'app/src/engines/pageCopyGuard.ts'
+      - 'app/src/engines/pdfRewriteSafety.ts'
+      - 'app/src/tools/pdfImagePlan.ts'
+      - 'app/package-lock.json'
+      - '.github/workflows/color-transform-prototype.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/e2e/images-engine/colorTransform*'
+      - 'app/playwright.color-probe.config.ts'
+      - 'app/playwright.color-production.config.ts'
+      - 'app/playwright.config.ts'
+      - 'app/src/components/ColorTransformTool.*'
+      - 'app/src/components/PdfToImagesTool.tsx'
+      - 'app/src/components/FileSelection.tsx'
+      - 'app/src/tools/colorTransformFlow.ts'
+      - 'app/src/jobs/**'
+      - 'app/src/session/**'
+      - 'app/src/validation/**'
+      - 'app/src/security/**'
+      - 'app/src/outputs/**'
+      - 'app/e2e/helpers/**'
+      - 'app/e2e/pdfToImages.spec.ts'
+      - 'app/e2e/germanPdfToJpg.spec.ts'
+      - 'app/src/lib/siteConfig.ts'
+      - 'app/src/App.tsx'
+      - 'app/src/main.tsx'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'scripts/**'
+      - 'spike/pt-color-eval/README.md'
+      - 'app/playwright.images.config.ts'
+      - 'app/vite.images.config.ts'
+      - 'app/vite.color-probe.config.ts'
+      - 'app/vite.config.ts'
+      - 'app/tsconfig.e2e.json'
+      - 'app/src/registry.ts'
+      - 'app/src/outputs/verify.ts'
+      - 'app/package.json'
+      - 'app/src/engines/pdfRaster.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/engines/pdflib.ts'
+      - 'app/src/engines/pageCopyGuard.ts'
+      - 'app/src/engines/pdfRewriteSafety.ts'
+      - 'app/src/tools/pdfImagePlan.ts'
+      - 'app/package-lock.json'
+      - '.github/workflows/color-transform-prototype.yml'
+permissions:
+  contents: read
+jobs:
+  browser-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+      PDF_COLOR_PYTHON: /usr/bin/python3
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Install independent readback utilities
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends poppler-utils python3-pil
+          "$PDF_COLOR_PYTHON" -c 'from PIL import Image'
+          pdftoppm -v
+          pdfinfo -v
+          pdftotext -v
+      - name: Build exact legacy-base worker assets
+        run: npm run build
+      - name: Check test-only routing and the locked browser
+        run: |
+          npx tsc -p tsconfig.e2e.json --noEmit
+          node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+          test -f dist/.vite/manifest.json
+          test -f dist/sitemap.xml
+          grep -F 'src/components/ColorTransformTool.tsx' dist/.vite/manifest.json
+          if grep -Fi 'colorTransformHarness' dist/.vite/manifest.json dist/sitemap.xml; then exit 1; else test "$?" -eq 1; fi
+          test ! -e dist/e2e/images-engine/colorTransformHarness.html
+          if grep -R -F -l --include='*.html' --include='*.js' 'colorTransformPrototype' dist; then exit 1; else test "$?" -eq 1; fi
+          npx playwright test -c playwright.color-probe.config.ts --list
+      - name: Verify synthetic preview, downloaded PDF, refusals and cancellation
+        run: npx playwright test -c playwright.color-probe.config.ts
+      - name: Actual production entry-point color workflow and ordinary image-export regression
+        run: |
+          npx playwright test -c playwright.color-production.config.ts --max-failures=1
+          npx playwright test e2e/pdfToImages.spec.ts e2e/germanPdfToJpg.spec.ts --max-failures=1
+      - name: Dedicated-domain production build and actual color workflow
+        run: |
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          test -f dist/.vite/manifest.json
+          test -f dist/sitemap.xml
+          grep -F 'src/components/ColorTransformTool.tsx' dist/.vite/manifest.json
+          if grep -Fi 'colorTransformHarness' dist/.vite/manifest.json dist/sitemap.xml; then exit 1; else test "$?" -eq 1; fi
+          test ! -e dist/e2e/images-engine/colorTransformHarness.html
+          if grep -R -F -l --include='*.html' --include='*.js' 'colorTransformPrototype' dist; then exit 1; else test "$?" -eq 1; fi
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npx playwright test -c playwright.color-production.config.ts --max-failures=1
+      # No document, screenshot, trace or other test-result artifact uploads.

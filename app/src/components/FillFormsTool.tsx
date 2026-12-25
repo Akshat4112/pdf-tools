@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { OVERLAY_SUPPORTED_CODEPOINTS } from '../assets/overlayCoverage'
 import { fillAcroForm, inspectAcroForm, type AcroFormEdit, type AcroFormField } from '../engines/acroform'
 import { openDocument, type PdfjsDocument, type PdfjsPage } from '../engines/pdfjs'
@@ -10,6 +10,7 @@ import { previewWidgets, type FormViewport, type FormWidget } from '../tools/for
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { phaseFromJobState } from './screenPhase'
 import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
+import { FormDataExchange } from './FormDataExchange'
 import './FillFormsTool.css'
 
 type Supported = Exclude<AcroFormField, { kind: 'unsupported' }>
@@ -163,7 +164,14 @@ function validationMessage(field: Supported, value: FieldValue) {
   return ''
 }
 
+const AuthorFormTool = lazy(() => import('./AuthorFormTool'))
+
 export default function FillFormsTool({ onExit }: { onExit(): void }) {
+  const [author, setAuthor] = useState(false)
+  return author ? <Suspense fallback={<p role="status">Opening form authoring…</p>}><AuthorFormTool onBack={()=>setAuthor(false)} onExit={onExit}/></Suspense> : <ExistingFillFormsTool onExit={onExit} onAuthor={()=>setAuthor(true)}/>
+}
+
+function ExistingFillFormsTool({ onExit, onAuthor }: { onExit(): void; onAuthor(): void }) {
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const selected = files.find(file => !file.error)
   const [source, setSource] = useState<InspectedSource>()
@@ -337,6 +345,7 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
     </header>
     <p className="panel-hint" role="note">Open an unsigned PDF with existing form fields or visible markup. Locked PDFs, XFA and scripted forms are not supported. This tool does not sign the output.</p>
     {phase === 'configure' ? <>
+      {!selected ? <button className="btn-ghost" type="button" onClick={onAuthor}>Create fillable fields on a static PDF</button> : null}
       <FileSelection expected="pdf" multiple={false} files={files} pickerButtonRef={picker}
         pdfNotice="Your PDF is processed on your device. Keep your original; Prepare PDF creates a new copy."
         compactSingle={selected && canShowWorkspace ? { file: selected, onSelectionStart: clearReplacement } : undefined}
@@ -377,6 +386,8 @@ export default function FillFormsTool({ onExit }: { onExit(): void }) {
                 {error ? <p className="panel-hint" id={hintId}>{error}</p> : null}
               </div>
             })}
+            {fields.length > 0 && inspected?.fields ? <FormDataExchange key={selected.id} fields={inspected.fields} current={valueOf} disabled={checkingReplacement || Boolean(replacement)}
+              onApply={imported => setValues(previous => { const next = new Map(previous); for (const edit of imported) next.set(edit.name, edit.value); return next })}/> : null}
           </section> : null}
           {selected && canShowForm ? <fieldset className="panel forms-output forms-field" aria-describedby="form-output-help">
             <legend className="panel-title">Output format</legend>

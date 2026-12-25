@@ -1,0 +1,139 @@
+name: poster tiling prototype
+
+# Synthetic-only isolated harness and explicit existing print mode; no document artifacts.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/prototypes/poster-tiling/**'
+      - 'app/src/tools/posterTile*.ts'
+      - 'app/src/__tests__/poster*.ts'
+      - 'app/src/__tests__/rewriteSafetyFixtures.ts'
+      - 'app/src/engines/**'
+      - 'app/src/registry.ts'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/src/components/PrintTool.tsx'
+      - 'app/src/components/PosterPrintTool.*'
+      - 'app/e2e/posterPrint.spec.ts'
+      - 'app/e2e/printLayout.spec.ts'
+      - 'app/e2e/bookletLayout.spec.ts'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'app/src/jobs/**'
+      - 'app/src/session/**'
+      - 'app/src/outputs/**'
+      - 'app/src/security/**'
+      - 'app/src/validation/**'
+      - 'app/src/lib/siteConfig.ts'
+      - 'app/src/lib/publicBuildRevision.ts'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/playwright.poster.config.ts'
+      - 'scripts/**'
+      - 'docs/tools/poster-tiling-prototype.md'
+      - '.github/workflows/poster-tiling-prototype.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/prototypes/poster-tiling/**'
+      - 'app/src/tools/posterTile*.ts'
+      - 'app/src/__tests__/poster*.ts'
+      - 'app/src/__tests__/rewriteSafetyFixtures.ts'
+      - 'app/src/engines/**'
+      - 'app/src/registry.ts'
+      - 'app/src/main.tsx'
+      - 'app/src/App.tsx'
+      - 'app/src/components/ToolEntry.tsx'
+      - 'app/src/components/PrintTool.tsx'
+      - 'app/src/components/PosterPrintTool.*'
+      - 'app/e2e/posterPrint.spec.ts'
+      - 'app/e2e/printLayout.spec.ts'
+      - 'app/e2e/bookletLayout.spec.ts'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'app/src/jobs/**'
+      - 'app/src/session/**'
+      - 'app/src/outputs/**'
+      - 'app/src/security/**'
+      - 'app/src/validation/**'
+      - 'app/src/lib/siteConfig.ts'
+      - 'app/src/lib/publicBuildRevision.ts'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/playwright.poster.config.ts'
+      - 'scripts/**'
+      - 'docs/tools/poster-tiling-prototype.md'
+      - '.github/workflows/poster-tiling-prototype.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: poster-tiling-prototype-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-prototype:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Typecheck the gated harness
+        run: npx tsc -p tsconfig.poster.json --noEmit
+      - name: Dedicated-domain build excludes the prototype
+        run: |
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          test ! -e dist/prototypes/poster-tiling
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -qi 'prototypes/poster-tiling' dist/sitemap.xml dist/.vite/manifest.json; then
+            echo 'Poster prototype unexpectedly published' >&2
+            exit 1
+          fi
+          grep -F 'src/components/PosterPrintTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local-only verification candidate · not published in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
+      - name: Legacy-base build excludes the prototype
+        run: |
+          npm run build
+          test ! -e dist/prototypes/poster-tiling
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -qi 'prototypes/poster-tiling' dist/sitemap.xml dist/.vite/manifest.json; then
+            echo 'Poster prototype unexpectedly published' >&2
+            exit 1
+          fi
+          grep -F 'src/components/PosterPrintTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local-only verification candidate · not published in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
+      - name: Verify the bundled Chromium matches Playwright
+        run: node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+      - name: Install independent PDF reader
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/poster-reader"
+          "$RUNNER_TEMP/poster-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/poster-reader/bin/python3" -c 'import pymupdf'
+          printf '%s\n' "$RUNNER_TEMP/poster-reader/bin" >> "$GITHUB_PATH"
+      - name: Synthetic local poster and independent output verification
+        run: npx playwright test --config playwright.poster.config.ts --max-failures=1
+      - name: Existing public print route poster output verification
+        run: npx playwright test e2e/posterPrint.spec.ts --max-failures=1
+      # Browser traces, screenshots, and document-bearing artifacts are not uploaded.

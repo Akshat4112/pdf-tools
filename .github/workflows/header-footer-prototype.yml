@@ -1,0 +1,108 @@
+name: Synthetic header/footer prototype (#387)
+
+# Fixed synthetic inputs; no deployment or document-bearing artifact uploads.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/header-footer-prototype.yml'
+      - 'app/prototypes/header-footer/**'
+      - 'app/e2e/headerFooter.spec.ts'
+      - 'app/e2e/overlays.spec.ts'
+      - 'app/e2e/batesBatch.spec.ts'
+      - 'app/e2e/pageLabels.spec.ts'
+      - 'app/src/**'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/playwright.headerfooter.config.ts'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'scripts/**'
+      - 'docs/tools/header-footer-prototype.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/header-footer-prototype.yml'
+      - 'app/prototypes/header-footer/**'
+      - 'app/e2e/headerFooter.spec.ts'
+      - 'app/e2e/overlays.spec.ts'
+      - 'app/e2e/batesBatch.spec.ts'
+      - 'app/e2e/pageLabels.spec.ts'
+      - 'app/src/**'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/playwright.headerfooter.config.ts'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'scripts/**'
+      - 'docs/tools/header-footer-prototype.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: header-footer-prototype-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gated-local-prototype:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Typecheck and exercise bounded header/footer planning and copies
+        run: |
+          npx tsc -p tsconfig.headerfooter.json --noEmit
+          npx vitest run src/__tests__/headerFooterFlow.test.ts --maxWorkers=2
+      - name: Dedicated-domain production build excludes the prototype
+        run: |
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          test ! -e dist/prototypes/header-footer
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -F 'prototypes/header-footer' dist/sitemap.xml dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
+          grep -F 'src/components/HeaderFooterTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local-only verification candidate · not in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
+      - name: Legacy-base production build excludes the prototype
+        run: |
+          npm run build
+          test ! -e dist/prototypes/header-footer
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -F 'prototypes/header-footer' dist/sitemap.xml dist/.vite/manifest.json; then exit 1; else test "$?" -eq 1; fi
+          grep -F 'src/components/HeaderFooterTool.tsx' dist/.vite/manifest.json
+          if grep -R -F -l --include='*.html' --include='*.js' 'Local-only verification candidate · not in the tool catalog' dist; then exit 1; else test "$?" -eq 1; fi
+      - name: Verify the bundled Chromium matches Playwright
+        run: node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+      - name: Install pinned independent PDF and image readers
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/header-footer-reader"
+          "$RUNNER_TEMP/header-footer-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0 Pillow==13.0.0
+          "$RUNNER_TEMP/header-footer-reader/bin/python3" -c 'import pymupdf, PIL; print(pymupdf.VersionBind, PIL.__version__)'
+          printf '%s\n' "$RUNNER_TEMP/header-footer-reader/bin" >> "$GITHUB_PATH"
+      - name: Synthetic local desktop and mobile-emulated output verification
+        run: npx playwright test --config playwright.headerfooter.config.ts --max-failures=1
+      - name: Existing public Page numbers route header/footer verification
+        run: npx playwright test e2e/headerFooter.spec.ts --max-failures=1
+      # No trace, screenshot, generated PDF or test result uploads.

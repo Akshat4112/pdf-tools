@@ -1,0 +1,267 @@
+{
+  "date": "2026-12-23",
+  "baseCommit": "cb98380360c39820d626d203d6d38ee0586b8116",
+  "node": "24.24.0",
+  "python": "3.12",
+  "pymupdf": "1.26.6",
+  "pypdf": "6.21.4",
+  "syntheticOnly": true,
+  "pdfLib": "1.17.1",
+  "Pillow": "13.0.0",
+  "inventory": {
+    "mixed": {
+      "claimedProfile": "none",
+      "outputIntents": [
+        {
+          "subtype": "/GTS_PDFX",
+          "identifier": "Synthetic RGB test, not printer-approved",
+          "iccBytes": 588,
+          "iccDeclaredChannels": 3,
+          "iccHeaderColorSpace": "RGB",
+          "iccHeaderMagic": "acsp"
+        }
+      ],
+      "pages": [
+        {
+          "explicitBoxesPt": {
+            "/MediaBox": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "/CropBox": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "/BleedBox": [
+              5.0,
+              5.0,
+              607.0,
+              787.0
+            ],
+            "/TrimBox": [
+              10.0,
+              10.0,
+              602.0,
+              782.0
+            ],
+            "/ArtBox": null
+          },
+          "observedColorSpaceOperators": [
+            "/DeviceCMYK",
+            "/DeviceGray",
+            "/DeviceRGB",
+            "/Separation /SyntheticSpot",
+            "image /DeviceRGB"
+          ],
+          "declaredColorResources": [
+            "/SpotInk: /Separation /SyntheticSpot"
+          ],
+          "uninspected": []
+        }
+      ],
+      "observedFindings": [],
+      "conformance": "Not evaluated; independent PDF/X preflight required"
+    },
+    "missing": {
+      "claimedProfile": "none",
+      "outputIntents": [],
+      "pages": [
+        {
+          "explicitBoxesPt": {
+            "/MediaBox": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "/CropBox": null,
+            "/BleedBox": null,
+            "/TrimBox": null,
+            "/ArtBox": null
+          },
+          "observedColorSpaceOperators": [
+            "/DeviceRGB"
+          ],
+          "declaredColorResources": [],
+          "uninspected": []
+        }
+      ],
+      "observedFindings": [
+        "No output intent found"
+      ],
+      "conformance": "Not evaluated; independent PDF/X preflight required"
+    },
+    "misleading": {
+      "claimedProfile": "PDF/X-4",
+      "outputIntents": [
+        {
+          "subtype": "/GTS_PDFX",
+          "identifier": "Synthetic RGB test, not printer-approved",
+          "iccBytes": 588,
+          "iccDeclaredChannels": 4,
+          "iccHeaderColorSpace": "RGB",
+          "iccHeaderMagic": "acsp"
+        }
+      ],
+      "pages": [
+        {
+          "explicitBoxesPt": {
+            "/MediaBox": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "/CropBox": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "/BleedBox": [
+              5.0,
+              5.0,
+              607.0,
+              787.0
+            ],
+            "/TrimBox": [
+              0.0,
+              0.0,
+              612.0,
+              792.0
+            ],
+            "/ArtBox": null
+          },
+          "observedColorSpaceOperators": [
+            "/DeviceCMYK",
+            "/DeviceGray",
+            "/DeviceRGB",
+            "/Separation /SyntheticSpot",
+            "image /DeviceRGB"
+          ],
+          "declaredColorResources": [
+            "/SpotInk: /Separation /SyntheticSpot"
+          ],
+          "uninspected": []
+        }
+      ],
+      "observedFindings": [
+        "ICC stream channel declaration disagrees with RGB profile header",
+        "Explicit TrimBox extends beyond BleedBox"
+      ],
+      "conformance": "Not evaluated; independent PDF/X preflight required"
+    }
+  },
+  "pdfLibCrossCheck": {
+    "mixed": {
+      "boxes": {
+        "/MediaBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "/CropBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "/TrimBox": [
+          10,
+          10,
+          602,
+          782
+        ],
+        "/BleedBox": [
+          5,
+          5,
+          607,
+          787
+        ],
+        "/ArtBox": null
+      },
+      "intents": [
+        {
+          "subtype": "/GTS_PDFX",
+          "iccBytes": 588,
+          "iccDeclaredChannels": 3,
+          "iccHeaderColorSpace": "RGB"
+        }
+      ],
+      "declarations": [
+        "/SpotInk: /Separation /SyntheticSpot"
+      ],
+      "result": "Matches independent pypdf/MuPDF metadata; no save or conformance claim"
+    },
+    "missing": {
+      "boxes": {
+        "/MediaBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "/CropBox": null,
+        "/TrimBox": null,
+        "/BleedBox": null,
+        "/ArtBox": null
+      },
+      "intents": [],
+      "declarations": [],
+      "result": "Matches independent pypdf/MuPDF metadata; no save or conformance claim"
+    },
+    "misleading": {
+      "boxes": {
+        "/MediaBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "/CropBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "/TrimBox": [
+          0,
+          0,
+          612,
+          792
+        ],
+        "/BleedBox": [
+          5,
+          5,
+          607,
+          787
+        ],
+        "/ArtBox": null
+      },
+      "intents": [
+        {
+          "subtype": "/GTS_PDFX",
+          "iccBytes": 588,
+          "iccDeclaredChannels": 4,
+          "iccHeaderColorSpace": "RGB"
+        }
+      ],
+      "declarations": [
+        "/SpotInk: /Separation /SyntheticSpot"
+      ],
+      "result": "Matches independent pypdf/MuPDF metadata; no save or conformance claim"
+    }
+  },
+  "ghostscriptInkCov": {
+    "version": "10.05.1",
+    "mixed": "0.00000  0.00351  0.00351  0.00084 CMYK OK",
+    "missing": "0.00092  0.00092  0.00000  0.00000 CMYK OK",
+    "misleading": "0.00000  0.00351  0.00351  0.00084 CMYK OK",
+    "note": "Coverage diagnostic only: all returned OK including misleading; not independent conformance validation"
+  }
+}

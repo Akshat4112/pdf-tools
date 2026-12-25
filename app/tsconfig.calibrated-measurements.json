@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.test.json",
+  "include": ["research/calibrated-measurements/evaluation.test.ts", "vitest.calibrated-measurements.config.ts"]
+}

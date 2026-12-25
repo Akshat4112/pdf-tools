@@ -1,0 +1,4 @@
+.toc-tool textarea { font:inherit; width:100%; min-width:0; max-width:100%; }
+.toc-result-preview .editor-preview-scroll { overflow:auto; max-height:72vh; background:#ecf0f7; padding:.5rem; }
+.toc-result-preview .editor-preview-sheet { position:relative; margin:auto; background:white; width:min(612px,100%); aspect-ratio:612/792; }
+.toc-result-preview .editor-preview-sheet canvas { display:block; width:100%; height:100%; object-fit:contain; }

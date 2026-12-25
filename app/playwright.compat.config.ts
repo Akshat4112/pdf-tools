@@ -7,7 +7,7 @@ import { defineConfig, devices } from '@playwright/test'
  */
 export default defineConfig({
   testDir: './e2e',
-  testMatch: '**/compatibility.spec.ts',
+  testMatch: ['**/compatibility.spec.ts', '**/blankPageReview.spec.ts'],
   workers: 1,
   timeout: 60_000,
   expect: { timeout: 15_000 },

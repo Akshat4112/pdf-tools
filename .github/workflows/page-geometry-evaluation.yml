@@ -1,0 +1,107 @@
+name: Synthetic page geometry evaluation (#399)
+
+# Fixed labeled fixtures; no document discovery, deployment or receipt upload.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/page-geometry-evaluation.yml'
+      - 'app/src/__tests__/pageGeometry399Evaluation.test.ts'
+      - 'app/src/__tests__/rewriteSafetyFixtures.ts'
+      - 'app/src/__tests__/imageFixtures.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/engines/imageMetadata.ts'
+      - 'app/src/jobs/**'
+      - 'app/src/security/**'
+      - 'app/src/validation/**'
+      - 'app/tsconfig*.json'
+      - 'app/src/engines/pdflib.ts'
+      - 'app/src/engines/pdfRewriteSafety.ts'
+      - 'app/src/engines/pageCopyGuard.ts'
+      - 'app/src/tools/printLayoutPlan.ts'
+      - 'app/src/registry.ts'
+      - 'app/package*.json'
+      - 'app/vitest.config.ts'
+      - 'spike/pt-page-geometry-eval/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/page-geometry-evaluation.yml'
+      - 'app/src/__tests__/pageGeometry399Evaluation.test.ts'
+      - 'app/src/__tests__/rewriteSafetyFixtures.ts'
+      - 'app/src/__tests__/imageFixtures.ts'
+      - 'app/src/engines/pdfjs.ts'
+      - 'app/src/engines/imageMetadata.ts'
+      - 'app/src/jobs/**'
+      - 'app/src/security/**'
+      - 'app/src/validation/**'
+      - 'app/tsconfig*.json'
+      - 'app/src/engines/pdflib.ts'
+      - 'app/src/engines/pdfRewriteSafety.ts'
+      - 'app/src/engines/pageCopyGuard.ts'
+      - 'app/src/tools/printLayoutPlan.ts'
+      - 'app/src/registry.ts'
+      - 'app/package*.json'
+      - 'app/vitest.config.ts'
+      - 'spike/pt-page-geometry-eval/**'
+
+concurrency:
+  group: page-geometry-evaluation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-geometry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PDF_TOOLS_CUSTOM_DOMAIN: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked app dependencies
+        working-directory: app
+        run: npm ci
+      - name: Install independent pinned PDF and image readers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/geometry-reader"
+          "$RUNNER_TEMP/geometry-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0 Pillow==13.0.0
+          "$RUNNER_TEMP/geometry-reader/bin/python3" -c 'import fitz, PIL; print(fitz.VersionBind, PIL.__version__)'
+      - name: Strict typecheck, generate fixed synthetic PDF receipts and exercise bounds
+        working-directory: app
+        run: |
+          npx tsc --ignoreConfig --noEmit --target ES2023 --module ESNext --moduleResolution bundler --types node,vite/client --lib ES2023,DOM,DOM.Iterable --skipLibCheck --strict src/__tests__/pageGeometry399Evaluation.test.ts
+          receipts=$(mktemp -d "$RUNNER_TEMP/pdf-geometry399.XXXXXX")
+          printf 'PDF_GEOMETRY399_RECEIPTS=%s\n' "$receipts" >> "$GITHUB_ENV"
+          PDF_GEOMETRY399_RECEIPTS="$receipts" npx vitest run src/__tests__/pageGeometry399Evaluation.test.ts --maxWorkers=2
+      - name: Independently verify orientation, both mirror axes, and long-page stitching
+        run: |
+          "$RUNNER_TEMP/geometry-reader/bin/python3" spike/pt-page-geometry-eval/verify.py "$PDF_GEOMETRY399_RECEIPTS"
+      - name: Build both production targets and confirm synthetic probe exclusion
+        working-directory: app
+        run: |
+          check_exclusion() {
+            test ! -e dist/spike
+            test -f dist/.vite/manifest.json
+            test -f dist/sitemap.xml
+            if grep -E 'pageGeometry399Evaluation|pt-page-geometry-eval|rewriteSafetyFixtures' dist/.vite/manifest.json dist/sitemap.xml; then exit 1; else test "$?" -eq 1; fi
+            for marker in 'Evaluation output byte limit' 'Explicit reviewed choices required' 'supported-text-baselines' 'PT-399 synthetic-only supported text-direction evaluation'; do
+              if grep -R -F -l --include='*.js' --include='*.html' "$marker" dist; then exit 1; else test "$?" -eq 1; fi
+            done
+          }
+          npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          check_exclusion
+          unset PDF_TOOLS_CUSTOM_DOMAIN
+          npm run build
+          check_exclusion

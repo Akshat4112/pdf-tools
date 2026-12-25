@@ -1,5 +1,6 @@
+import { formatPageCopyGuardMessage, pageCopyLimitations } from '../engines/pageCopyGuard'
 import { useLocale } from '../i18n'
-import { useCallback, useEffect, useReducer, useRef, useState, type PointerEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState, type PointerEvent } from 'react'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { PageThumbnail } from './PageThumbnail'
 import { OrganizeRangeSelection } from './OrganizeRangeSelection'
@@ -10,6 +11,7 @@ import { openDocument, type PdfjsDocument } from '../engines/pdfjs'
 import { getTool, QUOTAS, toolError, type ToolError } from '../registry'
 import { EMPTY_ORGANIZE, initialPages, organizeReducer, planKey, UNDO_LIMIT, type OrganizeAction } from '../tools/organizePlan'
 import { startOrganize, type OrganizeInput } from '../tools/organizeFlow'
+import { findBlankPageCandidates } from '../tools/blankPageReview'
 import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
 import type { VerifiedOutput } from '../outputs/verify'
 
@@ -41,6 +43,16 @@ const ROTATE_DE: Readonly<Record<string, string>> = {
 /** Organize-only strings live in the lazy tool chunk, not the catalog startup JS. */
 const ORGANIZE_DE: Readonly<Record<string, string>> = {
   'Arrange the new copy': 'Neue PDF-Kopie organisieren',
+  'Blank page review': 'Leere Seiten prüfen',
+  'Find blank page candidates': 'Mögliche leere Seiten finden',
+  'Checking for blank pages…': 'Mögliche leere Seiten werden gesucht …',
+  'Cancel blank page check': 'Prüfung leerer Seiten abbrechen',
+  'Blank page check cancelled. No pages changed.': 'Prüfung leerer Seiten abgebrochen. Keine Seiten geändert.',
+  'Blank page check unavailable. Use the page previews to review manually.': 'Die Prüfung leerer Seiten ist nicht verfügbar. Prüfe die Seiten manuell anhand der Vorschau.',
+  'No blank page candidates in the current output.': 'Keine möglicherweise leeren Seiten in der aktuellen Ausgabe.',
+  'Select only blank candidates': 'Nur möglicherweise leere Seiten auswählen',
+  'Blank page candidate': 'Möglicherweise leere Seite',
+  'Only structurally empty pages are suggested. Scans, faint marks and pages with uncertain content are kept. Review the thumbnails before deleting; nothing is removed automatically.': 'Nur strukturell leere Seiten werden vorgeschlagen. Scans, schwache Markierungen und Seiten mit unsicherem Inhalt bleiben erhalten. Prüfe die Vorschaubilder vor dem Entfernen; nichts wird automatisch entfernt.',
   'Drag a handle to another page, or use Move earlier/later with touch or keyboard. Thumbnails show the exact output order and orientation.': 'Ziehe den Griff zum Sortieren oder nutze „Früher“ und „Später“ mit Finger oder Tastatur. Die Vorschau zeigt die Ausgabereihenfolge und Drehung.',
   'Select all pages': 'Alle Seiten auswählen',
   'Clear selection': 'Auswahl aufheben',
@@ -90,8 +102,20 @@ function germanOrganizeProgress(detail: string): string {
 const VIEW_SIZE = 8
 const sameSelection = (a: number[], b: number[]) => a.length === b.length && a.every(id => b.includes(id))
 interface DocumentState { fileId: number; doc?: PdfjsDocument; rotations?: number[]; error?: ToolError }
+type BlankReview = { phase: 'idle' | 'checking' | 'cancelled' | 'failed' } | { phase: 'ready'; sources: number[] }
 
-export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' | 'rotate'; onExit?: () => void }) {
+const TocOutlineTool=lazy(()=>import('./TocOutlineTool'))
+const PageReplacementTool=lazy(()=>import('./PageReplacementTool'))
+
+export function OrganizeTool({mode='organize',onExit}:{mode?:'organize'|'rotate';onExit?:()=>void}){
+  const {locale}=useLocale()
+  const [toc,setToc]=useState(false),[returned,setReturned]=useState(false),[replacement,setReplacement]=useState(false),[returnedReplacement,setReturnedReplacement]=useState(false)
+  if(mode==='organize'&&toc)return <Suspense fallback={<p role="status">{locale==='de'?'Inhaltsverzeichnis wird geladen …':locale==='es'?'Cargando índice…':'Loading contents and bookmarks…'}</p>}><TocOutlineTool onBack={()=>{setToc(false);setReturned(true)}} onExit={onExit}/></Suspense>
+  if(mode==='organize'&&replacement&&locale==='en')return <Suspense fallback={<p role="status">Opening page replacement…</p>}><PageReplacementTool onBack={()=>{setReplacement(false);setReturnedReplacement(true);setReturned(false)}} onExit={onExit}/></Suspense>
+  return <OrdinaryOrganizeTool mode={mode} onExit={onExit} onToc={mode==='organize'?()=>{setToc(true);setReturnedReplacement(false)}:undefined} onReplacement={mode==='organize'&&locale==='en'?()=>setReplacement(true):undefined} restoreTocFocus={returned} restoreReplacementFocus={returnedReplacement}/>
+}
+
+function OrdinaryOrganizeTool({ mode = 'organize', onExit, onToc, onReplacement, restoreTocFocus,restoreReplacementFocus }: { mode?: 'organize' | 'rotate'; onExit?: () => void;onToc?:()=>void;onReplacement?:()=>void;restoreTocFocus:boolean;restoreReplacementFocus:boolean }) {
   const { t: baseT, locale } = useLocale()
   const germanRotate = locale === 'de' && mode === 'rotate'
   const germanOrganize = locale === 'de' && mode === 'organize'
@@ -101,9 +125,14 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
   const organizing = mode === 'organize'
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const [documentState, setDocumentState] = useState<DocumentState | null>(null)
+  const [blankReview, setBlankReview] = useState<BlankReview>({ phase: 'idle' })
+  const blankRequest = useRef<AbortController | null>(null)
   const [editor, dispatch] = useReducer(organizeReducer, EMPTY_ORGANIZE)
   const { selection: picked, undoCount, change: changeSelection, undo: undoSelection, reset: resetSelection } = usePageSelectionHistory<number[]>([], sameSelection)
   const selectAllRef = useRef<HTMLButtonElement>(null)
+  const tocButton=useRef<HTMLButtonElement>(null),replacementButton=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{if(restoreTocFocus)tocButton.current?.focus()},[restoreTocFocus])
+  useEffect(()=>{if(restoreReplacementFocus)replacementButton.current?.focus()},[restoreReplacementFocus])
   const [viewStart, setViewStart] = useState(0)
   const [destination, setDestination] = useState('1')
   const [confirmed, setConfirmed] = useState<string | null>(null)
@@ -131,6 +160,9 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
   const rotations = current?.rotations ?? []
   const pages = doc ? editor.pages : []
   const selectedIds = picked.filter((id) => pages.some((p) => p.id === id))
+  const blankSources = new Set(blankReview.phase === 'ready' ? blankReview.sources : [])
+  const blankIds = pages.filter(p => blankSources.has(p.sourcePage)).map(p => p.id)
+  const blankPositions = pages.flatMap((p, index) => blankSources.has(p.sourcePage) ? [index + 1] : [])
   const finalSources = new Set(pages.map((p) => p.sourcePage))
   const removed = rotations.map((_, i) => i + 1).filter((n) => !finalSources.has(n))
   const duplicateCount = pages.length - finalSources.size
@@ -145,6 +177,8 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
     active.current = true
     return () => {
       active.current = false
+      blankRequest.current?.abort()
+      blankRequest.current = null
       job.current?.cancel()
       job.current = null
       session.resetSession()
@@ -195,6 +229,9 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
     dragging.current = null
     setDropPosition(null)
     setDocumentState(null)
+    blankRequest.current?.abort()
+    blankRequest.current = null
+    setBlankReview({ phase: 'idle' })
     dispatch({ type: 'load', rotations: [] })
     setFiles(next)
     resetSelection([])
@@ -217,8 +254,20 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
     const card = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-output-position]')
     return card && event.currentTarget.closest('.organize-tool')?.contains(card) ? Number(card.dataset.outputPosition) : null
   }
+  const checkBlankPages = () => {
+    if (!organizing || !doc || !selected || blankRequest.current) return
+    const controller = new AbortController()
+    blankRequest.current = controller
+    setBlankReview({ phase: 'checking' })
+    void findBlankPageCandidates(selected.bytes, doc, controller.signal).then(sources => {
+      if (blankRequest.current === controller) setBlankReview(controller.signal.aborted ? { phase: 'cancelled' } : { phase: 'ready', sources })
+    }).catch(() => {
+      if (blankRequest.current === controller) setBlankReview({ phase: controller.signal.aborted ? 'cancelled' : 'failed' })
+    }).finally(() => { if (blankRequest.current === controller) blankRequest.current = null })
+  }
   const run = () => {
     if (!canRun || !selected) return
+    blankRequest.current?.abort()
     setError(null)
     setResult(null)
     setProgress({ fraction: 0 })
@@ -248,11 +297,27 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
     <div className="tool-screen organize-tool">
       <header className="tool-header"><h1 className="tool-heading">{t(tool.title)}</h1><p className="tool-subtitle">{t(tool.description)}</p></header>
       {phase === 'configure' ? <>
+        {onReplacement&&!files.length?<button ref={replacementButton} type="button" className="btn-ghost" onClick={onReplacement}>Replace physical pages instead</button>:null}
+        {onToc&&!files.length?<button ref={tocButton} type="button" className="btn-ghost" onClick={onToc}>{locale==='de'?'Inhaltsverzeichnis und Lesezeichen erstellen':locale==='es'?'Crear índice y marcadores':'Create contents and bookmarks instead'}</button>:null}
         <FileSelection expected="pdf" multiple={false} files={files} onChange={changeFiles} />
         {selected ? <section className="panel" aria-label={t('Page workspace')}>
           <h2 className="panel-title">{organizing ? t('Arrange the new copy') : t('Choose pages to rotate')}</h2>
           <p className="panel-summary">{organizing ? t('Drag a handle to another page, or use Move earlier/later with touch or keyboard. Thumbnails show the exact output order and orientation.') : t('Select pages, then rotate left or right. Existing rotations are included in the preview.')}</p>
+          <p className="panel-hint">{pageCopyLimitations(locale)}</p>
           {doc ? <>
+            {organizing ? <section aria-label={t('Blank page review')}>
+              <h3>{t('Blank page review')}</h3>
+              <p className="panel-hint">{t('Only structurally empty pages are suggested. Scans, faint marks and pages with uncertain content are kept. Review the thumbnails before deleting; nothing is removed automatically.')}</p>
+              <div className="panel-actions">
+                <button type="button" className="btn-ghost" disabled={blankReview.phase === 'checking'} onClick={checkBlankPages}>{t('Find blank page candidates')}</button>
+                {blankReview.phase === 'checking' ? <button type="button" className="btn-ghost" onClick={() => blankRequest.current?.abort()}>{t('Cancel blank page check')}</button> : null}
+                {blankReview.phase === 'ready' ? <button type="button" className="btn-ghost" disabled={!blankIds.length} onClick={() => {
+                  changeSelection(() => blankIds)
+                  setViewStart(Math.floor((blankPositions[0] - 1) / VIEW_SIZE) * VIEW_SIZE)
+                }}>{t('Select only blank candidates')}</button> : null}
+              </div>
+              <p className="panel-hint" role="status">{blankReview.phase === 'checking' ? t('Checking for blank pages…') : blankReview.phase === 'cancelled' ? t('Blank page check cancelled. No pages changed.') : blankReview.phase === 'failed' ? t('Blank page check unavailable. Use the page previews to review manually.') : blankReview.phase === 'ready' ? (blankPositions.length ? (germanOrganize ? `Möglicherweise leere Ausgabeseiten: ${blankPositions.join(', ')}` : `Blank candidate output pages: ${blankPositions.join(', ')}`) : t('No blank page candidates in the current output.')) : ''}</p>
+            </section> : null}
             {organizing ? <OrganizeRangeSelection key={selected.id} pageCount={pages.length} german={germanOrganize}
               onSelect={positions => changeSelection(() => positions.map(position => pages[position - 1].id))} /> : null}
             <div className="panel-actions organize-toolbar">
@@ -285,8 +350,9 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
                 const position = index + 1
                 return <div className={`organize-card${dropPosition === index ? ' is-drop-target' : ''}`} key={page.id} data-output-position={index}>
                   <PageThumbnail key={`${page.id}:${page.rotation}`} doc={doc} pageNumber={page.sourcePage} rotation={page.rotation} selected={selectedIds.includes(page.id)} deleting={false}
-                    label={german ? `Ausgabeseite ${position}, Originalseite ${page.sourcePage}` : `Output page ${position}, source page ${page.sourcePage}`} caption={german ? `Ausgabe ${position} · Original ${page.sourcePage}` : `Output ${position} · source ${page.sourcePage}`} detail={`${page.rotation}°`}
+                    label={(german ? `Ausgabeseite ${position}, Originalseite ${page.sourcePage}` : `Output page ${position}, source page ${page.sourcePage}`) + (organizing && blankSources.has(page.sourcePage) ? `, ${t('Blank page candidate')}` : '')} caption={german ? `Ausgabe ${position} · Original ${page.sourcePage}` : `Output ${position} · source ${page.sourcePage}`} detail={`${page.rotation}°`}
                     onToggle={() => changeSelection(ids => ids.includes(page.id) ? ids.filter(id => id !== page.id) : [...ids, page.id])} />
+                  {organizing && blankSources.has(page.sourcePage) ? <p className="panel-hint"><strong>{t('Blank page candidate')}</strong></p> : null}
                   <div className="organize-card-actions">
                     {organizing ? <>
                       <span ref={prepareDragHandle} className="btn-ghost organize-drag" aria-hidden="true" title={germanOrganize ? 'Zum Sortieren ziehen; mit Tastatur „Früher“ oder „Später“ wählen.' : 'Drag to reorder; use Earlier/Later with a keyboard.'}
@@ -334,7 +400,7 @@ export function OrganizeTool({ mode = 'organize', onExit }: { mode?: 'organize' 
       </> : null}
       {phase === 'processing' ? <ProcessingPanel label={t('Creating and verifying your new copy')} progress={progress} formatDetail={german ? germanOrganizeProgress : undefined} onCancel={() => job.current?.cancel()} /> : null}
       {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={resetJob} retryLabel={t('Adjust settings')} onReset={reset} onContinue={onExit} /> : null}
-      {phase === 'failed' && error ? <FailurePanel error={error} onRetry={resetJob} onReset={reset} /> : null}
+      {phase === 'failed' && error ? <FailurePanel error={error} formatError={message => formatPageCopyGuardMessage(message, locale)} onRetry={resetJob} onReset={reset} /> : null}
       {phase === 'cancelled' ? <CancelledPanel onReset={reset} onAdjust={resetJob} /> : null}
     </div>
   )

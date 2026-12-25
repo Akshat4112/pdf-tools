@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.test.json","include":["playwright.headerfooter.config.ts","vite.headerfooter.config.ts","prototypes/header-footer"]}

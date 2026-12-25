@@ -1,0 +1,103 @@
+name: synthetic embedded text attachments prototype
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/prototypes/pdf-attachments/**'
+      - 'app/e2e/documentAttachments.spec.ts'
+      - 'app/e2e/helpers/privacyAudit.ts'
+      - 'app/playwright.config.ts'
+      - 'app/src/**'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/vitest.attachments.config.ts'
+      - 'app/playwright.attachments.config.ts'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'scripts/**'
+      - '.github/workflows/pdf-attachments-prototype.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/prototypes/pdf-attachments/**'
+      - 'app/e2e/documentAttachments.spec.ts'
+      - 'app/e2e/helpers/privacyAudit.ts'
+      - 'app/playwright.config.ts'
+      - 'app/src/**'
+      - 'app/package*.json'
+      - 'app/tsconfig*.json'
+      - 'app/vite*.config.ts'
+      - 'app/vitest.attachments.config.ts'
+      - 'app/playwright.attachments.config.ts'
+      - 'app/index.html'
+      - 'app/public/**'
+      - 'scripts/**'
+      - '.github/workflows/pdf-attachments-prototype.yml'
+permissions:
+  contents: read
+concurrency:
+  group: synthetic-pdf-attachments-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic-list-and-download:
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Typecheck and synthetic focused units
+        run: |
+          npx tsc -p tsconfig.attachments.json --noEmit
+          npx vitest run --config vitest.attachments.config.ts
+      - name: Dedicated-domain production excludes attachment candidate
+        run: |
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          test ! -e dist/prototypes/pdf-attachments
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -RqiE 'prototypes/pdf-attachments|Inspect synthetic metadata|Verify selected text' dist; then echo 'Candidate unexpectedly published' >&2; exit 1; fi
+      - name: Legacy-base production excludes attachment candidate
+        run: |
+          npm run build
+          test ! -e dist/prototypes/pdf-attachments
+          test -f dist/sitemap.xml
+          test -f dist/.vite/manifest.json
+          if grep -RqiE 'prototypes/pdf-attachments|Inspect synthetic metadata|Verify selected text' dist; then echo 'Candidate unexpectedly published' >&2; exit 1; fi
+      - name: Prepare local-only PDF.js assets
+        run: |
+          mkdir -p attachment-assets/assets
+          cp -r dist/assets/pdf.worker.min.mjs dist/assets/standard_fonts dist/assets/cmaps dist/assets/wasm dist/assets/iccs attachment-assets/assets/
+          node -e 'require("node:fs").accessSync(require("@playwright/test").chromium.executablePath(), require("node:fs").constants.X_OK)'
+      - name: Install pinned independent reader
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/attachment-reader"
+          "$RUNNER_TEMP/attachment-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/attachment-reader/bin/python3" -c 'import fitz'
+          printf '%s\n' "$RUNNER_TEMP/attachment-reader/bin" >> "$GITHUB_PATH"
+      - name: Synthetic list, explicitly selected download and independent byte readback
+        run: npx playwright test --config playwright.attachments.config.ts --max-failures=1
+      - name: Existing Document Info workspace, bounded catalog list and raw text output
+        run: npx playwright test e2e/documentAttachments.spec.ts e2e/documentInfo.spec.ts e2e/documentInfoLifecycle.spec.ts --max-failures=1
+      - name: Existing Document Info workspace on dedicated-domain build
+        run: |
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          PDF_TOOLS_CUSTOM_DOMAIN=1 node ../scripts/verify-custom-domain.mjs dist
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npx playwright test e2e/documentAttachments.spec.ts e2e/documentInfo.spec.ts e2e/documentInfoLifecycle.spec.ts --max-failures=1
+      # No document artifacts, screenshots, traces, or uploads. No deploy job.
