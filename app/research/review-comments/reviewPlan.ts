@@ -32,7 +32,7 @@ function label(value: unknown, limit: number, multiline: boolean): string {
   // Keep the text inert and printable, allowing a newline only for note contents.
   for (const char of value) {
     const code = char.codePointAt(0)!
-    if ((code < 32 && !(multiline && code === 10)) || (code >= 127 && code <= 159) || (code >= 0xd800 && code <= 0xdfff)) return fail()
+    if ((code < 32 && !(multiline && code === 10)) || (code >= 127 && code <= 159) || (code >= 0xd800 && code <= 0xdfff) || /[\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/u.test(char)) return fail()
   }
   return value
 }
@@ -43,12 +43,43 @@ function pageGeometry(sizes: readonly PageSize[]) {
   }
 }
 
+/** JSON.parse establishes grammar first. Scan its original string tokens to
+ * refuse duplicate object keys before trusting that parse's last-value-wins
+ * interpretation (including differently escaped equivalent key spellings).
+ * Quoted contents are skipped as a unit; colon inside a string is never a key.
+ */
+function rejectDuplicateKeys(source: string) {
+  const parents: (Set<string> | null)[] = []
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i]
+    if (char === '{' || char === '[') {
+      parents.push(char === '{' ? new Set() : null)
+      if (parents.length > 8) fail()
+    } else if (char === '}' || char === ']') {
+      parents.pop()
+    } else if (char === '"') {
+      const start = i
+      for (i++; i < source.length && source[i] !== '"'; i++) {
+        if (source[i] === '\\') i++ // JSON grammar was checked; skip escaped char
+      }
+      let next = i + 1
+      while (next < source.length && /[\x20\t\r\n]/.test(source[next])) next++
+      if (source[next] === ':') {
+        const keys = parents.at(-1), key = JSON.parse(source.slice(start, i + 1)) as string
+        if (!keys || keys.has(key)) return fail()
+        keys.add(key)
+      }
+    }
+  }
+}
+
 /** Accept only explicit, versioned JSON text, never arbitrary PDF object data. */
 export function parseReviewPlan(source: string, sizes: readonly PageSize[]): ReviewPlan {
   pageGeometry(sizes)
   if (typeof source !== 'string' || source.length > REVIEW_LIMITS.bytes || new TextEncoder().encode(source).length > REVIEW_LIMITS.bytes) return fail()
   let raw: unknown
   try { raw = JSON.parse(source) } catch { return fail() }
+  rejectDuplicateKeys(source)
   const plan = record(raw)
   exact(plan, ['version', 'pages', 'pageSizes', 'entries'])
   if (plan.version !== 1 || plan.pages !== sizes.length || !Array.isArray(plan.pageSizes) || plan.pageSizes.length !== sizes.length || !Array.isArray(plan.entries) || plan.entries.length > REVIEW_LIMITS.items) return fail()

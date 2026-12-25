@@ -127,3 +127,24 @@ test('interchange refuses ambiguous IDs, unknown data, unsafe geometry and unsup
   expect(() => parseReviewPlan(JSON.stringify(fixedPlan), [{ width: -1, height: 420 }, sizes[1]])).toThrow()
   expect(() => exportReviewPlan({ ...fixedPlan, version: 2 } as unknown as ReviewPlan, sizes)).toThrow()
 })
+
+test('raw duplicate property names and ambiguous invisible or line separators are refused', () => {
+  const exported = exportReviewPlan(fixedPlan, sizes)
+  // JSON.parse alone would silently retain the last value (even escaped aliases).
+  expect(() => parseReviewPlan(exported.replace('"version":1', '"version":2,"version":1'), sizes)).toThrow()
+  expect(() => parseReviewPlan(exported.replace('"id":"review-root"', '"i\\u0064":"wrong-id","id":"review-root"'), sizes)).toThrow()
+  expect(() => parseReviewPlan(exported.replace('"width":320', '"width":300,"width":320'), sizes)).toThrow()
+  const changed = structuredClone(fixedPlan)
+  const printable = 'A colon: and "quoted" words, backslash \\, braces {[]}, newline\nGrüße'
+  changed.entries[0].contents = printable
+  expect(parseReviewPlan(exportReviewPlan(changed, sizes), sizes).entries[0].contents).toBe(printable)
+  for (const char of ['\u2028', '\u2029', '\u202e', '\u2066', '\u200b', '\u034f', '\uFEFF']) {
+    changed.entries[0].contents = 'left' + char + 'right'
+    expect(() => exportReviewPlan(changed, sizes)).toThrow()
+    changed.entries[0].contents = printable
+    changed.entries[0].author = 'left' + char + 'right'
+    expect(() => exportReviewPlan(changed, sizes)).toThrow()
+    changed.entries[0].author = author
+  }
+  expect(parseReviewPlan(' \n' + exported + '\t\r', sizes)).toEqual(fixedPlan)
+})
