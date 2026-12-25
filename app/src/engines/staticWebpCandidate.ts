@@ -1,4 +1,4 @@
-/** Static WebP admission/normalization candidate. Not wired to the public picker or routes. */
+/** Bounded static WebP admission and normalization for the explicit candidate mode. */
 export const WEBP_CANDIDATE_LIMITS = Object.freeze({
   maxFiles: 12,
   maxFileBytes: 8 * 1024 * 1024,
@@ -86,7 +86,9 @@ export function inspectStaticWebp(bytes: Uint8Array): WebpDimensions {
  * batch before native decode. Convert sequentially so canvases don't overlap.
  * An in-flight platform bitmap/blob operation is not interruptible; wait for its
  * return, release it and discard the batch instead of handing off a late result. */
-export async function normalizeStaticWebpBatch(files: readonly Blob[], signal?: AbortSignal): Promise<Blob[]> {
+export interface NormalizedWebp { blob: Blob; dimensions: WebpDimensions }
+
+export async function normalizeStaticWebpEntries(files: readonly Blob[], signal?: AbortSignal): Promise<NormalizedWebp[]> {
   check(signal)
   if (!files.length || files.length > WEBP_CANDIDATE_LIMITS.maxFiles ||
       files.some(file => file.size > WEBP_CANDIDATE_LIMITS.maxFileBytes) ||
@@ -106,7 +108,7 @@ export async function normalizeStaticWebpBatch(files: readonly Blob[], signal?: 
     inputs.push({ data, dims })
   }
   if (typeof createImageBitmap !== 'function') return decode()
-  const outputs: Blob[] = []
+  const outputs: NormalizedWebp[] = []
   let outputBytes = 0
   for (const { data, dims } of inputs) {
     check(signal)
@@ -129,7 +131,7 @@ export async function normalizeStaticWebpBatch(files: readonly Blob[], signal?: 
       if (!png || png.type !== 'image/png' || !png.size) return decode()
       outputBytes += png.size
       if (outputBytes > WEBP_CANDIDATE_LIMITS.maxTotalPngBytes) return limits()
-      outputs.push(png)
+      outputs.push({blob:png,dimensions:dims})
     } catch (error) {
       check(signal)
       if (error instanceof StaticWebpError) throw error
@@ -140,4 +142,9 @@ export async function normalizeStaticWebpBatch(files: readonly Blob[], signal?: 
     }
   }
   return outputs
+}
+
+/** Historical gated proof keeps its existing Blob-only API. */
+export async function normalizeStaticWebpBatch(files: readonly Blob[], signal?: AbortSignal): Promise<Blob[]> {
+  return (await normalizeStaticWebpEntries(files,signal)).map(item=>item.blob)
 }
