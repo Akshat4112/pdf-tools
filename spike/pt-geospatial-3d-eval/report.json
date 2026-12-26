@@ -1,0 +1,38 @@
+{
+  "versions": {
+    "pypdf": "6.21.4",
+    "pymupdf": "1.26.6"
+  },
+  "geospatial": {
+    "rectangle": {
+      "state": "synthetic rectangle recognized",
+      "center_lat_lon": [
+        0.5,
+        1
+      ],
+      "equatorial_arc_metres": 222638.982,
+      "outside_point_refused": true
+    },
+    "inconsistent": {
+      "state": "inconsistent corner grid"
+    },
+    "other_crs": {
+      "state": "CRS unsupported"
+    },
+    "absent": {
+      "state": "no viewport"
+    },
+    "ambiguous": {
+      "state": "ambiguous viewport"
+    },
+    "rotated": {
+      "state": "rotation unsupported"
+    }
+  },
+  "3d_declaration": {
+    "state": "3D declaration present; no model; refused",
+    "activation_attempted": false,
+    "model_rendered": false
+  },
+  "actual_3d_review": "not qualified"
+}
