@@ -1,0 +1,17 @@
+# Current-main optional image modes candidate — #199/#205
+
+This refresh combines two previously independently reviewed, unmerged draft candidates onto the exact current main `83628e308f60316338d44ab9a5e3bfe232feded6` without modifying their scoped feature changes:
+
+- [#533](https://github.com/Akshat4112/pdf-tools/pull/533), head `80ed283ad72f03988d36ae147ed758f0c26bc606`, static opt-in WebP normalization, exact historical hosted app checks 51613714506, compatibility 51613714581 and startup 51613714743 passed.
+- [#532](https://github.com/Akshat4112/pdf-tools/pull/532), head `1a0c1a4d5297390cddddf0f4784208af6b221346`, opt-in decoded PNG extraction, exact historical hosted app checks 51613192168, compatibility 51613192197 and startup 51613192114 passed.
+
+The authored commits had no overlapping paths and cherry-picked cleanly. They do not broaden one another's scope. Current deployed source and public receipt still identify main `83628e308f60316338d44ab9a5e3bfe232feded6`; direct HTTPS reads matched the two current HTML hashes: images-to-pdf `b0d4898dbabb8ff5d7b160eb1d5f5b6dc582cfae3030f259bb943c0a36ea56f4`, extract-images `4a6cf0745b8b2dbeca81a7c761f0b9791b5d5638663428e5637d1ccc9729fb1a`. The current live default remains JPG/PNG input and original JPEG extraction; the two new opt-in modes are **not deployed**.
+
+| Candidate | Supported limited mode | Default / unsupported |
+| --- | --- | --- |
+| #199 | Explicit localized empty-workspace static WebP preparation, bounded single-frame VP8/VP8L and static VP8X optional alpha, native normalization into separately named PNG copies, verified ordinary ordered PDF output. | Existing JPG/PNG picker/paste/drop unchanged; no animated/metadata-bearing/ambiguous WebP or GIF/BMP/TIFF/HEIC. No general color/EXIF/memory claim. Single-flight cancellation and synthetic page lifecycle cleanup remain required. |
+| #205 | Explicit decoded PNG samples for verified unmasked 8-bit RGB/grayscale single-filter Flate objects; exact original JPEG bytes alongside these separately labeled decoded samples. Bounded aggregate ZIP, deterministic numbering/object-identity deduplication and explicit download review. | Default JPEG-only path unchanged. PNG output is encoded decoded samples, **not original PNG bytes or full page render**. Masks, CMYK, predictors, overrides and unverified structures remain refused. No partial output when caps fail. |
+
+Detailed limits, consent paths and original evidence: [static WebP](PT-ADV-015-static-webp-workspace.md) and [embedded image feasibility](PT-ADV-016-embedded-image-feasibility.md). No new dependencies, generic format claims, or route/registry additions. The dedicated current-main workflow tests actual native Playwright download events, independent Pillow/PyMuPDF/ZIP readback, refusal, cancellation, stale output/approval cleanup, default behavior and locale cases in Chromium desktop and mobile emulation at **both** deployment base paths. Focused local combined legacy build, E2E TypeScript and 16/16 focused units passed. Exact hosted combined checks still required.
+
+Keep both issues open and do not deploy without explicit R3/#185 resource and qualification review, owner approval, physical macOS/iOS Safari and Android checks including actual save/reopen, assistive interaction, and representative low-memory-device acceptance. Emulated mobile or synthetic pagehide/persisted-restore events are not evidence of physical device/back-forward-cache behavior.

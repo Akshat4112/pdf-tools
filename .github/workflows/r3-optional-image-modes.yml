@@ -1,0 +1,59 @@
+name: R3 optional image modes candidate
+on:
+  pull_request:
+    paths:
+      - 'app/src/components/ImagesToPdfTool.tsx'
+      - 'app/src/components/StaticWebpWorkspace.tsx'
+      - 'app/src/components/ExtractImagesTool.tsx'
+      - 'app/src/engines/staticWebpCandidate.ts'
+      - 'app/src/engines/embeddedImageArchive.ts'
+      - 'app/src/engines/mixedEmbeddedImageCandidate.ts'
+      - 'app/src/tools/staticWebpWorkspace.ts'
+      - 'app/src/tools/embeddedImagesFlow.ts'
+      - 'app/e2e/staticWebpWorkspace.spec.ts'
+      - 'app/e2e/embeddedImageScope.spec.ts'
+      - 'app/e2e/extractImages.spec.ts'
+      - 'app/package-lock.json'
+      - '.github/workflows/r3-optional-image-modes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  optional-image-modes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        custom_domain: ['0','1']
+    env:
+      PDF_TOOLS_CUSTOM_DOMAIN: ${{ matrix.custom_domain }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Locked app and independent readers
+        working-directory: app
+        run: |
+          npm ci
+          python3 -m pip install PyMuPDF==1.28.0 Pillow==13.0.0
+      - name: Build exact candidate and typecheck browser tests
+        working-directory: app
+        run: |
+          npm run build
+          npx tsc -p tsconfig.e2e.json --noEmit
+      - name: Relevant isolated units
+        working-directory: app
+        run: npx vitest run src/__tests__/staticWebpCandidate.test.ts src/__tests__/mixedEmbeddedImageCandidate.test.ts
+      - name: Install locked Playwright Chromium
+        working-directory: app
+        run: npx playwright install --with-deps chromium
+      - name: Synthetic actual downloads and independent readback, both emulated profiles
+        working-directory: app
+        run: npx playwright test staticWebpWorkspace.spec.ts embeddedImageScope.spec.ts extractImages.spec.ts --max-failures=1

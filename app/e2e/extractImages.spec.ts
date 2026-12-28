@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
 import { readFile } from 'node:fs/promises'
 import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js'
+import { SITE_BASE } from '../src/lib/siteConfig'
 import { png } from '../src/__tests__/imageFixtures'
 
 async function fixture(withJpeg: boolean) {
@@ -20,7 +21,7 @@ test('original JPEG bytes are unchanged, repeated resources deduplicated and uns
   const { reference, ...file } = await fixture(true)
   await page.goto('extract-images/')
   await expect(page.getByRole('heading', { name: 'Extract Original Images', level: 1 })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Render pages with PDF to JPG' })).toHaveAttribute('href', '/pdf-tools/pdf-to-jpg/')
+  await expect(page.getByRole('link', { name: 'Render pages with PDF to JPG' })).toHaveAttribute('href', `${SITE_BASE}pdf-to-jpg/`)
   await page.locator('input[type=file]').setInputFiles(file)
   await page.getByRole('button', { name: 'Extract images', exact: true }).click()
   const summary = page.getByRole('status', { name: 'Extraction summary' })
