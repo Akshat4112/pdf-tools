@@ -61,7 +61,7 @@ npx playwright test --config playwright.compat.config.ts --max-failures=1
 
 ## 2026-12-28 — Dedicated-domain exact-release readback (R1 stabilization)
 
-The deployed [release receipt](https://mypdfplace.de/release-canary.json) reported `83628e308f60316338d44ab9a5e3bfe232feded6` after the supplemental browser checks. The main head at check start and exact hosted push/deploy runs match this commit. This is bounded evidence, not a declaration of full browser support.
+The deployed [release receipt](https://mypdfplace.de/release-canary.json) reported `83628e308f60316338d44ab9a5e3bfe232feded6` after the supplemental browser checks. The main head at check start and exact hosted push/deploy runs match this commit. A subsequent direct public HTTP probe independently checked raw HTML SHA-256 for eight routes (home, Merge, Reader, Help, Privacy, Limitations, Trust and the Combine guide) against the release receipt: 8/8 matched, sitemap SHA-256 matched, and receipt bytes were identical before/after that HTTP probe. This anchors the targeted sources to the release, but is not a full new 50-route crawl or proof of browser-cache bytes. This is bounded evidence, not a declaration of full browser support.
 
 | Target | Exact evidence now available | Remaining acceptance |
 | --- | --- | --- |
