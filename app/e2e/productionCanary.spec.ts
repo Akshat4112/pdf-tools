@@ -164,6 +164,41 @@ test('PT-IMP-010: deployed asset receipt, static localized routes and real outpu
     } finally { await context.close() }
   })
 
+  // PT-IMP-008: local test builds already check the report formatter and
+  // explicit copy. Read the actual injected public revision from this exact
+  // artifact, too, without selecting a file or following the reporting link.
+  await test.step('verify the deployed support draft identifies the exact public build', async () => {
+    const reportLocales = [
+      { path: 'merge/', heading: 'Review bug-report details', open: 'Prepare a bug report', close: 'Discard report draft', box: 'Report text', revision: 'Public build revision', warning: 'Public GitHub reports are visible to anyone' },
+      { path: 'de/merge/', heading: 'Angaben zum Fehlerbericht prüfen', open: 'Fehlerbericht vorbereiten', close: 'Berichtsentwurf verwerfen', box: 'Berichtstext', revision: 'Öffentlicher Build-Stand', warning: 'Öffentliche GitHub-Berichte sind für alle sichtbar' },
+      { path: 'es/merge/', heading: 'Revisar los datos del informe de error', open: 'Preparar un informe de error', close: 'Descartar el borrador', box: 'Texto del informe', revision: 'Revisión de la compilación pública', warning: 'Los informes públicos de GitHub son visibles para cualquiera' },
+    ]
+    for (const locale of reportLocales) {
+      const { context, blocked } = await noDocumentNetwork(true)
+      try {
+        const page = await context.newPage()
+        const response = await page.goto(canaryUrl(baseURL, locale.path), { waitUntil: 'domcontentloaded' })
+        expect(response?.status(), locale.path).toBe(200)
+        expect(digest(await response!.body()), locale.path).toBe(receipt.pages[locale.path])
+        const trigger = page.getByRole('button', { name: locale.open, exact: true })
+        const box = page.getByRole('textbox', { name: locale.box, exact: true })
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+        await expect(box).toHaveCount(0)
+        await trigger.press('Enter')
+        const panel = page.getByRole('region', { name: locale.heading, exact: true })
+        await expect(panel).toBeVisible()
+        const draft = await panel.getByRole('textbox', { name: locale.box, exact: true }).inputValue()
+        expect(draft.split('\n'), locale.path).toContain(locale.revision + ': ' + expectedCommit)
+        expect(draft.split('\n'), locale.path).toContain('1. ')
+        await expect(panel).toContainText(locale.warning)
+        await expect(panel.getByRole('link')).toHaveAttribute('href', 'https://github.com/Akshat4112/pdf-tools/issues/new?template=bug_report.yml')
+        await page.getByRole('button', { name: locale.close, exact: true }).press('Enter')
+        await expect(box).toHaveCount(0)
+        expect(blocked, 'opening and discarding a report must not submit data').toEqual([])
+      } finally { await context.close() }
+    }
+  })
+
   const colorsPdf = await syntheticPdf(['PT-CANARY-PAGE-1', 'PT-CANARY-PAGE-2', 'PT-CANARY-PAGE-3'])
   const alphaPdf = await syntheticPdf(['PT-CANARY-ALPHA'])
   const betaPdf = await syntheticPdf(['PT-CANARY-BETA'])

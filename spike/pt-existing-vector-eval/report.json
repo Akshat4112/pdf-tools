@@ -1,0 +1,24 @@
+{
+  "pdf_lib": "1.17.1",
+  "pymupdf": "1.26.6",
+  "preview": {
+    "source_preview_confirmed": true,
+    "stream_ref": 5
+  },
+  "readback": {
+    "same_reference": true,
+    "old_sample_removed": true,
+    "new_sample_green": true,
+    "outside_union_pixels_equal": true,
+    "unaffected_page_pixels_and_stream_equal": true,
+    "old_mark_not_in_saved_decoded_streams": true
+  },
+  "rejected": [
+    "no-confirmation",
+    "stale-confirmation",
+    "extra-operations",
+    "multiple-streams"
+  ],
+  "original_sources_unchanged": true,
+  "status": "fixed-vector replacement verified; general editing unqualified"
+}
