@@ -1,0 +1,110 @@
+{
+  "accepted": {
+    "single": {
+      "pages": [
+        {
+          "font_sizes": [
+            11.0,
+            16.0,
+            20.0
+          ],
+          "lines": 4,
+          "margin_check": true,
+          "raster_sha256": "982da0cadcbcd0efd33c8598b9e196ecb8fb958cfc529b79f66785ab8325374c"
+        }
+      ],
+      "pdf_sha256": "e22c3ed37a853603d760c0776d6a2c82b12ce443c85d9715c70c4de2c650af41",
+      "poppler_exact_lines": true,
+      "qpdf_check": 0,
+      "source_sha256": "ad4a7d824dadd5d57342969076253d01046efa1a6d8a9a54baadd67598182aec"
+    },
+    "two_pages": {
+      "pages": [
+        {
+          "font_sizes": [
+            11.0,
+            20.0
+          ],
+          "lines": 20,
+          "margin_check": true,
+          "raster_sha256": "7f878c58fca54e5bc094ee195e523a9b96faef74a4e634c111b523dffcc8e0a3"
+        },
+        {
+          "font_sizes": [
+            11.0
+          ],
+          "lines": 1,
+          "margin_check": true,
+          "raster_sha256": "dfa89a8db2b67cb13487fc592f145fcfd21ea3d1eb6c8309748e153073957012"
+        }
+      ],
+      "pdf_sha256": "a1d554be0fd7effb3b6bd4595a17c928dca6e44ddceff2a353d0b639eaf36ade",
+      "poppler_exact_lines": true,
+      "qpdf_check": 0,
+      "source_sha256": "b0048be279b2e3f7561a54c0efd1be6278566967bd738d32179ff7e52879672b"
+    }
+  },
+  "pymupdf": "1.26.6",
+  "python": "3.12.16",
+  "python_client_attempts": 0,
+  "qpdf": "qpdf version 12.4.4",
+  "refused": {
+    "external_image_declared": {
+      "output_written": false,
+      "reason": "outside-fixed-block-profile",
+      "source_sha256": "75f300d8ec0f17c6f0fd95bafba4a462fb9f866cdae7930aa1a6347d111c9379"
+    },
+    "external_stylesheet_declared": {
+      "output_written": false,
+      "reason": "outside-fixed-block-profile",
+      "source_sha256": "12ad21815b3324dcb9bb4076430ed841518758066d5c655dfa0f55f7c8fe76c5"
+    },
+    "link_declared": {
+      "output_written": false,
+      "reason": "outside-fixed-block-profile",
+      "source_sha256": "57a2219bbed9d0e08ab4c375b5475d4731a519780e17175f9860d446075e9116"
+    },
+    "nesting": {
+      "output_written": false,
+      "reason": "outside-fixed-block-profile",
+      "source_sha256": "f681e3791e1c3caab2025b0a6d3bf4df1b052a5e6cc3a3534a8637bbee088498"
+    },
+    "non_ascii": {
+      "output_written": false,
+      "reason": "outside-printable-ascii",
+      "source_sha256": "407edbc52ea8ecc6fa1beff127d8b0e008037077beb8b30f9bd9ac37fe9ae7a7"
+    },
+    "oversize": {
+      "output_written": false,
+      "reason": "source-limit",
+      "source_sha256": "e0d99c088667993c482b16c81934f1f57f13f3ab0b8b2f4d7abaf13d0d2c4964"
+    },
+    "page_overflow": {
+      "output_written": false,
+      "reason": "page-limit",
+      "source_sha256": "35f805f5a879e9f0cd2881a505b9d23b126815a4923adfa315ecbed0fc74bc8a"
+    },
+    "script_declared": {
+      "output_written": false,
+      "reason": "outside-fixed-block-profile",
+      "source_sha256": "46e686cc86c7bfe11d7598150232ed002d99f9a83a3a241edb93d50e8c5a6f74"
+    },
+    "style_declared": {
+      "output_written": false,
+      "reason": "outside-fixed-block-profile",
+      "source_sha256": "780a230d7c4b69d8ff90851b777020a5ae87530e87d958e236b2e2331fea8a5a"
+    },
+    "unclosed": {
+      "output_written": false,
+      "reason": "unbalanced-blocks",
+      "source_sha256": "e3b99f929719c47f2ca02d5efd41a484f1e5fb53292f7cd16be3ca198e3831ef"
+    },
+    "wide": {
+      "output_written": false,
+      "reason": "line-width",
+      "source_sha256": "2fb7ee90a38b90b9637236458c26a080987e1a9d12d667b8c267404c76fc4b05"
+    }
+  },
+  "reportlab": "4.4.10",
+  "scope": "fixed synthetic text-only HTML-like block proof; not production"
+}
