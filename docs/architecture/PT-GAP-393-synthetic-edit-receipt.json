@@ -1,0 +1,208 @@
+{
+  "source": {
+    "sha256": "a38ec3674c8a70be6f7a1292bd366ff8485f6b0403498b3b0b1f92d639cb7655",
+    "attachments": {
+      "original.txt": {
+        "bytes": 39,
+        "sha256": "56976d7d8d9bca66a0c6254d870a889cbc6147ffdd08445bee8d55b7af22db77"
+      },
+      "retained.txt": {
+        "bytes": 38,
+        "sha256": "1b6cb221ae9ffac2cc31703552a7c8abbf46e8439e49ae0b3ded8ee83919e987"
+      }
+    },
+    "pages": [
+      {
+        "rect": [
+          0.0,
+          0.0,
+          180.0,
+          240.0
+        ],
+        "text": "Synthetic page 1\n",
+        "contents": [
+          "8debfe35d3a100b34ae80acf52174d49b6139e9ce3d3a1915620d6ffbe20dfa4"
+        ],
+        "raster": "7bd95185c50927336425e5368d0158c7aad1fa6693c67e4750103af12af0ecdd"
+      },
+      {
+        "rect": [
+          0.0,
+          0.0,
+          240.0,
+          180.0
+        ],
+        "text": "Synthetic page 2\n",
+        "contents": [
+          "eac9a46e49fe5eb1937f472daec555549878203757a4deb5cb14369c331eb8cd"
+        ],
+        "raster": "9e3a4ad92ea9a953d32371a65aabc315a7d08b5d503b6f49e7d2bdd9c3ab9455"
+      }
+    ],
+    "portfolio": false
+  },
+  "added": {
+    "sha256": "3f8e1b0554884315ed3f4929d377c03b41bc376f2214f8292b15d2fd067c018e",
+    "attachments": {
+      "added.txt": {
+        "bytes": 31,
+        "sha256": "3a467dedc91822c0fbaa1e564a7ca7ddf1d2aba3fd689167648907749f11680f"
+      },
+      "original.txt": {
+        "bytes": 39,
+        "sha256": "56976d7d8d9bca66a0c6254d870a889cbc6147ffdd08445bee8d55b7af22db77"
+      },
+      "retained.txt": {
+        "bytes": 38,
+        "sha256": "1b6cb221ae9ffac2cc31703552a7c8abbf46e8439e49ae0b3ded8ee83919e987"
+      }
+    },
+    "pages": [
+      {
+        "rect": [
+          0.0,
+          0.0,
+          180.0,
+          240.0
+        ],
+        "text": "Synthetic page 1\n",
+        "contents": [
+          "8debfe35d3a100b34ae80acf52174d49b6139e9ce3d3a1915620d6ffbe20dfa4"
+        ],
+        "raster": "7bd95185c50927336425e5368d0158c7aad1fa6693c67e4750103af12af0ecdd"
+      },
+      {
+        "rect": [
+          0.0,
+          0.0,
+          240.0,
+          180.0
+        ],
+        "text": "Synthetic page 2\n",
+        "contents": [
+          "eac9a46e49fe5eb1937f472daec555549878203757a4deb5cb14369c331eb8cd"
+        ],
+        "raster": "9e3a4ad92ea9a953d32371a65aabc315a7d08b5d503b6f49e7d2bdd9c3ab9455"
+      }
+    ],
+    "portfolio": false
+  },
+  "removed": {
+    "sha256": "7b42733d39201c53da4dc579cab4a4d943ed6f6498a42128336aba2ed3280c6b",
+    "attachments": {
+      "retained.txt": {
+        "bytes": 38,
+        "sha256": "1b6cb221ae9ffac2cc31703552a7c8abbf46e8439e49ae0b3ded8ee83919e987"
+      }
+    },
+    "pages": [
+      {
+        "rect": [
+          0.0,
+          0.0,
+          180.0,
+          240.0
+        ],
+        "text": "Synthetic page 1\n",
+        "contents": [
+          "8debfe35d3a100b34ae80acf52174d49b6139e9ce3d3a1915620d6ffbe20dfa4"
+        ],
+        "raster": "7bd95185c50927336425e5368d0158c7aad1fa6693c67e4750103af12af0ecdd"
+      },
+      {
+        "rect": [
+          0.0,
+          0.0,
+          240.0,
+          180.0
+        ],
+        "text": "Synthetic page 2\n",
+        "contents": [
+          "eac9a46e49fe5eb1937f472daec555549878203757a4deb5cb14369c331eb8cd"
+        ],
+        "raster": "9e3a4ad92ea9a953d32371a65aabc315a7d08b5d503b6f49e7d2bdd9c3ab9455"
+      }
+    ],
+    "portfolio": false
+  },
+  "portfolio": {
+    "sha256": "e19b1ccf2de4a7d659281e042572ab80128c1e8a435d1a01f13f21c47f5ec766",
+    "attachments": {
+      "original.txt": {
+        "bytes": 39,
+        "sha256": "56976d7d8d9bca66a0c6254d870a889cbc6147ffdd08445bee8d55b7af22db77"
+      },
+      "retained.txt": {
+        "bytes": 38,
+        "sha256": "1b6cb221ae9ffac2cc31703552a7c8abbf46e8439e49ae0b3ded8ee83919e987"
+      }
+    },
+    "pages": [
+      {
+        "rect": [
+          0.0,
+          0.0,
+          180.0,
+          240.0
+        ],
+        "text": "Synthetic page 1\n",
+        "contents": [
+          "8debfe35d3a100b34ae80acf52174d49b6139e9ce3d3a1915620d6ffbe20dfa4"
+        ],
+        "raster": "7bd95185c50927336425e5368d0158c7aad1fa6693c67e4750103af12af0ecdd"
+      },
+      {
+        "rect": [
+          0.0,
+          0.0,
+          240.0,
+          180.0
+        ],
+        "text": "Synthetic page 2\n",
+        "contents": [
+          "eac9a46e49fe5eb1937f472daec555549878203757a4deb5cb14369c331eb8cd"
+        ],
+        "raster": "9e3a4ad92ea9a953d32371a65aabc315a7d08b5d503b6f49e7d2bdd9c3ab9455"
+      }
+    ],
+    "portfolio": true
+  },
+  "pages": {
+    "sha256": "05ae1833ba4b8983b0b93bcc2515976e23ebbbeebe17dcb2f4e3d3e53aec0956",
+    "attachments": {},
+    "pages": [
+      {
+        "rect": [
+          0.0,
+          0.0,
+          180.0,
+          240.0
+        ],
+        "text": "Synthetic page 1\n",
+        "contents": [
+          "8debfe35d3a100b34ae80acf52174d49b6139e9ce3d3a1915620d6ffbe20dfa4"
+        ],
+        "raster": "7bd95185c50927336425e5368d0158c7aad1fa6693c67e4750103af12af0ecdd"
+      },
+      {
+        "rect": [
+          0.0,
+          0.0,
+          240.0,
+          180.0
+        ],
+        "text": "Synthetic page 2\n",
+        "contents": [
+          "eac9a46e49fe5eb1937f472daec555549878203757a4deb5cb14369c331eb8cd"
+        ],
+        "raster": "9e3a4ad92ea9a953d32371a65aabc315a7d08b5d503b6f49e7d2bdd9c3ab9455"
+      }
+    ],
+    "portfolio": false
+  },
+  "extracted": {
+    "sha256": "56976d7d8d9bca66a0c6254d870a889cbc6147ffdd08445bee8d55b7af22db77",
+    "bytes": 39
+  },
+  "reader_version": "1.26.6"
+}
