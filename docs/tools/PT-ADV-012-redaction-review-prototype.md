@@ -30,3 +30,9 @@ independently verified.
 
 Playwright is exercised on desktop and mobile-emulated Chromium. These tests
 do not establish physical-device or screen-reader support.
+
+## Additional refusal evidence (2026-12-28)
+
+The synthetic-review browser suite now explicitly passes a success-shaped adapter return, which is not independently verified evidence, and checks that an old cancelled request cannot change a newly pending request. Both remain refusal-only: no file input, download, redacted output or hidden content processing. All 12 desktop/mobile-viewport Chromium synthetic tests passed (six in each configuration), and E2E typecheck passed. Native device/assistive acceptance is not claimed.
+
+[Independent fixed-fixture research](../../spike/pt-sp-004/independent-redaction-gate.md) uses a locally available maintained engine solely for invented data; it rejected opaque overlays, incomplete metadata cleanup, no-garbage-collection rewrites and incremental save negatives. It does not authorize or connect an engine to this demo. Until the actual production engine and exact output verification gate are approved and implemented, a success-shaped result (even if it says verified) must never enable a download.
