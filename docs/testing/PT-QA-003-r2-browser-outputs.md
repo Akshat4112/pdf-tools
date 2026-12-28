@@ -75,3 +75,47 @@ pages in the same session and reopen the saved PDF in a separate reader.
 Signature fixtures contain structural indicators, not verified cryptographic
 signatures. The matrix does not cover all editor, form, annotation, font or
 signature combinations; it is not the final #187 sign-off.
+
+## Current-main reconciliation candidate (December 28)
+
+The older drafts #416 (readback-only form verifier), #449 (image-watermark
+preview), and #463 (page-number/text-watermark preview) were checked against
+main `83628e308f60316338d44ab9a5e3bfe232feded6`. Their refreshed branch heads
+are each 213 commits behind that main and their narrow patches are **not**
+already present. Reapply just the reviewed changes together on this base;
+no old branch contents are substituted for current files. Compression #450
+is independent.
+
+The readback hint is restricted to the dedicated flatten verifier and the
+explicit image/text overlay preview callers. The exact pixel verification,
+geometry, refusal, cancellation, and cleanup paths remain unchanged.
+The overlay test independently reopens the browser-downloaded PDF with
+the same readback context, uses the text stream reader without an iterator,
+and continues to compare the preview's exact pixels. A separate opt-in
+PyMuPDF 1.28.0 check reads the actual numbered/German-watermarked downloads
+and compares geometry, extracted text and unchanged-page pixels with the
+synthetic source. Loopback-only test requests additionally reject
+other ports, query strings, non-GET requests and request bodies.
+
+The candidate enables the existing Linux WebKit image-preview pixel checks
+in the normal compatibility workflow and adds a focused
+`playwright.r2-review.config.ts` matrix. Its 15 cases (five in each of
+Chromium, Firefox and Linux WebKit) cover edited/flattened forms, unsupported
+mixed-input refusal, existing markup/field preservation, rotated page
+numbers and German text-watermark output. Inputs remain generated synthetic
+fixtures and outputs stay in the test runner; no document artifacts are
+uploaded. The independent-reader check requires the existing pinned Python
+environment and is enabled in the compatibility workflow. Existing R1
+browser-only overlay assertions run unchanged outside that environment.
+
+Local E2E typecheck, production build with 50-page locale gate and eight
+focused flattening units passed. A first build ran out of shared environment
+memory and was rerun successfully under bounded heap. The local browser
+run could not start: the system Chromium launcher lacks its native executable
+and the pinned Playwright browser download was denied by the environment
+(HTTP 403). No browser performance or output success is claimed for this
+candidate before exact hosted evidence. Historical draft results remain
+historical. Native Safari/iOS, physical Android, broad R2 acceptance and
+production deployment are still open. Keep all older drafts open until
+the combined current-main candidate and native acceptance have been
+reviewed; there is no automatic closure or merge.
