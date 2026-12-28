@@ -30,3 +30,21 @@ test('cancelled synthetic request has no output and clean retry succeeds',async(
  const retried=await overlayDocuments(input(false),input(true),defaults)
  expect(retried.output.verified).toBe(true)
 })
+
+test('fixed source rectangles at top-left full proportional fit and three opacity settings',async()=>{
+ const base=input(false),top=input(true),beforeBase=base.bytes.slice(),beforeTop=top.bytes.slice()
+ const options={...defaults,scale:1,dx:0,dy:0,alignment:'top-left' as const}
+ for(const opacity of [.05,.5,1]){
+  const result=await overlayDocuments(base,top,{...options,opacity})
+  expect(result.output.verified).toBe(true)
+  expect(result.plan).toHaveLength(4)
+  for(const plan of result.plan)expect(plan.scale).toBeCloseTo(1.8)
+  if(process.env.OVERLAY_RECEIPT_DIR)writeFileSync(process.env.OVERLAY_RECEIPT_DIR+'/top-left-'+opacity+'.pdf',result.output.bytes)
+ }
+ expect(base.bytes).toEqual(beforeBase)
+ expect(top.bytes).toEqual(beforeTop)
+ if(process.env.OVERLAY_RECEIPT_DIR){
+  writeFileSync(process.env.OVERLAY_RECEIPT_DIR+'/variant-base.pdf',base.bytes)
+  writeFileSync(process.env.OVERLAY_RECEIPT_DIR+'/variant-top.pdf',top.bytes)
+ }
+},60000)
