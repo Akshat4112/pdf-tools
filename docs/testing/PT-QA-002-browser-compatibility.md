@@ -57,3 +57,29 @@ npx playwright test --config playwright.compat.config.ts --max-failures=1
 ```
 
 **Gate:** green cross-browser CI and linked exact-head R1 checks, then real-device/browser/assistive-tech matrix and written support policy. Keep PT-QA-002 in Review until both automated and manual evidence exist. PT-REL-001 and PT-TRUST-002 remain dependent.
+
+
+## 2026-12-28 — Dedicated-domain exact-release readback (R1 stabilization)
+
+The deployed [release receipt](https://mypdfplace.de/release-canary.json) reported `83628e308f60316338d44ab9a5e3bfe232feded6` after the supplemental browser checks. The main head at check start and exact hosted push/deploy runs match this commit. This is bounded evidence, not a declaration of full browser support.
+
+| Target | Exact evidence now available | Remaining acceptance |
+| --- | --- | --- |
+| Chromium Linux desktop | [Compatibility](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526150) green; [checks](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526156) desktop suite 436 pass, 10 skip; fresh signed-out cloud Chrome production Merge/Reader workflow below | Browser-native 200% zoom, complete keyboard traversal/AT, physical-device memory limits |
+| Firefox Linux | Same compatibility run; 62 pass / 3 skip of 65 across five configured profiles | Native desktop manual Firefox, zoom and AT |
+| Linux WebKit | Same compatibility and R2 output run (36 pass); prior artifact replay | Native macOS Safari still not established by this evidence |
+| Pixel 7 Chromium emulation | Same compatibility run; R1 mobile suite 437 pass, 9 skip | Physical Android Chrome file picker/download/reopen, device memory/touch |
+| iPhone 13 Linux WebKit emulation | Same compatibility run | Native iOS Safari/iPhone Files app and memory/touch |
+| Windows Edge | No direct evidence in this supplemental check | Actual Edge on Windows + NVDA and browser zoom |
+| Quotas/cancellation/multi-tab | Historical scoped synthetic two-tab, cancellation and limit checks; hosted compatibility/recovery gates green | Low-memory native hardware and worst-case quota structures remain unknown; no universal no-crash claim |
+
+Additional exact-head evidence: dedicated-domain build/browser smoke (28 and 66 passing checks), two-reader fixture corpus job, and [Pages deploy](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526213) green. Its deployed privacy job reported 26 tests plus a 1-test supplement passing; exact production canary verified 50 route documents and six downloaded workflows. These counts describe the existing hosted runs, not newly executed suites.
+
+### Supplemental live Merge/Reader check
+
+- Fresh signed-out cloud Chrome browser at `https://mypdfplace.de/`; actual desktop viewport 1363 × 936 CSS px and DPR 1 measured on Trust. Used only the site's public [synthetic PDF cover and appendix](https://mypdfplace.de/guides/combine-pdfs-in-order/). Both downloaded successfully and were then selected locally in Merge (browser-managed temporary filenames have no extension; no real records).
+- Activated focused Merge with Enter; focus moved to Processing and then Done/Results. Natural Tab reached the enabled Download control; Enter produced an actual completed download, 1,759 bytes. Opened Privacy by keyboard; Back restored the empty Merge workspace (no file selected; Merge disabled). Reopened the exact downloaded file in Reader and navigated by keyboard. Page count 3, visible text labels `SYNTHETIC_COVER`, `SYNTHETIC_APPENDIX_1`, `SYNTHETIC_APPENDIX_2` in order. Final Next disabled; following Tab reached Zoom in order.
+- Independently reopened the downloaded bytes with Poppler: 3 pages, first page 480 × 640 pt, PDF 1.7, exact text labels above on pages 1–3. SHA-256 `982678f8490091622219fa8c46b91d5ce8cddda633bb89946ab00be4b203664b`. This hash identifies this one synthetic export, not a deterministic-output guarantee. Do not retain or attach the sample/download itself.
+- Trust desktop page had one H1, one main landmark, document scroll width 1348 CSS px against viewport 1363, canonical `https://mypdfplace.de/trust/`. Enter activated the skip link and moved focus to main. Native browser zoom could not be established: the keyboard zoom shortcut did not alter measured viewport or DPR. No 200% claim, native screen-reader speech, physical mobile/hardware or fresh complete network/storage audit.
+
+PT-QA-002 remains open for all previously listed native-device/AT/zoom and worst-case responsiveness gates. The live single representative workflow does not supersede the automated matrix or independent-output suite.
