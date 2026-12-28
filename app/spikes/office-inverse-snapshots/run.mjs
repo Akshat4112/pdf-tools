@@ -66,12 +66,14 @@ try{
    const mixed=await renderSnapshots(bytes('mixed')),scan=await renderSnapshots(bytes('scan'))
    results.set('mixed.pptx',mixed.bytes);results.set('scan.pptx',scan.bytes)
    const repeat=await renderSnapshots(bytes('mixed'))
-   if(JSON.stringify(repeat.inspection)!==JSON.stringify(mixed.inspection))throw Error('Repeated snapshot differs')
+   const geometry=items=>items.map(({pngSha256,...r})=>r)
+   if(JSON.stringify(geometry(repeat.inspection))!==JSON.stringify(geometry(mixed.inspection)))throw Error('Repeated snapshot geometry differs')
+   results.set('mixed-repeat.pptx',repeat.bytes)
    window.probe.dispose()
-   return {rows,assigned,rejects,mixed:mixed.inspection,scan:scan.inspection,filenames:[...results.keys()]}
+   return {rows,assigned,rejects,mixed:mixed.inspection,scan:scan.inspection,repeat:repeat.inspection,filenames:[...results.keys()]}
   },{inputs:Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,[...v]])),expected:EXPECTED_ROWS})
   assert.deepEqual(response.rows,EXPECTED_ROWS)
-  assert.deepEqual(response.filenames,['reviewed.xlsx','mixed.pptx','scan.pptx'])
+  assert.deepEqual(response.filenames,['reviewed.xlsx','mixed.pptx','scan.pptx','mixed-repeat.pptx'])
   assert.deepEqual(response.rejects.map(r=>r.label),['unapproved','stale-review','source-changed','merged-grid','scan-grid','changed-grid','pre-cancelled-slide','changed-slide'])
   assert.equal(response.rejects.find(r=>r.label==='merged-grid').reason,'crossing-column')
   assert.equal(response.rejects.find(r=>r.label==='scan-grid').reason,'unsupported manual grid geometry')

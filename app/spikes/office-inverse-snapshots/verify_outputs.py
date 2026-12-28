@@ -24,8 +24,10 @@ assert not sheet.merged_cells.ranges
 with zipfile.ZipFile(xlsx) as archive:
     assert not any('externalLink' in name for name in archive.namelist())
 result = {'workbook': {'rows': len(expected), 'columns': 3, 'all_inline_text': True}, 'decks': {}}
-for name, dimensions in [('mixed', [(720,405), (612,792)]), ('scan', [(595,842)])]:
-    deck = Presentation(out / (name + '.pptx'))
+mixed_pixels = []
+repeat_differences = []
+for name, file_name, dimensions in [('mixed', 'mixed', [(720,405), (612,792)]), ('scan', 'scan', [(595,842)]), ('repeat', 'mixed-repeat', [(720,405), (612,792)])]:
+    deck = Presentation(out / (file_name + '.pptx'))
     assert len(deck.slides) == len(dimensions) == len(report[name])
     assert (deck.slide_width, deck.slide_height) == (12192000,6858000)
     for slide, rec, dim in zip(deck.slides, report[name], dimensions):
@@ -41,5 +43,21 @@ for name, dimensions in [('mixed', [(720,405), (612,792)]), ('scan', [(595,842)]
             assert im.format == 'PNG' and im.size == dim
             rgb = im.convert('RGB')
             assert ImageChops.difference(rgb, Image.new('RGB', rgb.size, 'white')).getbbox()
+            if name in ('mixed', 'repeat'):
+                # Solid painted rectangle and white margins check known source
+                # content, in addition to independent structure checks.
+                assert rgb.getpixel((40, 100))[2] > rgb.getpixel((40, 100))[0] + 50
+                assert all(channel >= 245 for channel in rgb.getpixel((5, 5)))
+            if name == 'mixed':
+                mixed_pixels.append(rgb.copy())
+            elif name == 'repeat':
+                original = mixed_pixels[rec['page']-1]
+                changed = sum(a != b for a,b in zip(original.get_flattened_data(), rgb.get_flattened_data()))
+                repeat_differences.append({'page': rec['page'], 'changed_decoded_pixels': changed, 'total_pixels': rgb.width*rgb.height, 'png_bytes_equal': rec['pngSha256'] == report['mixed'][rec['page']-1]['pngSha256']})
     result['decks'][name] = {'slides': len(dimensions), 'one_picture_each': True, 'centred_aspect_fit': True}
+result['repeat_comparison'] = repeat_differences
+(out / 'independent-repeat-comparison.json').write_text(json.dumps(result, indent=2))
+# Same-engine repeat of the exact source has no justified raster tolerance.
+# If decoded pixels differ, retain evidence and require engineering review.
+assert all(item['changed_decoded_pixels'] == 0 for item in repeat_differences), repeat_differences
 print(json.dumps(result))
