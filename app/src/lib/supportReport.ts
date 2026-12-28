@@ -14,7 +14,7 @@ export interface SupportReportFields {
   errorCode?: unknown
 }
 
-export const PUBLIC_REPORT_WARNING = 'Public GitHub reports are visible to anyone. Use only synthetic examples; do not include private files, filenames, document text, passwords, personal data, screenshots or unredacted logs. Do not report security vulnerabilities in public.'
+export const PUBLIC_REPORT_WARNING = 'Public GitHub reports are visible to anyone. Use only synthetic examples; do not include private files, filenames, document text, passwords, personal data, document hashes, job identifiers, screenshots or unredacted logs. Do not report security vulnerabilities in public.'
 
 const reportCopy = {
   en: {
@@ -24,12 +24,12 @@ const reportCopy = {
   de: {
     tool: 'Werkzeug', version: 'Öffentliche Version', revision: 'Öffentlicher Build-Stand', error: 'Fehlercode', missing: 'Nicht verfügbar',
     steps: 'Schritte zum Nachstellen (füge ein künstliches Beispiel hinzu):',
-    warning: 'Öffentliche GitHub-Berichte sind für alle sichtbar. Verwende nur künstliche Beispiele und teile keine privaten Dateien, Dateinamen, Inhalte, Passwörter, personenbezogene Daten, Bildschirmfotos oder unbearbeiteten Protokolle. Melde Sicherheitslücken nicht öffentlich.',
+    warning: 'Öffentliche GitHub-Berichte sind für alle sichtbar. Verwende nur künstliche Beispiele und teile keine privaten Dateien, Dateinamen, Inhalte, Passwörter, personenbezogene Daten, Dokument-Hashes, Vorgangskennungen, Bildschirmfotos oder unbearbeiteten Protokolle. Melde Sicherheitslücken nicht öffentlich.',
   },
   es: {
     tool: 'Herramienta', version: 'Versión pública', revision: 'Revisión de la compilación pública', error: 'Código de error', missing: 'No disponible',
     steps: 'Pasos para reproducir el problema (añade un ejemplo ficticio):',
-    warning: 'Los informes públicos de GitHub son visibles para cualquiera. Usa solo ejemplos ficticios y no incluyas archivos privados, nombres de archivo, texto de documentos, contraseñas, datos personales, capturas de pantalla ni registros sin revisar. No informes de vulnerabilidades de seguridad en público.',
+    warning: 'Los informes públicos de GitHub son visibles para cualquiera. Usa solo ejemplos ficticios y no incluyas archivos privados, nombres de archivo, texto de documentos, contraseñas, datos personales, huellas digitales (hashes) de documentos, identificadores de tareas, capturas de pantalla ni registros sin revisar. No informes de vulnerabilidades de seguridad en público.',
   },
 } as const
 
