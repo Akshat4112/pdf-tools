@@ -1,0 +1,87 @@
+{
+  "accepted": {
+    "odp": {
+      "exact_lines": true,
+      "margin_check": true,
+      "no_active_artifacts": true,
+      "output_text_blocks": 7,
+      "pdf_dimensions_pt": [
+        612,
+        792
+      ],
+      "pdf_pages": 1,
+      "pdf_sha256": "5ce384fde8c2514e38159e9b0593ccb3eb4afbc120698faf93c3d83e7200b841",
+      "poppler_exact_lines": true,
+      "qpdf_check": 0,
+      "raster_sha256": "f9b8bd13645f7a092b7b27753fa58de5380a525b32c932782d126cb08399af1a",
+      "source_frames": 3,
+      "source_sha256": "caa78e5b12cc76577dd058a2be6c8a9b3acad641bea817e4aeda72a9b651e8f9",
+      "source_slides": 3
+    },
+    "ods": {
+      "exact_lines": true,
+      "margin_check": true,
+      "no_active_artifacts": true,
+      "output_text_blocks": 24,
+      "pdf_dimensions_pt": [
+        612,
+        792
+      ],
+      "pdf_pages": 1,
+      "pdf_sha256": "c907c3f33ea7a82db7c8cd5004ed48bba932776a66a54d079ab0b9dfdad69176",
+      "poppler_exact_lines": true,
+      "qpdf_check": 0,
+      "raster_sha256": "347b128f7e08480ff07895b4c125686fbb16307b5c763a9c7d0a26b14969836d",
+      "source_cells": 72,
+      "source_rows": 24,
+      "source_sha256": "bebc4eaca470f1c90c52c1f3ba0ab5bb48132570fec9bf45cfcd0abeb61a152a",
+      "source_sheets": 1
+    }
+  },
+  "mock_fetch_attempts": 0,
+  "node": "v24.24.0",
+  "pymupdf": "1.26.6",
+  "qpdf": "qpdf version 12.4.4",
+  "refused": {
+    "odp_notes": {
+      "output_written": false,
+      "source_sha256": "2af5ee730d5f07c2dc049cb62f18faed42d4547f47e99f815814978f27605232"
+    },
+    "odp_second_frame": {
+      "output_written": false,
+      "source_sha256": "10c5d389d79dd3ea7c4d1977f3d259ad6b513d8ad146b4aeff2226708d640e1c"
+    },
+    "odp_shape": {
+      "output_written": false,
+      "source_sha256": "81171120b8f546225d2939c96b8c1307dfdcb3890bee3271141c7ffd26fa52a9"
+    },
+    "odp_shifted_frame": {
+      "output_written": false,
+      "source_sha256": "53a96cd7d4ec8bad3007aff6f5b4a6d0482e9a6a7ae115b911a7e675b07f1470"
+    },
+    "ods_25_rows": {
+      "output_written": false,
+      "source_sha256": "bae6fa2de2f7a670332b3e986fd15f4eea309f9bcf997302fc650f7b272596eb"
+    },
+    "ods_formula": {
+      "output_written": false,
+      "source_sha256": "f0d932ea523c5902959981bae87989efd89fbb26c51656e865a0fa4e3bf815fe"
+    },
+    "ods_numeric": {
+      "output_written": false,
+      "source_sha256": "10a88355ea12d0b9894ccabc3627886b1877607d0eaf45fb0315344bc1d48005"
+    },
+    "ods_repeated_cell": {
+      "output_written": false,
+      "source_sha256": "68ed66c63ef13d3aef82b2e5b918330cc240b095d9964c1a42f181f0d0863f1e"
+    },
+    "ods_second_sheet": {
+      "output_written": false,
+      "source_sha256": "e526bc8f4ef9f66498f458ded3d654694d908cbff4b44a9a959a5e9603809a14"
+    }
+  },
+  "scope": "fixed synthetic text reflow; ODP page count mismatch proves no slide rendering",
+  "source_slide_fidelity": false,
+  "source_structure_checked": true,
+  "spreadsheet_print_fidelity": false
+}
