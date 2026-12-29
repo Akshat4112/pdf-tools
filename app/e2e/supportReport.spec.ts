@@ -51,6 +51,9 @@ for (const locale of [
     await expect(panel).toBeVisible()
     await expect(panel).toHaveAttribute('lang', locale.lang)
     await expect(panel).toContainText(locale.warning)
+    // The form is in English in every locale: the helper explains the exact
+    // field and leaves other required inputs for the user to enter manually.
+    await expect(panel).toContainText('Reproduction steps using synthetic data')
     const box = panel.getByRole('textbox', { name: locale.box })
     const template = await box.inputValue()
     expect(template).toContain(locale.tool)
@@ -105,6 +108,7 @@ test('PT-IMP-008: actual merge failure carries only known error code; copy denia
   expect(initial).not.toContain('first.pdf')
   expect(initial).not.toContain('second.pdf')
   expect(initial).not.toContain('%PDF-1.7')
+  expect(initial).toContain('document hashes, job identifiers')
   expect(await readAudit(page)).toEqual([])
   await box.fill(initial + '\nSynthetic reproducer only.')
   await page.evaluate(() => { window.supportCopyAudit.deny = true })
