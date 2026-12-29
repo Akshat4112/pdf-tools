@@ -1,0 +1,53 @@
+{
+  "reader_version": "1.26.6",
+  "verified": {
+    "ordinary": {
+      "sha256": "d5216bd5672ea641d708cd0105f17f3381f552c4854a05acac93df12ea9fd784",
+      "declarations": {
+        "infoTitle": 1,
+        "catalogMetadata": 0,
+        "pageMetadata": 0,
+        "comments": 0,
+        "registeredLayers": 0,
+        "embeddedNames": 0,
+        "associatedFiles": 0,
+        "scriptNameTree": "not-declared-in-fixture",
+        "scriptEntries": 0,
+        "earlierRevision": "not-declared-in-fixture"
+      },
+      "prior_prefix_independent_reopen": false
+    },
+    "declarations": {
+      "sha256": "b4aaefb62fbf8aea25ea648fd2534e8f628049247bdcbd33f33e1e5c9ca81c0c",
+      "declarations": {
+        "infoTitle": 1,
+        "catalogMetadata": 1,
+        "pageMetadata": 1,
+        "comments": 1,
+        "registeredLayers": 1,
+        "embeddedNames": 1,
+        "associatedFiles": 1,
+        "scriptNameTree": "declared-empty-in-fixture",
+        "scriptEntries": 0,
+        "earlierRevision": "not-declared-in-fixture"
+      },
+      "prior_prefix_independent_reopen": false
+    },
+    "revised": {
+      "sha256": "0259ebaaab07d75dc3353572b619df02913cbaab0583a4e1e5d5dbfe05647f71",
+      "declarations": {
+        "infoTitle": 1,
+        "catalogMetadata": 1,
+        "pageMetadata": 1,
+        "comments": 1,
+        "registeredLayers": 1,
+        "embeddedNames": 1,
+        "associatedFiles": 1,
+        "scriptNameTree": "declared-empty-in-fixture",
+        "scriptEntries": 0,
+        "earlierRevision": "declared-in-fixture"
+      },
+      "prior_prefix_independent_reopen": true
+    }
+  }
+}
