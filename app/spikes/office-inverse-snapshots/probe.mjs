@@ -85,9 +85,14 @@ function pngSize(bytes) {
   const hdr=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
   return [hdr.getUint32(16),hdr.getUint32(20)]
 }
-export async function renderSnapshots(bytes,{signal}={}) {
+// Diagnostic-only: fixed, authored fixture coordinates, never raw image data.
+function orientationProbe(context,width,height) {
+  const points={blueTop:[40,100],blueMirrored:[40,height-101],lineNearTop:[40,48],lineNearBottom:[40,height-49],margin:[5,5]}
+  return Object.fromEntries(Object.entries(points).map(([name,[x,y]])=>[name,{x,y,rgba:Array.from(context.getImageData(x,y,1,1).data)}]))
+}
+export async function renderSnapshots(bytes,{signal,orientationDiagnostic=false}={}) {
   return withFixture(bytes,[HASHES.mixed,HASHES.scan],signal,async doc=>{
-    const images=[], inspection=[]
+    const images=[], inspection=[], orientationSamples=[]
     let totalPixels=0
     for(let i=1;i<=doc.numPages;i++){
       checkAbort(signal)
@@ -105,7 +110,10 @@ export async function renderSnapshots(bytes,{signal}={}) {
         signal?.addEventListener('abort',abort,{once:true})
         try{await render.promise}finally{signal?.removeEventListener('abort',abort)}
         checkAbort(signal)
+        // The default path does not read canvas pixels before encoding.
+        const before=orientationDiagnostic?orientationProbe(context,canvas.width,canvas.height):null
         const png=await pngFromCanvas(canvas)
+        if(orientationDiagnostic) orientationSamples.push({page:i,before,after:orientationProbe(context,canvas.width,canvas.height)})
         const [width,height]=pngSize(png)
         if(width!==plan.pixelWidth||height!==plan.pixelHeight) fail('snapshot dimension mismatch')
         images.push({png,picture:plan.picture})
@@ -113,6 +121,6 @@ export async function renderSnapshots(bytes,{signal}={}) {
       }finally{canvas.width=0;canvas.height=0;page.cleanup()}
     }
     checkAbort(signal)
-    return {bytes:packageSnapshots(images),inspection}
+    return {bytes:packageSnapshots(images),inspection,...(orientationDiagnostic?{orientationSamples}:{})}
   })
 }

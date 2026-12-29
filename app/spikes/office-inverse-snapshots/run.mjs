@@ -9,6 +9,8 @@ import {createServer} from 'vite'
 import {makeGridFixture,makeMixedSlideFixture,EXPECTED_ROWS} from './fixtures.mjs'
 const app=fileURLToPath(new URL('../..',import.meta.url)),root=path.dirname(app)
 const engines={chromium,firefox,webkit},[name,out]=process.argv.slice(2)
+const orientationDiagnostic=process.env.PDF_TOOLS_SNAPSHOT_ORIENTATION_DIAGNOSTIC==='1'
+assert.ok(!orientationDiagnostic||name==='webkit','orientation diagnostic is only for the fixed WebKit fixture')
 assert.ok(Object.hasOwn(engines,name)&&out)
 await mkdir(out,{recursive:true})
 const inputs={grid:await makeGridFixture(),merged:await makeGridFixture(true),mixed:await makeMixedSlideFixture(),scan:await readFile(path.join(root,'fixtures/pdf/F-008-scan-like.pdf'))}
@@ -40,7 +42,7 @@ try{
   await page.goto(origin+'/spikes/office-inverse-snapshots/probe.html')
   await page.evaluate(async()=>{window.probe=await import('/spikes/office-inverse-snapshots/probe.mjs');await window.probe.initialize()})
   converting=true
-  const response=await page.evaluate(async({inputs,expected})=>{
+  const response=await page.evaluate(async({inputs,expected,orientationDiagnostic})=>{
    const {extractReviewedGrid,packageReviewedWorkbook,renderSnapshots}=window.probe
    const bytes=k=>new Uint8Array(inputs[k]),rejects=[],results=window.results=new Map()
    const refuse=async(label,fn)=>{try{await fn()}catch(error){rejects.push({label,reason:error.message});return}throw Error('Unexpected successful '+label)}
@@ -63,15 +65,15 @@ try{
    await refuse('pre-cancelled-slide',()=>renderSnapshots(bytes('mixed'),{signal:abort.signal}))
    changed=bytes('mixed');changed[changed.length-1]^=1
    await refuse('changed-slide',()=>renderSnapshots(changed))
-   const mixed=await renderSnapshots(bytes('mixed')),scan=await renderSnapshots(bytes('scan'))
+   const mixed=await renderSnapshots(bytes('mixed'),{orientationDiagnostic}),scan=await renderSnapshots(bytes('scan'))
    results.set('mixed.pptx',mixed.bytes);results.set('scan.pptx',scan.bytes)
-   const repeat=await renderSnapshots(bytes('mixed'))
+   const repeat=await renderSnapshots(bytes('mixed'),{orientationDiagnostic})
    const geometry=items=>items.map(({pngSha256,...r})=>r)
    if(JSON.stringify(geometry(repeat.inspection))!==JSON.stringify(geometry(mixed.inspection)))throw Error('Repeated snapshot geometry differs')
    results.set('mixed-repeat.pptx',repeat.bytes)
    window.probe.dispose()
-   return {rows,assigned,rejects,mixed:mixed.inspection,scan:scan.inspection,repeat:repeat.inspection,filenames:[...results.keys()]}
-  },{inputs:Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,[...v]])),expected:EXPECTED_ROWS})
+   return {rows,assigned,rejects,mixed:mixed.inspection,scan:scan.inspection,repeat:repeat.inspection,filenames:[...results.keys()],...(orientationDiagnostic?{orientationDiagnostics:{mixed:mixed.orientationSamples,repeat:repeat.orientationSamples}}:{})}
+  },{inputs:Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,[...v]])),expected:EXPECTED_ROWS,orientationDiagnostic})
   assert.deepEqual(response.rows,EXPECTED_ROWS)
   assert.deepEqual(response.filenames,['reviewed.xlsx','mixed.pptx','scan.pptx','mixed-repeat.pptx'])
   assert.deepEqual(response.rejects.map(r=>r.label),['unapproved','stale-review','source-changed','merged-grid','scan-grid','changed-grid','pre-cancelled-slide','changed-slide'])
