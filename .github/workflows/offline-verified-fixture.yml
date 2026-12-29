@@ -1,0 +1,38 @@
+name: Offline verified-shell research
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/spikes/offline-scope/**'
+      - 'app/package*.json'
+      - 'app/vite*.config.ts'
+      - '.github/workflows/offline-verified-fixture.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: node --test spikes/offline-scope/verified-policy.test.mjs
+      - run: node spikes/offline-scope/verified-shell.mjs
+      - name: Confirm dedicated production build excludes the fixture
+        run: |
+          PDF_TOOLS_CUSTOM_DOMAIN=1 npm run build
+          test ! -e dist/spikes/offline-scope
+          if grep -R -F -l --include='*.js' --include='*.html' 'pdf-tools:verified-fixture:' dist; then exit 1; else test "$?" -eq 1; fi
+      # Keep disposable worker/cache fixtures out of artifacts and deployment.

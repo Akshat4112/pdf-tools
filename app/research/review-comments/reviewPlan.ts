@@ -3,7 +3,7 @@
  * PDF annotation admission, a parser for third-party annotation graphs, or a
  * production import format. The original source must be chosen by the reviewer.
  */
-export const REVIEW_LIMITS = { bytes: 32_768, items: 24, pages: 8, author: 80, contents: 500, extent: 20, points: 1_440 } as const
+export const REVIEW_LIMITS = { bytes: 32_768, items: 24, pages: 8, author: 80, contents: 500, extent: 20, points: 1_440, sourceBytes: 8 * 1024 * 1024 } as const
 export type PageSize = { width: number; height: number }
 type Common = { id: string; page: number; x: number; y: number; author: string; contents: string }
 export type ReviewEntry = Common & (
@@ -137,4 +137,45 @@ export function summarizeReviewPlan(plan: ReviewPlan, sizes: readonly PageSize[]
     else p.rejected++
   }
   return { pages }
+}
+
+/** Version 2 binds an explicit local interchange to exact selected source bytes.
+ * This is not authentication, semantic equivalence, or a PDF admission check.
+ * A caller must first admit the selected source and derive its page geometry
+ * through the guarded PDF loader; callers never provide a precomputed digest.
+ * A digest is potentially identifying data and is exported ONLY on confirmation.
+ */
+async function exactSourceDigest(bytes: Uint8Array): Promise<string> {
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0 || bytes.byteLength > REVIEW_LIMITS.sourceBytes) return fail()
+  const digest = await crypto.subtle.digest('SHA-256', Uint8Array.from(bytes))
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+function parseEnvelope(source: string) {
+  if (typeof source !== 'string' || source.length > REVIEW_LIMITS.bytes || new TextEncoder().encode(source).length > REVIEW_LIMITS.bytes) return fail()
+  let raw: unknown
+  try { raw = JSON.parse(source) } catch { return fail() }
+  rejectDuplicateKeys(source)
+  const envelope = record(raw)
+  exact(envelope, ['version', 'sourceSha256', 'review'])
+  if (envelope.version !== 2 || typeof envelope.sourceSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(envelope.sourceSha256)) return fail()
+  return { sourceSha256: envelope.sourceSha256, review: envelope.review }
+}
+
+/** Explicit export only; no automatic clipboard/network/filesystem side effects. */
+export async function exportSourceBoundReview(plan: ReviewPlan, selectedSource: Uint8Array, sizes: readonly PageSize[], confirmed: boolean): Promise<string> {
+  if (confirmed !== true) return fail()
+  const review = parseReviewPlan(JSON.stringify(plan), sizes)
+  const sourceSha256 = await exactSourceDigest(selectedSource)
+  const envelope = JSON.stringify({ version: 2, sourceSha256, review })
+  parseEnvelope(envelope)
+  return envelope
+}
+
+/** Refuse unbound v1 as a document exchange even when page geometry matches. */
+export async function importSourceBoundReview(source: string, selectedSource: Uint8Array, sizes: readonly PageSize[], confirmed: boolean): Promise<ReviewPlan> {
+  if (confirmed !== true) return fail()
+  const envelope = parseEnvelope(source)
+  const actual = await exactSourceDigest(selectedSource)
+  if (envelope.sourceSha256 !== actual) return fail()
+  return parseReviewPlan(JSON.stringify(envelope.review), sizes)
 }

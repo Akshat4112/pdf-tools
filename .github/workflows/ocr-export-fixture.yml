@@ -1,0 +1,45 @@
+name: Synthetic local OCR text-export fixture
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'spike/pt-adv-002/**'
+      - 'spike/pt-sp-005/**'
+      - 'app/src/assets/overlayFont.ts'
+      - '.github/workflows/ocr-export-fixture.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'spike/pt-adv-002/**'
+      - 'spike/pt-sp-005/**'
+      - 'app/src/assets/overlayFont.ts'
+      - '.github/workflows/ocr-export-fixture.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ocr-export-fixture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: spike/pt-sp-005/package-lock.json
+      - name: Unit coordinator, formatter, and previous worker/raster tests
+        run: node --test spike/pt-adv-002/ocr-text-export.test.mjs spike/pt-adv-002/ocr-export-job.test.mjs spike/pt-sp-005/worker-job.test.mjs spike/pt-sp-005/opaque-white.test.mjs
+      - name: Install existing locked local-fixture assets
+        working-directory: spike/pt-sp-005
+        run: npm ci --ignore-scripts --no-audit
+      - name: Recognize fixed images with pinned local models and reopen UTF-8 bytes
+        working-directory: spike/pt-sp-005
+        run: node ocr-export-fixture.mjs
+      # No source scans, predictions, TXT files, models or artifact uploads.
