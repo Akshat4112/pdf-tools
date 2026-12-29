@@ -1,0 +1,38 @@
+name: Synthetic hidden declaration review research
+on:
+  pull_request:
+    paths:
+      - 'app/spikes/hidden-inventory-390/**'
+      - 'app/package-lock.json'
+      - '.github/workflows/hidden-declarations-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independently-reopen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+        working-directory: app
+      - run: python3 -m pip install pypdf==6.21.4 PyMuPDF==1.26.6
+      - run: python3 app/spikes/hidden-inventory-390/fixture.py synthetic-hidden-inventory
+      - run: HIDDEN_RESEARCH_FIXTURES=synthetic-hidden-inventory node --test app/spikes/hidden-inventory-390/inventory.test.mjs
+      - run: python3 app/spikes/hidden-inventory-390/verify.py synthetic-hidden-inventory > synthetic-hidden-inventory/receipt.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-hidden-declaration-receipt
+          path: |
+            synthetic-hidden-inventory/browser-compatible-reports.json
+            synthetic-hidden-inventory/receipt.json
+          retention-days: 7

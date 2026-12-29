@@ -1,0 +1,47 @@
+name: Synthetic scan cleanup and PDF fixture
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'spike/pt-adv-013/**'
+      - 'app/spikes/camera-lifecycle/session.mjs'
+      - 'spike/pt-sp-005/package*.json'
+      - '.github/workflows/synthetic-scan-pdf.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'spike/pt-adv-013/**'
+      - 'app/spikes/camera-lifecycle/session.mjs'
+      - 'spike/pt-sp-005/package*.json'
+      - '.github/workflows/synthetic-scan-pdf.yml'
+permissions:
+  contents: read
+concurrency:
+  group: synthetic-scan-pdf-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: spike/pt-sp-005/package-lock.json
+      - name: Explicit mocked consent, manual cleanup and bounded scan stack tests
+        run: node --test spike/pt-adv-013/scan-cleanup.test.mjs
+      - name: Install existing locked fixture libraries
+        run: npm ci --prefix spike/pt-sp-005 --ignore-scripts --no-audit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install independent PDF reader
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scan-reader"
+          "$RUNNER_TEMP/scan-reader/bin/python3" -m pip install --only-binary=:all --no-deps pymupdf==1.28.0
+          printf '%s\n' "$RUNNER_TEMP/scan-reader/bin" >> "$GITHUB_PATH"
+      - name: Actual synthetic image-only PDF output and independent readback
+        run: node spike/pt-adv-013/scan-pdf-fixture.mjs
+      # No camera, personal inputs, image/PDF/model artifacts or deployment.

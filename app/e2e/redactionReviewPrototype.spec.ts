@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
 const root = 'prototypes/redaction-review'
-async function mount(page: Page, mode: 'default' | 'held' | 'throw' = 'default') {
+async function mount(page: Page, mode: 'default' | 'held' | 'throw' | 'success-shaped' = 'default') {
   await page.setContent((await readFile(root + '/index.html', 'utf8')).replace(/<script[^>]*><\/script>/, ''))
   const source = 'data:text/javascript;base64,' + (await readFile(root + '/review.js')).toString('base64')
   await page.evaluate(async ({ source, mode }) => {
@@ -10,6 +10,7 @@ async function mount(page: Page, mode: 'default' | 'held' | 'throw' = 'default')
     const w = window as Window & { release?: () => void; aborted?: boolean }
     if (mode === 'default') mountReview(document)
     else if (mode === 'throw') mountReview(document, async () => { throw Error('A synthetic failure') })
+    else if (mode === 'success-shaped') mountReview(document, async () => ({ verified: true, output: 'untrusted synthetic adapter result' }))
     else mountReview(document, (signal: AbortSignal) => {
       signal.addEventListener('abort', () => { w.aborted = true })
       return new Promise<void>(resolve => { w.release = resolve })
@@ -106,4 +107,36 @@ test('adapter error fails closed without displaying its details', async ({page},
   await expect(page.getByRole('status')).not.toContainText('A synthetic failure')
   await outputMissing(page)
   await page.screenshot({path: testInfo.outputPath('pending-refused.png'), fullPage:true})
+})
+
+
+test('success-shaped adapter return is not output evidence or permission to download', async ({page}) => {
+  await mount(page,'success-shaped')
+  await button(page,'Add pending mark').press('Enter')
+  await request(page)
+  await expect(page.getByRole('status')).toContainText('Request refused')
+  await expect(page.getByRole('status')).toContainText('Nothing was redacted')
+  await expect(page.getByRole('status')).not.toContainText('untrusted synthetic adapter result')
+  await expect(page.locator('#marks rect')).toHaveCount(1)
+  await outputMissing(page)
+})
+
+test('old cancelled review result cannot change a newly pending request', async ({page}) => {
+  await mount(page,'held')
+  await button(page,'Add pending mark').press('Enter')
+  await request(page)
+  await page.evaluate(() => {
+    const w=window as Window & {release?:()=>void;oldRelease?:()=>void}
+    w.oldRelease=w.release
+  })
+  await button(page,'Cancel request').press('Enter')
+  await request(page)
+  await expect(button(page,'Cancel request')).toBeFocused()
+  await page.evaluate(async () => { (window as Window & {oldRelease?:()=>void}).oldRelease?.(); await Promise.resolve() })
+  await expect(page.getByRole('status')).toContainText('Checking the synthetic request')
+  await expect(button(page,'Cancel request')).toBeVisible()
+  await outputMissing(page)
+  await button(page,'Cancel request').press('Enter')
+  await expect(page.getByRole('status')).toContainText('Request cancelled')
+  await outputMissing(page)
 })
