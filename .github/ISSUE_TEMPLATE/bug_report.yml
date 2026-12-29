@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        This is a PUBLIC GitHub issue. **Never share private or work PDFs, real filenames, document content, passwords, personal data, sensitive screenshots, or unredacted logs.** Use only synthetic test examples and generic instructions. For suspected vulnerabilities, do NOT post exploit details publicly; check [GitHub Security](https://github.com/Akshat4112/pdf-tools/security) to see whether private reporting is available.
+        This is a PUBLIC GitHub issue. **Never share private or work PDFs, real filenames, document content, passwords, personal data, document hashes, job identifiers, sensitive screenshots, or unredacted logs.** Use only synthetic test examples and generic instructions. For suspected vulnerabilities, do NOT post exploit details publicly; check [GitHub Security](https://github.com/Akshat4112/pdf-tools/security) to see whether private reporting is available.
         Check [Help](https://mypdfplace.de/help/) and [Limits](https://mypdfplace.de/limitations/) first.
   - type: dropdown
     id: affected-tool
@@ -59,7 +59,7 @@ body:
     id: reproduce
     attributes:
       label: "Reproduction steps using synthetic data"
-      description: "Describe numbered steps with artificial, non-sensitive PDFs only."
+      description: "Describe numbered steps with artificial, non-sensitive PDFs only. If you prepared a report in PDF Tools, paste only the reviewed text here. Complete browser, device, expected and actual behavior separately."
     validations:
       required: true
   - type: textarea
@@ -73,7 +73,7 @@ body:
     id: actual
     attributes:
       label: "Actual behavior"
-      description: "Quote an error only after confirming it contains no private information."
+      description: "Prefer the displayed error code. Quote error text only after confirming it contains no private information; never include a document hash or job identifier."
     validations:
       required: true
   - type: dropdown
@@ -92,7 +92,7 @@ body:
     attributes:
       label: "Public issue privacy check"
       options:
-        - label: "I have not included private files, real document contents, credentials, personal data, or identifying screenshots or logs."
+        - label: "I have not included private files, real document contents, credentials, personal data, document hashes, job identifiers, or identifying screenshots or logs."
           required: true
         - label: "I am not disclosing unreported security vulnerabilities or exploit details in this public issue."
           required: true
