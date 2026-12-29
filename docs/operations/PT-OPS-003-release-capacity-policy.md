@@ -98,3 +98,158 @@ Reference checks at `cb983803`:
 - [Hosted compatibility](https://github.com/Akshat4112/pdf-tools/actions/runs/51438263613) and [Pages release](https://github.com/Akshat4112/pdf-tools/actions/runs/51438263555) passed. This is not the next advanced candidate nor native R3 sign-off.
 
 **Remaining #206 acceptance:** evidence above is for current main, and the static/notice check is reusable. The actual R3 release decision (#203/#204), refreshed release-specific review, first-use physical-device resource measurements and native acceptance remain open. No new release, quota increase or issue closure follows from the reference audit alone.
+
+
+## 2026-12-28 refresh: current main, no release authorization
+
+Exact reviewed main `83628e308f60316338d44ab9a5e3bfe232feded6`; app lockfile
+blob `7fa81d4e58deedea4f2c5266a42fb14c09c562a1`, same as Dec 23 reference.
+The lock contains 125 non-root package entries (including optional platform
+packages, not all browser-delivered). All seven runtime dependencies remain
+exactly pinned. This is read-only review of the exact source, upstream metadata
+and already completed hosted measurements, not a local rebuild/deploy. The
+previous disposable local environment is unavailable; no fresh local npm
+audit, device run, or package installation occurred.
+
+### Priority defensive dependency decision
+
+A new review of [GHSA-x98h-6g6q-7pp7 / CVE-2026-142183](https://github.com/advisories/GHSA-x98h-6g6q-7pp7)
+identified a high-severity availability advisory affecting fflate through
+0.8.3. Upstream [release 0.8.4](https://github.com/101arrowz/fflate/releases/tag/v0.8.4)
+and [maintainer issue #320](https://github.com/101arrowz/fflate/issues/320)
+document the fix. On Dec 28 the public advisory is still unreviewed without
+a mapped npm package or structured affected/fixed ranges; its description and
+upstream fix are relevant independent of scanner results. The exact Dec 26
+hosted full/production npm audits returned zero findings; this is not evidence
+that the advisory is inapplicable. No proof-of-concept, malicious archive,
+exploit reproduction or exposure test was run.
+
+Current direct pins at 0.8.3 occur in `app/package.json` and
+`app/package-lock.json` plus `spike/pt-sp-001/package.json` /
+`package-lock.json` (lock blob `2b37fd3ba5e6719db2785b6503fefc178faa420e`)
+and `spike/pt-sp-002/package.json` / `package-lock.json` (lock blob
+`d3d7dcacbd22b28c04abbb1626bd201110b17fcc`). The other three spike lockfiles
+were inspected and do not contain this package. The browser compression
+adapter `app/src/engines/pdfCompression.ts` uses current fflate zlib methods;
+a targeted source search found the affected archive-reading API in test and
+isolated Office research modules, not a mounted public archive importer.
+That limited search does not establish absence from every bundle or prove
+site exploitability. Keep ZIP/Office input probes gated; do not broaden them.
+
+**Recommend a prompt, isolated defensive 0.8.4 qualification PR**, not a
+bulk update. Exact [official npm metadata](https://registry.npmjs.org/fflate/0.8.4)
+read on Dec 28 identifies MIT, upstream `101arrowz/fflate`, unpacked 836,063
+bytes and integrity
+`sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==`.
+No provenance attestation field was returned; verify registry integrity,
+available signature and source/release/notice correspondence before staging.
+Update and qualify the affected three direct manifests/locks without floating
+ranges or unrelated lock changes. Run existing benign synthetic compression
+two-mode and ZIP readback tests, JPEG/PNG/output regressions, Office isolated
+fixtures (not arbitrary archive inputs), full unit/independent corpus and
+browser compatibility and startup/asset/notice gates. Re-run both npm audits
+and compare external advisories independently; no exemptions or assertive
+security-clearance label on a scanner result alone. Require exact review/CI
+before release, no automatic merge or deploy. Retain all current caps and
+refusals. This document makes no dependency changes.
+
+### Maintenance and declared license snapshot (official registry)
+
+On Dec 28 checked public npm metadata directly (metadata only, no tarball or
+package installation), and upstream tagged release pages. Registry metadata
+is not a legal review or independent verification of a package's contents.
+
+| Package | Current exact pin | Registry latest | Declared license (pin / latest) | Decision |
+| --- | --- | --- | --- | --- |
+| [pdfjs-dist](https://registry.npmjs.org/pdfjs-dist/latest) | 6.4.299 | 6.5.438 | Apache-2.0 / same | [Release](https://github.com/mozilla/pdf.js/releases/tag/v6.5.438) remains separate candidate; compare legacy worker and all support assets, browser corpus and native readback. |
+| [pdf-lib](https://registry.npmjs.org/pdf-lib/latest) | 1.17.1 | 1.17.1 | MIT / same | Dormant pin; preserve ADR conditional status; maintained [@cantoo/pdf-lib](https://registry.npmjs.org/@cantoo%2fpdf-lib/latest) 2.11.1 MIT is alternative only if qualified. |
+| [@pdf-lib/fontkit](https://registry.npmjs.org/@pdf-lib%2ffontkit/latest) | 1.1.1 | 1.1.1 | MIT / same | Dormant, trusted bundled-font subset only; retain existing local notice and reconfirm complete bundled attribution before any changed distribution. |
+| [@zip.js/zip.js](https://registry.npmjs.org/@zip.js/zip.js/latest) | 2.23.0 | 2.31.0 | BSD-3-Clause / same | [Dec 28 release](https://github.com/gildas-lormeau/zip.js/releases/tag/v2.31.0) independently confirms active maintenance and filename/reader fixes. Separate upgrade; review bounded archive policies, ZIP readback and repeat downloads. |
+| [fflate](https://registry.npmjs.org/fflate/latest) | 0.8.3 | 0.8.4 | MIT / same | Priority defensive qualification above; do not infer safety for arbitrary archives or decompression. |
+| [react](https://registry.npmjs.org/react/latest) / [react-dom](https://registry.npmjs.org/react-dom/latest) | 19.2.8 | 19.3.1 | MIT / same | Upgrade together only after browser and startup review; [upstream release](https://github.com/react/react/releases/tag/v19.3.1). |
+| [vite](https://registry.npmjs.org/vite/latest) (build only) | 8.3.7 | 8.4.6 | MIT / same | [Upstream release](https://github.com/vitejs/vite/releases/tag/v8.4.6); separate build-tool review and both bases rebuilt. |
+
+Also observed PDF.js optional `@napi-rs/canvas` 1.0.10 locked vs 1.2.1
+published, MIT; `pako` 1.0.11 locked vs 3.0.3 published, MIT AND Zlib.
+Neither should be changed independently of the corresponding parent dependency,
+API and notice review. These are lock-graph facts, not claims that native
+platform binaries ship in the browser. The current fontkit notice file
+`app/public/licenses/fontkit.txt` declares MIT; upstream [notice clarification
+request](https://github.com/Hopding/pdf-lib/issues/1793) is not a proven license
+violation. Keep the existing attribution and obtain independent notice
+qualification before expanding the dependency or licensed font scope.
+
+The specific older Mozilla advisories reviewed,
+[GHSA-hq66-cqwq-w95j](https://github.com/mozilla/pdf.js/security/advisories/GHSA-hq66-cqwq-w95j)
+(patched 6.2.108) and [GHSA-wgrm-67xf-hhpq](https://github.com/advisories/GHSA-wgrm-67xf-hhpq)
+(patched 4.2.67), precede the current 6.4.299 pin; no new applicability claim.
+Retain existing PDF safety policy, local asset isolation and independent
+security review, do not treat version comparisons as a complete assessment.
+No other advisory absence is asserted.
+
+Advanced candidates remain unapproved. Current official registry declarations:
+[Tesseract.js 7.0.0 Apache-2.0](https://registry.npmjs.org/tesseract.js/latest);
+[MuPDF.js 1.28.6 AGPL-3.0-or-later](https://registry.npmjs.org/mupdf/latest);
+[qpdf-wasm 0.1.0 Apache-2.0](https://registry.npmjs.org/qpdf-wasm/latest).
+OCR model/asset rights, worker size and retention behavior separately gated;
+MuPDF copyleft/commercial choice remains unapproved; qpdf-wasm still requires
+maintained dependency, independent encryption/rewrites and browser capacity
+qualification. No install or owner/legal decision was made. Office candidates
+remain direction-specific local research only. New tests/prototype PRs are not
+a shipped engine or a reason to supersede the R3 matrix.
+
+### Exact hosted evidence (Dec 26, not a fresh native run)
+
+All three exact-main push workflows completed successfully:
+[checks 51869526156](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526156),
+[compatibility 51869526150](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526150),
+[Pages 51869526213](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526213).
+App preflight [job 160363140054](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526156/job/160363140054)
+logged 816/816 unit tests in 108 files, 30 image-engine browser cases,
+license/integrity and both audits (zero reported), static capacity and privacy
+gate. Dedicated domain [job 160363139716](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526156/job/160363139716)
+logged 28+66 browser cases and static capacity; desktop/mobile emulated R1
+436 and 437 passed; two-reader corpus [job 160363140220](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526156/job/160363140220)
+passed validation, independent output validator and corpus reproducibility.
+Compatibility scoped smoke 62 and R2 output 36 passed; Pages actual canary and
+deployed privacy smoke passed. These are exact baseline receipts, not proof
+that new R3 candidates passed, or absence of known advisories.
+
+Observed static report counters from the above legacy and dedicated-domain
+jobs (raw bytes / per-file simulated gzip; not actual network or memory):
+
+| Group | Legacy | Dedicated domain |
+| --- | ---: | ---: |
+| Entire dist | 10,342,612 / 4,494,719 (499 files) | 10,311,670 / 4,493,611 (500 files) |
+| Initial static JS (9 files) | 265,382 / 85,069 | 265,144 / 84,907 |
+| Initial CSS | 44,864 / 9,205 | same |
+| PDF.js CMaps (169 files) | 1,167,747 / 982,956 | same |
+| Standard fonts (16 files) | 798,046 / 548,958 | same |
+| WASM (13 files) | 1,543,489 / 550,491 | same |
+| ICC (2 files) | 15,017 / 10,426 | same |
+| Legacy PDF.js worker | 1,321,307 / 393,030 | same |
+| Full worker license | 10,174 / 3,540 | same |
+
+Both jobs reported exact installed PDF.js 6.4.299 asset copies verified.
+The initial raw/gzip JS headroom under the existing 283,048 / 88,000 limits is
+17,666 / 2,931 bytes (legacy), 17,904 / 3,093 (domain). Raw CSS remains only
+136 bytes spare. Do not relax limits. Whole dist is not per-visit transfer;
+retain the historical first-use loopback baseline and measure actual physical
+Android/iPhone cold/warm first-use, memory/OS failure, cancel/reset/retry and
+independent output reopen before R3. No new live site probe was done here.
+The prior domain receipt/canary audit is independent. No analytics, production
+upload, cache policy or telemetry added. The existing public limits/table
+above and eight [R3 feature gates](../release/PT-REL-004-r3-acceptance-matrix.md)
+remain unchanged: the narrow compression and JPEG extraction slices are not
+full R3 acceptance, and gated OCR, encrypted-file tools, redaction, camera,
+extra formats and offline remain hidden. #203/#204 and #206 remain open
+pending defensive dependency qualification, release-specific exact head
+evidence and physical/native acceptance.
+
+## 2026-12-29 dependency maintenance follow-through
+
+The December 28 assessment above is historical. [PR #590](https://github.com/Akshat4112/pdf-tools/pull/590) qualifies and upgrades the three existing direct package/lock locations to fflate 0.8.4 with the upstream declared MIT license; no new dependencies or product routes were introduced. The exact candidate `2a3c83dd6cfca59d75eed6493f4dae133a4f7407` passed 29/29 hosted PR workflows; its tested tree `077a1c483e3aef5e3a98878da86c0a4557d00a0b` matches merge commit `2212747f8b8b3d108fa38e41300e974f1e9f2cb7`. The candidate PR separately records 816/816 local app tests, supply-chain and capacity qualification, benign generated archive readback and nine legacy-browser tests. Review that precise evidence and the upstream remediation provenance in the merged PR; historical 0.8.3 rows above do not describe the new main lock. No advisory exploit reproduction was performed. Post-merge deployment is a distinct check; do not infer it from the PR or merge tree. Native capacity/device acceptance and unapproved advanced engines remain open, and #206/#204 are not closed by this historical record.
+
+Subsequent exact candidate #591 `2ec029863198186ecc88a38bbe5c1d823db55b92` failed the same locked Linux WebKit crop Download-visibility assertion ([run 52499910212](https://github.com/Akshat4112/pdf-tools/actions/runs/52499910212)). It remains **unmerged/held**. Stacked draft [#592](https://github.com/Akshat4112/pdf-tools/pull/592) `3d07da8a55c66b886f75d3e309cd70d0f3b5ceee` is diagnostic-only, with unchanged quick-path output assertions and an additional settled-preview control; hosted result pending at review. No fix is claimed. Keep native sign-off and feature release separate.
+
+Exact #590 merge deployment [Pages run 52499749576](https://github.com/Akshat4112/pdf-tools/actions/runs/52499749576) succeeded, including [artifact-matching production canary](https://github.com/Akshat4112/pdf-tools/actions/runs/52499749576/job/162421438091) (50 route documents and six actual synthetic downloaded workflows) and deployed privacy smoke. Independent HTTPS receipt readback returned merge SHA `2212747f8b8b3d108fa38e41300e974f1e9f2cb7`, 50 pages. Exact push compatibility succeeded; general checks still in progress at review. Do not equate this currently deployed maintenance fix with native/device approval.
