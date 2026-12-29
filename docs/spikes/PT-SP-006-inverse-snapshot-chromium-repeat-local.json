@@ -1,0 +1,197 @@
+{
+  "engine": "chromium",
+  "version": "143.0.7499.0",
+  "fixtures": {
+    "grid": "1eb9b30f328cf2f31c90b11e982180d5d979812e29954d031fd4d01c492901f2",
+    "merged": "7f2862f64bce2fa62b355baa774bedc33c9cb56e9850f117782279195325ae8d",
+    "mixed": "c87160beb83f6523ffd4fb5fd5a73f73a0bb9d6af29e392fc3a1eee89b3f81a6",
+    "scan": "064b44d73d1f8c8b879c986eb2b48f422e3b04ba4ed1e64a72bca346aa531c31"
+  },
+  "rows": [
+    [
+      "Item",
+      "Qty",
+      "Literal"
+    ],
+    [
+      "North\nZone",
+      "00123",
+      "=SUM(1,2)"
+    ],
+    [
+      "South",
+      "2026-12-28",
+      "+42"
+    ]
+  ],
+  "assigned": 10,
+  "rejects": [
+    {
+      "label": "unapproved",
+      "reason": "current reviewed table required"
+    },
+    {
+      "label": "stale-review",
+      "reason": "current reviewed table required"
+    },
+    {
+      "label": "source-changed",
+      "reason": "current reviewed table required"
+    },
+    {
+      "label": "merged-grid",
+      "reason": "crossing-column"
+    },
+    {
+      "label": "scan-grid",
+      "reason": "unsupported manual grid geometry"
+    },
+    {
+      "label": "changed-grid",
+      "reason": "fixture refused"
+    },
+    {
+      "label": "pre-cancelled-slide",
+      "reason": "cancelled before result"
+    },
+    {
+      "label": "changed-slide",
+      "reason": "fixture refused"
+    }
+  ],
+  "mixed": [
+    {
+      "page": 1,
+      "pixelWidth": 720,
+      "pixelHeight": 405,
+      "pngSha256": "5458302f821c4b413646a57859eddfbe847072821792bd179155e78a2f1f7eff",
+      "picture": {
+        "x": 0,
+        "y": 0,
+        "width": 12192000,
+        "height": 6858000
+      }
+    },
+    {
+      "page": 2,
+      "pixelWidth": 612,
+      "pixelHeight": 792,
+      "pngSha256": "5329634a69d426cbbfe7f7eb2067ef6f136a7ec44bd67d0f382cff56af520161",
+      "picture": {
+        "x": 3446318,
+        "y": 0,
+        "width": 5299364,
+        "height": 6858000
+      }
+    }
+  ],
+  "scan": [
+    {
+      "page": 1,
+      "pixelWidth": 595,
+      "pixelHeight": 842,
+      "pngSha256": "2dd6e6a743e1a68a2ae644999d65d5176deac43014d6537d4f7628f534145cdd",
+      "picture": {
+        "x": 3672894,
+        "y": 0,
+        "width": 4846211,
+        "height": 6858000
+      }
+    }
+  ],
+  "repeat": [
+    {
+      "page": 1,
+      "pixelWidth": 720,
+      "pixelHeight": 405,
+      "pngSha256": "5458302f821c4b413646a57859eddfbe847072821792bd179155e78a2f1f7eff",
+      "picture": {
+        "x": 0,
+        "y": 0,
+        "width": 12192000,
+        "height": 6858000
+      }
+    },
+    {
+      "page": 2,
+      "pixelWidth": 612,
+      "pixelHeight": 792,
+      "pngSha256": "5329634a69d426cbbfe7f7eb2067ef6f136a7ec44bd67d0f382cff56af520161",
+      "picture": {
+        "x": 3446318,
+        "y": 0,
+        "width": 5299364,
+        "height": 6858000
+      }
+    }
+  ],
+  "filenames": [
+    "reviewed.xlsx",
+    "mixed.pptx",
+    "scan.pptx",
+    "mixed-repeat.pptx"
+  ],
+  "downloads": [
+    {
+      "filename": "reviewed.xlsx",
+      "sha256": "6a90787c48a346d35d9b9b82657a6582ce16e10deff9105658423e9acd787086"
+    },
+    {
+      "filename": "mixed.pptx",
+      "sha256": "f671f79d96a19e98d87bf3aca8f1c7328bf9af580cf3d27158f9bc0e5ffe013a"
+    },
+    {
+      "filename": "scan.pptx",
+      "sha256": "5f922de3d9ac7498004ec0cab342dd293198a1fee2153bcb7195013d3599f00b"
+    },
+    {
+      "filename": "mixed-repeat.pptx",
+      "sha256": "f671f79d96a19e98d87bf3aca8f1c7328bf9af580cf3d27158f9bc0e5ffe013a"
+    }
+  ],
+  "requests": {
+    "blocked": [],
+    "external": [],
+    "allowedLocalPdfjsAssets": [
+      "/_office-snapshot-assets/fonts/LiberationSans-Regular.ttf"
+    ]
+  },
+  "independent": {
+    "workbook": {
+      "rows": 3,
+      "columns": 3,
+      "all_inline_text": true
+    },
+    "decks": {
+      "mixed": {
+        "slides": 2,
+        "one_picture_each": true,
+        "centred_aspect_fit": true
+      },
+      "scan": {
+        "slides": 1,
+        "one_picture_each": true,
+        "centred_aspect_fit": true
+      },
+      "repeat": {
+        "slides": 2,
+        "one_picture_each": true,
+        "centred_aspect_fit": true
+      }
+    },
+    "repeat_comparison": [
+      {
+        "page": 1,
+        "changed_decoded_pixels": 0,
+        "total_pixels": 291600,
+        "png_bytes_equal": true
+      },
+      {
+        "page": 2,
+        "changed_decoded_pixels": 0,
+        "total_pixels": 484704,
+        "png_bytes_equal": true
+      }
+    ]
+  }
+}

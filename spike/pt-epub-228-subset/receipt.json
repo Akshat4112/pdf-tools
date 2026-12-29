@@ -1,0 +1,113 @@
+{
+  "scope": "original inert fixed EPUB browser research only",
+  "source_fixture_hashes_regenerated_exactly": {
+    "encryption-marker.epub": "6938788775f072451fea6f04e67acdd508eec78a6a2fc9edceddba57d4d43e12",
+    "fixed-layout-marker.epub": "08dd79fd49a9ca3ce0d718fe09c7d93f9605491225654f22e2c4736c84eb5100",
+    "original.epub": "dc1bc029f9d2793b5688827168bb6a44116e7d3ba963c3cdbf557e7501287fd1",
+    "remote-marker.epub": "5a7dfdfb5f9368dafee28fe9eda2a619277baf03e368e8669b7300e2f74fe08f",
+    "scripted-marker.epub": "e075575048f8fe10ba7c8f96ea7dfdc8be332cee2a63f6be2f46156baba5f95a"
+  },
+  "browser": {
+    "browser": "143.0.7499.0",
+    "playwright": "1.58.2",
+    "pdfLib": "1.17.1",
+    "fflate": "0.8.3",
+    "httpRequestsObserved": 0,
+    "positive": {
+      "sha": "dc1bc029f9d2793b5688827168bb6a44116e7d3ba963c3cdbf557e7501287fd1",
+      "inspection": {
+        "chapterOrder": [
+          "chapter-b.xhtml",
+          "chapter-a.xhtml"
+        ],
+        "pages": 3,
+        "pageCounts": [
+          2,
+          1
+        ],
+        "images": 1,
+        "perChapter": [
+          {
+            "href": "chapter-b.xhtml",
+            "firstPage": 1,
+            "lastPage": 2,
+            "blocks": 36,
+            "lines": 36
+          },
+          {
+            "href": "chapter-a.xhtml",
+            "firstPage": 3,
+            "lastPage": 3,
+            "blocks": 4,
+            "lines": 4
+          }
+        ]
+      }
+    },
+    "refusals": [
+      {
+        "name": "scripted-marker.epub",
+        "reason": "scripted_metadata_refused"
+      },
+      {
+        "name": "remote-marker.epub",
+        "reason": "remote_metadata_refused"
+      },
+      {
+        "name": "fixed-layout-marker.epub",
+        "reason": "fixed_layout_refused"
+      },
+      {
+        "name": "encryption-marker.epub",
+        "reason": "encryption_metadata_refused"
+      },
+      {
+        "name": "original.epub",
+        "reason": "fixture_refused"
+      },
+      {
+        "name": "original.epub",
+        "reason": "fixture_refused"
+      },
+      {
+        "name": "original.epub",
+        "reason": "simplified_layout_not_confirmed"
+      }
+    ],
+    "repeatedOutputs": 1
+  },
+  "independent_readback": {
+    "reader": "PyMuPDF 1.26.6",
+    "source_reader": "stdlib zipfile and lxml 6.1.1",
+    "source_package_spine_nav_order": [
+      "chapter-b.xhtml",
+      "chapter-a.xhtml"
+    ],
+    "source_archive_order_differs": true,
+    "source_no_encryption_marker_or_zip_encryption": true,
+    "negative_markers_inert_verified": true,
+    "exact_chapter_words_and_pagination_verified": true,
+    "page_counts": [
+      2,
+      1
+    ],
+    "bold_headings_and_strong_verified": true,
+    "all_text_and_image_in_bounds": true,
+    "source_image_pixels_and_position_verified": true,
+    "rendered_image_bbox": [
+      48.0,
+      436.0,
+      192.0,
+      508.0
+    ],
+    "first_pdf_sha256": "d5cac4e146c0ea76c53bc9ecb60e9cae663e7ec7ce318a19264695b14415a5e5",
+    "repeat_pdf_sha256": "c13eeff487807a55e860fbceec9452d89ae01415a4b4652d3b11eea9c8def562",
+    "render_page_sha256": [
+      "3c90e59dd72fb6ff577074201ae0c00ac385961927f310c4637fcbe0ae418760",
+      "bd4c39a173d5c3b3ef93e20f1e29fd516cc9ff3aa5d2b5179c68236c4955be25",
+      "7b44f061e022e2acfc5886ea9726047e0ab9490721dbe6fd77aeb0c2e5505ec3"
+    ],
+    "repeat_render_matches": true
+  },
+  "initial_geometry_failure": "heading ascender extended to y=46.74 pt; moved writer baseline down 2 pt and reran unchanged bounds verification"
+}
