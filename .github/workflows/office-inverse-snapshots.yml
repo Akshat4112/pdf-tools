@@ -40,12 +40,25 @@ jobs:
         working-directory: app
         run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Test authored package primitives and synthetic hashes
+        id: primitives
         run: node --test app/spikes/office-inverse-snapshots/packages.test.mjs
       - name: Browser downloads and independent readback
         run: node app/spikes/office-inverse-snapshots/run.mjs ${{ matrix.browser }} synthetic-snapshot-output
+      # One instrumented run, never a retry/waiver of the unchanged original.
+      - name: Bounded WebKit orientation diagnostic
+        if: ${{ !cancelled() && matrix.browser == 'webkit' && steps.primitives.outcome == 'success' }}
+        env:
+          PDF_TOOLS_SNAPSHOT_ORIENTATION_DIAGNOSTIC: '1'
+        run: node app/spikes/office-inverse-snapshots/run.mjs webkit synthetic-orientation-diagnostic-output
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: office-inverse-snapshots-${{ matrix.browser }}
           path: synthetic-snapshot-output/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && matrix.browser == 'webkit' }}
+        with:
+          name: office-orientation-diagnostic-webkit
+          path: synthetic-orientation-diagnostic-output/
           retention-days: 7
