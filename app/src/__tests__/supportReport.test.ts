@@ -22,10 +22,16 @@ describe('opt-in public support report scaffold', () => {
       documentBytes: { enumerable: true, get: () => { throw new Error('document bytes were read') } },
       screenshot: { enumerable: true, get: () => { throw new Error('screenshot was read') } },
       reproduction: { enumerable: true, get: () => { throw new Error('reproduction was read') } },
+      documentHash: { enumerable: true, get: () => { throw new Error('document hash was read') } },
+      job: { enumerable: true, get: () => { throw new Error('job was read') } },
+      thumbnail: { enumerable: true, get: () => { throw new Error('thumbnail was read') } },
+      rawError: { enumerable: true, get: () => { throw new Error('raw error was read') } },
+      browser: { enumerable: true, get: () => { throw new Error('browser was read') } },
     })
     const report = createSupportReport(fields)
     expect(report).toContain('Error code: E-INPUT-03')
     expect(report).not.toContain('was read')
+    expect(report).toContain('document hashes, job identifiers')
   })
 
   it.each([

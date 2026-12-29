@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { PDFDocument, PDFName, degrees, rgb } from 'pdf-lib'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -23,7 +23,7 @@ async function cropFixture() {
   return Buffer.from(await pdf.save())
 }
 
-test('rotated and offset source crop previews and downloads the same visible area', async ({ page }) => {
+async function exerciseRotatedCrop(page: Page, waitForSecondPreview: boolean) {
   await page.goto('./')
   await page.getByRole('searchbox').fill('Crop PDF')
   await page.getByRole('link', { name: /Crop PDF/ }).last().click()
@@ -53,12 +53,84 @@ test('rotated and offset source crop previews and downloads the same visible are
   await page.getByLabel('Preview page').selectOption('2')
   await expect(page.getByText(/not selected and stays 65 × 80 pt visible/)).toBeVisible()
   await expect(outline).toHaveCount(0)
+  // Counterfactual control only. Keep the existing quick-apply case unchanged.
+  if (waitForSecondPreview) await expect(page.getByText('Preview ready', { exact: true })).toBeVisible()
 
   const dir = await mkdtemp(join(tmpdir(), 'pdf-crop-'))
   try {
-    await apply.click()
+    // Diagnostic-only instrumentation for this authored synthetic fixture.
+    // Preserve the quick-apply path and the original Download acceptance assertion.
+    // Record bounded phase/click/progress/error-code evidence, never DOM text,
+    // PDF bytes, filenames, screenshots, traces, or external requests.
+    await page.evaluate(() => {
+      const timeline: Array<{ phase: string; preview: string; progress: number | null; errorCode: string | null; applyClicks: number }> = []
+      let applyClicks = 0
+      const collect = () => {
+        const phase = document.querySelector('.state-panel.is-processing') ? 'processing'
+          : document.querySelector('.state-panel.is-result') ? 'result'
+          : document.querySelector('.state-panel.is-error') ? 'failed'
+          : document.querySelector('.state-panel.is-cancelled') ? 'cancelled'
+          : document.querySelector('.state-panel.is-preview') ? 'configure' : 'no-panel'
+        const previewNode = document.querySelector('.crop-preview-frame')?.nextElementSibling
+        const previewText = previewNode?.textContent?.trim()
+        const preview = !previewNode ? 'absent'
+          : previewText === 'Preview ready' ? 'ready'
+          : previewText === 'Rendering preview…' ? 'rendering' : 'unavailable'
+        const rawProgress = document.querySelector('.state-panel.is-processing [role="progressbar"]')?.getAttribute('aria-valuenow')
+        const rawCode = document.querySelector('.state-panel.is-error code')?.textContent?.trim()
+        const snapshot = {
+          phase,
+          preview,
+          progress: rawProgress && /^\d{1,3}$/.test(rawProgress) ? Number(rawProgress) : null,
+          errorCode: rawCode && /^E-[A-Z]+-\d{2}$/.test(rawCode) ? rawCode : null,
+          applyClicks,
+        }
+        if (timeline.length === 0 || JSON.stringify(timeline.at(-1)) !== JSON.stringify(snapshot)) {
+          if (timeline.length < 24) timeline.push(snapshot)
+          else timeline[23] = snapshot
+        }
+      }
+      const onClick = (event: Event) => {
+        const button = event.target instanceof Element ? event.target.closest('button') : null
+        if (button?.textContent?.trim() === 'Crop PDF') { applyClicks++; collect() }
+      }
+      document.addEventListener('click', onClick, true)
+      const observer = new MutationObserver(collect)
+      observer.observe(document.body, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-valuenow'] })
+      collect()
+      const carrier = globalThis as typeof globalThis & {
+        __ptCropSyntheticDiagnostic?: { collect(): unknown; cleanup(): void }
+      }
+      carrier.__ptCropSyntheticDiagnostic = {
+        collect() { collect(); return { applyClicks, timeline } },
+        cleanup() {
+          document.removeEventListener('click', onClick, true)
+          observer.disconnect()
+          delete carrier.__ptCropSyntheticDiagnostic
+        },
+      }
+    })
     const downloadButton = page.getByRole('button', { name: /^Download / })
-    await expect(downloadButton).toBeVisible()
+    try {
+      await apply.click()
+      await expect(downloadButton).toBeVisible()
+    } catch (error) {
+      const diagnostic = await page.evaluate(() => {
+        const carrier = globalThis as typeof globalThis & {
+          __ptCropSyntheticDiagnostic?: { collect(): unknown }
+        }
+        return carrier.__ptCropSyntheticDiagnostic?.collect() ?? { unavailable: true }
+      }).catch(() => ({ unavailable: true }))
+      console.info('PT synthetic crop phase diagnostic:', JSON.stringify(diagnostic))
+      throw error
+    } finally {
+      await page.evaluate(() => {
+        const carrier = globalThis as typeof globalThis & {
+          __ptCropSyntheticDiagnostic?: { cleanup(): void }
+        }
+        carrier.__ptCropSyntheticDiagnostic?.cleanup()
+      }).catch(() => {})
+    }
     // A real click must reach a connected download anchor without leaving
     // temporary links in the workspace. Do not intercept or synthesize downloads.
     await page.evaluate(() => {
@@ -109,6 +181,14 @@ assert marker in output[0].get_text()
   await page.getByRole('button', { name: 'Start over', exact: true }).click()
   await expect(page.locator('.file-row,canvas')).toHaveCount(0)
   await expect(apply).toBeDisabled()
+}
+
+test('rotated and offset source crop previews and downloads the same visible area', async ({ page }) => {
+  await exerciseRotatedCrop(page, false)
+})
+
+test('rotated and offset source crop downloads after the second preview settles (diagnostic control)', async ({ page }) => {
+  await exerciseRotatedCrop(page, true)
 })
 
 test('Crop PDF rejects signed-marked inputs without exposing a result', async ({ page }) => {

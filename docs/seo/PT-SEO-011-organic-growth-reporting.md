@@ -1,6 +1,6 @@
 # PT-SEO-011 — Organic growth reporting and improvement loop
 
-Status (2026-12-23): **updated reporting definition; no verified Search Console account data.** This is a private reporting method and empty template, not an analytics installation, posting campaign, SEO outcome claim or ranking promise.
+Status (2026-12-28): **updated reporting definition; no verified Search Console account data.** This is a private reporting method and empty template, not an analytics installation, posting campaign, SEO outcome claim or ranking promise.
 
 ## Property boundary, migration and measurement
 
@@ -10,11 +10,11 @@ Only Google Search Console aggregated reports after owner verification under [#1
 
 ## Technical baseline versus search baseline
 
-Dated **technical evidence**: GitHub Pages run [51438263555](https://github.com/Akshat4112/pdf-tools/actions/runs/51438263555), source commit `cb98380360c39820d626d203d6d38ee0586b8116`, deployed 2026-12-23 21:12 UTC at the apex. [Exact-build canary](https://github.com/Akshat4112/pdf-tools/actions/runs/51438263555/job/158951783419) matched artifact receipt/sitemap and declared canonicals and [deployed privacy smoke](https://github.com/Akshat4112/pdf-tools/actions/runs/51438263555/job/158951783478) passed. This is a dated check using the release-receipt canary, not a new account crawl or bare-URL health guarantee. Direct credential-free requests from the current review environment timed out. Track bare root availability, route redirects, sitemap and robots separately before interpreting a migration-related trend.
+Dated **technical evidence**: GitHub Pages run [51869526213](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526213), source commit `83628e308f60316338d44ab9a5e3bfe232feded6`, deployed 2026-12-26 00:21 UTC at the apex. [Exact-build canary](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526213/job/160365017729) and [deployed privacy smoke](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526213/job/160365017722) passed. The 2026-12-28 credential-free bare-domain [readback](2026-12-28-domain-readback.json) independently verifies the current release receipt, sitemap, public robots layout and per-route observations. The live readiness cohort is not Google-indexed-page inventory, traffic or actual ranking. See [production verification](../release/PT-BQA-002-production-verification.md) for separate remaining gates.
 
-| Metric / evidence | 2026-12-23 actual state | How to replace the state |
+| Metric / evidence | 2026-12-28 actual state | How to replace the state |
 | --- | --- | --- |
-| Eligible published canonical artifacts | **50** (last deployed receipt); 37 English, 9 German, 4 Spanish pages; **23** implemented English tools, not 50 tools | Exact deployed receipt + sitemap/build checks. Freeze denominator again before each review. |
+| Eligible published canonical artifacts | **50** (exact deployed receipt); 37 English, 9 German, 4 Spanish pages; **23** implemented English tools, not 50 tools | Exact deployed receipt + sitemap/build checks. Freeze denominator again before each review. |
 | Search Console ownership, apex property | **NOT ACCESSED / unverified** | Owner readback exact property scope and state |
 | Sitemap submitted/processed in Search Console | **NOT ACCESSED / unverified** | Exact Sitemaps report URL, status, date, reported discovered count |
 | Indexed eligible pages / Google-selected canonical | **NOT ACCESSED** | Pages/indexing report + prioritized URL Inspection; never use XML availability or declared canonical alone |

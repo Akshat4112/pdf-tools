@@ -56,3 +56,11 @@ jobs:
 
       - name: Firefox and WebKit R2 output matrix — synthetic downloads only
         run: npx playwright test --config playwright.r2-outputs.config.ts
+
+      # Temporary bounded diagnostic; this draft is never a release candidate.
+      # Run both the unchanged quick path and the settled-preview control
+      # five times each, on the same runner, even after an R2 assertion failure.
+      - name: Bounded crop diagnostic (five quick and five settled synthetic repetitions)
+        if: ${{ (success() || failure()) && github.head_ref == 'dot/crop-webkit-diagnostic-20261229' }}
+        timeout-minutes: 10
+        run: npx playwright test --config playwright.r2-outputs.config.ts --project=webkit-desktop-compat --grep 'rotated and offset source crop' --repeat-each=5 --workers=1
