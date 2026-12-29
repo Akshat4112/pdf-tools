@@ -1,0 +1,747 @@
+{
+  "structure": {
+    "qpdf": "qpdf version 12.4.4",
+    "renderer": "PyMuPDF 1.26.6",
+    "generator": "ReportLab 4.4.10",
+    "fixtures": [
+      {
+        "fixture": "single",
+        "pages": 1,
+        "source_sha256": "2585b7f43503048f51611484e8819cfadff1fe5c4b0ba19dc4e32f0342d38984",
+        "ordinary_sha256": "991320e34495fcfd13103e954064141b9b0cc21aae4a2292e8359d5db41e60ac",
+        "linear_sha256": "785948703f1c2f7b22d8130a4917b49bfe16687a0d0a594543256caff62af463",
+        "source_bytes": 1563,
+        "ordinary_bytes": 1365,
+        "linear_bytes": 1877,
+        "qpdf_check_linearization": "no linearization errors",
+        "poppler_optimized": true,
+        "all_pages_geometry_rotation_text_raster_equal": true,
+        "source_unchanged": true
+      },
+      {
+        "fixture": "multi",
+        "pages": 32,
+        "source_sha256": "5cc82904a30fe7ce939c53b112bb3ea218b753b4be2a23c9c71e0058a36da537",
+        "ordinary_sha256": "abefef793c5bfea97c00e5f2256b8ee5c8f6a2a5f0c48642469d1ed8c6afb3bd",
+        "linear_sha256": "86004215243e399ee91fc702bb19d2c37b9233d749e8538f49ad798a0f025942",
+        "source_bytes": 799487,
+        "ordinary_bytes": 641007,
+        "linear_bytes": 641634,
+        "qpdf_check_linearization": "no linearization errors",
+        "poppler_optimized": true,
+        "all_pages_geometry_rotation_text_raster_equal": true,
+        "source_unchanged": true
+      }
+    ]
+  },
+  "range_runs": [
+    {
+      "label": "final-16384-1",
+      "results": [
+        {
+          "kind": "ordinary",
+          "pdfjs": "6.4.299",
+          "fileBytes": 641007,
+          "chunkSize": 16384,
+          "firstPageRenderSha": "eb9b012839e0894e63735bf42eb665ecc683223fc541346ccd76496ef03caaae",
+          "textMatched": true,
+          "serverQueuedBytesThroughPageOneRender": 22511,
+          "transfers": [
+            {
+              "status": 200,
+              "start": 0,
+              "endExclusive": 641007,
+              "bytesWritten": 4096
+            },
+            {
+              "status": 206,
+              "start": 0,
+              "endExclusive": 16384,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 638976,
+              "endExclusive": 641007,
+              "bytesWritten": 2031
+            }
+          ]
+        },
+        {
+          "kind": "linear",
+          "pdfjs": "6.4.299",
+          "fileBytes": 641634,
+          "chunkSize": 16384,
+          "firstPageRenderSha": "eb9b012839e0894e63735bf42eb665ecc683223fc541346ccd76496ef03caaae",
+          "textMatched": true,
+          "serverQueuedBytesThroughPageOneRender": 510562,
+          "transfers": [
+            {
+              "status": 200,
+              "start": 0,
+              "endExclusive": 641634,
+              "bytesWritten": 0
+            },
+            {
+              "status": 206,
+              "start": 0,
+              "endExclusive": 16384,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 638976,
+              "endExclusive": 641634,
+              "bytesWritten": 2658
+            },
+            {
+              "status": 206,
+              "start": 606208,
+              "endExclusive": 622592,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 589824,
+              "endExclusive": 606208,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 573440,
+              "endExclusive": 589824,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 557056,
+              "endExclusive": 573440,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 524288,
+              "endExclusive": 540672,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 507904,
+              "endExclusive": 524288,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 491520,
+              "endExclusive": 507904,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 458752,
+              "endExclusive": 475136,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 442368,
+              "endExclusive": 458752,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 425984,
+              "endExclusive": 442368,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 409600,
+              "endExclusive": 425984,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 376832,
+              "endExclusive": 393216,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 360448,
+              "endExclusive": 376832,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 344064,
+              "endExclusive": 360448,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 327680,
+              "endExclusive": 344064,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 294912,
+              "endExclusive": 311296,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 278528,
+              "endExclusive": 294912,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 262144,
+              "endExclusive": 278528,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 245760,
+              "endExclusive": 262144,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 212992,
+              "endExclusive": 229376,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 196608,
+              "endExclusive": 212992,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 180224,
+              "endExclusive": 196608,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 163840,
+              "endExclusive": 180224,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 131072,
+              "endExclusive": 147456,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 114688,
+              "endExclusive": 131072,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 98304,
+              "endExclusive": 114688,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 81920,
+              "endExclusive": 98304,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 49152,
+              "endExclusive": 65536,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 32768,
+              "endExclusive": 49152,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 16384,
+              "endExclusive": 32768,
+              "bytesWritten": 16384
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "final-16384-2",
+      "results": [
+        {
+          "kind": "ordinary",
+          "pdfjs": "6.4.299",
+          "fileBytes": 641007,
+          "chunkSize": 16384,
+          "firstPageRenderSha": "eb9b012839e0894e63735bf42eb665ecc683223fc541346ccd76496ef03caaae",
+          "textMatched": true,
+          "serverQueuedBytesThroughPageOneRender": 22511,
+          "transfers": [
+            {
+              "status": 200,
+              "start": 0,
+              "endExclusive": 641007,
+              "bytesWritten": 4096
+            },
+            {
+              "status": 206,
+              "start": 0,
+              "endExclusive": 16384,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 638976,
+              "endExclusive": 641007,
+              "bytesWritten": 2031
+            }
+          ]
+        },
+        {
+          "kind": "linear",
+          "pdfjs": "6.4.299",
+          "fileBytes": 641634,
+          "chunkSize": 16384,
+          "firstPageRenderSha": "eb9b012839e0894e63735bf42eb665ecc683223fc541346ccd76496ef03caaae",
+          "textMatched": true,
+          "serverQueuedBytesThroughPageOneRender": 510562,
+          "transfers": [
+            {
+              "status": 200,
+              "start": 0,
+              "endExclusive": 641634,
+              "bytesWritten": 0
+            },
+            {
+              "status": 206,
+              "start": 0,
+              "endExclusive": 16384,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 638976,
+              "endExclusive": 641634,
+              "bytesWritten": 2658
+            },
+            {
+              "status": 206,
+              "start": 606208,
+              "endExclusive": 622592,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 589824,
+              "endExclusive": 606208,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 573440,
+              "endExclusive": 589824,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 557056,
+              "endExclusive": 573440,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 524288,
+              "endExclusive": 540672,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 507904,
+              "endExclusive": 524288,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 491520,
+              "endExclusive": 507904,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 458752,
+              "endExclusive": 475136,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 442368,
+              "endExclusive": 458752,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 425984,
+              "endExclusive": 442368,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 409600,
+              "endExclusive": 425984,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 376832,
+              "endExclusive": 393216,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 360448,
+              "endExclusive": 376832,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 344064,
+              "endExclusive": 360448,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 327680,
+              "endExclusive": 344064,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 294912,
+              "endExclusive": 311296,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 278528,
+              "endExclusive": 294912,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 262144,
+              "endExclusive": 278528,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 245760,
+              "endExclusive": 262144,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 212992,
+              "endExclusive": 229376,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 196608,
+              "endExclusive": 212992,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 180224,
+              "endExclusive": 196608,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 163840,
+              "endExclusive": 180224,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 131072,
+              "endExclusive": 147456,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 114688,
+              "endExclusive": 131072,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 98304,
+              "endExclusive": 114688,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 81920,
+              "endExclusive": 98304,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 49152,
+              "endExclusive": 65536,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 32768,
+              "endExclusive": 49152,
+              "bytesWritten": 16384
+            },
+            {
+              "status": 206,
+              "start": 16384,
+              "endExclusive": 32768,
+              "bytesWritten": 16384
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "final-65536-1",
+      "results": [
+        {
+          "kind": "ordinary",
+          "pdfjs": "6.4.299",
+          "fileBytes": 641007,
+          "chunkSize": 65536,
+          "firstPageRenderSha": "eb9b012839e0894e63735bf42eb665ecc683223fc541346ccd76496ef03caaae",
+          "textMatched": true,
+          "serverQueuedBytesThroughPageOneRender": 120815,
+          "transfers": [
+            {
+              "status": 200,
+              "start": 0,
+              "endExclusive": 641007,
+              "bytesWritten": 4096
+            },
+            {
+              "status": 206,
+              "start": 0,
+              "endExclusive": 65536,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 589824,
+              "endExclusive": 641007,
+              "bytesWritten": 51183
+            }
+          ]
+        },
+        {
+          "kind": "linear",
+          "pdfjs": "6.4.299",
+          "fileBytes": 641634,
+          "chunkSize": 65536,
+          "firstPageRenderSha": "eb9b012839e0894e63735bf42eb665ecc683223fc541346ccd76496ef03caaae",
+          "textMatched": true,
+          "serverQueuedBytesThroughPageOneRender": 641634,
+          "transfers": [
+            {
+              "status": 200,
+              "start": 0,
+              "endExclusive": 641634,
+              "bytesWritten": 0
+            },
+            {
+              "status": 206,
+              "start": 0,
+              "endExclusive": 65536,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 589824,
+              "endExclusive": 641634,
+              "bytesWritten": 51810
+            },
+            {
+              "status": 206,
+              "start": 524288,
+              "endExclusive": 589824,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 458752,
+              "endExclusive": 524288,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 393216,
+              "endExclusive": 458752,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 327680,
+              "endExclusive": 393216,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 262144,
+              "endExclusive": 327680,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 196608,
+              "endExclusive": 262144,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 131072,
+              "endExclusive": 196608,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 65536,
+              "endExclusive": 131072,
+              "bytesWritten": 65536
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "final-65536-2",
+      "results": [
+        {
+          "kind": "ordinary",
+          "pdfjs": "6.4.299",
+          "fileBytes": 641007,
+          "chunkSize": 65536,
+          "firstPageRenderSha": "eb9b012839e0894e63735bf42eb665ecc683223fc541346ccd76496ef03caaae",
+          "textMatched": true,
+          "serverQueuedBytesThroughPageOneRender": 116719,
+          "transfers": [
+            {
+              "status": 200,
+              "start": 0,
+              "endExclusive": 641007,
+              "bytesWritten": 0
+            },
+            {
+              "status": 206,
+              "start": 0,
+              "endExclusive": 65536,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 589824,
+              "endExclusive": 641007,
+              "bytesWritten": 51183
+            }
+          ]
+        },
+        {
+          "kind": "linear",
+          "pdfjs": "6.4.299",
+          "fileBytes": 641634,
+          "chunkSize": 65536,
+          "firstPageRenderSha": "eb9b012839e0894e63735bf42eb665ecc683223fc541346ccd76496ef03caaae",
+          "textMatched": true,
+          "serverQueuedBytesThroughPageOneRender": 641634,
+          "transfers": [
+            {
+              "status": 200,
+              "start": 0,
+              "endExclusive": 641634,
+              "bytesWritten": 0
+            },
+            {
+              "status": 206,
+              "start": 0,
+              "endExclusive": 65536,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 589824,
+              "endExclusive": 641634,
+              "bytesWritten": 51810
+            },
+            {
+              "status": 206,
+              "start": 524288,
+              "endExclusive": 589824,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 458752,
+              "endExclusive": 524288,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 393216,
+              "endExclusive": 458752,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 327680,
+              "endExclusive": 393216,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 262144,
+              "endExclusive": 327680,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 196608,
+              "endExclusive": 262144,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 131072,
+              "endExclusive": 196608,
+              "bytesWritten": 65536
+            },
+            {
+              "status": 206,
+              "start": 65536,
+              "endExclusive": 131072,
+              "bytesWritten": 65536
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -57,7 +57,10 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
       - name: Typecheck and synthetic focused units
+        env:
+          OVERLAY_RECEIPT_DIR: ${{ runner.temp }}/overlay-fixed-fixtures
         run: |
+          mkdir -p "$OVERLAY_RECEIPT_DIR"
           npx tsc -p tsconfig.overlay.json --noEmit
           npx vitest run --config vitest.overlay.config.ts
       - name: Dedicated-domain production excludes overlay candidate
@@ -94,6 +97,8 @@ jobs:
           "$RUNNER_TEMP/overlay-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
           "$RUNNER_TEMP/overlay-reader/bin/python3" -c 'import fitz'
           printf '%s\n' "$RUNNER_TEMP/overlay-reader/bin" >> "$GITHUB_PATH"
+      - name: Independently verify fixed overlapping color regions and opacity
+        run: python3 prototypes/pdf-overlay/verify_overlap.py "$RUNNER_TEMP/overlay-fixed-fixtures"
       - name: Gated synthetic preview, download and independent readback
         run: npx playwright test --config playwright.overlay.config.ts --max-failures=1
       # No document artifacts, screenshots, traces, or uploads. No deploy job.

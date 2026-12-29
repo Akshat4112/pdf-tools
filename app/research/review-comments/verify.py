@@ -6,7 +6,9 @@ import pymupdf as pdf
 assert pdf.VersionBind == "1.28.0", "Use the pinned independent reader for this probe"
 
 payload = json.load(sys.stdin)
-assert set(payload) == {'original', 'reviewed', 'removed'}
+assert set(payload) == {'original', 'reviewed', 'removed', 'state'}
+state = payload.pop('state')
+assert state in ('Accepted', 'Rejected')
 assert all(len(value) < 100_000 for value in payload.values())
 
 def check_note(doc, a, ident, contents, target, state=None):
@@ -35,7 +37,7 @@ with pdf.open(stream=base64.b64decode(payload['original']), filetype='pdf') as s
     assert len(notes) == 3 and len(others) == 1
     check_note(reviewed, notes[0], 'review-root', 'Please review – Grüße', 0)
     check_note(reviewed, notes[1], 'review-reply', 'Reviewed the synthetic fixture', notes[0].xref)
-    check_note(reviewed, notes[2], 'review-state', 'Accepted in this probe', notes[0].xref, 'Accepted')
+    check_note(reviewed, notes[2], 'review-state', state + ' in this probe', notes[0].xref, state)
     check_note(reviewed, others[0], 'review-other', 'Separate note stays', 0)
     assert first.get_pixmap().samples != src[0].get_pixmap().samples
     assert not list(removed[0].annots()) and removed[0].get_pixmap().samples == src[0].get_pixmap().samples

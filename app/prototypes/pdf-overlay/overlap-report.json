@@ -1,0 +1,189 @@
+{
+  "pymupdf": "1.26.6",
+  "scope": "four exact fixture pages; top-left full fit and opacity on simple overlap only",
+  "variants": {
+    "0.05": {
+      "pages": [
+        {
+          "dimensions_pt": [
+            260,
+            180
+          ],
+          "max_channel_error": 2,
+          "raster_sha256": "ae483cf93f2db9d289bd112a2140f82a3d84694dcad5cfacbe2c38eb82fbd859",
+          "stable_pixel_counts": {
+            "background": 41832,
+            "base_only": 232,
+            "overlap": 504,
+            "overlay_only": 2696
+          }
+        },
+        {
+          "dimensions_pt": [
+            180,
+            260
+          ],
+          "max_channel_error": 2,
+          "raster_sha256": "719622fec9cfec8e1502592f11d91665b4a913c6a2fd3369dc8c865337f95f73",
+          "stable_pixel_counts": {
+            "background": 41832,
+            "base_only": 232,
+            "overlap": 504,
+            "overlay_only": 2696
+          }
+        },
+        {
+          "dimensions_pt": [
+            260,
+            180
+          ],
+          "max_channel_error": 2,
+          "raster_sha256": "c7511d90c4b63c47a2a8c00944ff4e2abd8c1f25b71569a96d26b8904fe89680",
+          "stable_pixel_counts": {
+            "background": 41624,
+            "base_only": 408,
+            "overlap": 360,
+            "overlay_only": 2872
+          }
+        },
+        {
+          "dimensions_pt": [
+            180,
+            260
+          ],
+          "max_channel_error": 2,
+          "raster_sha256": "9efbb01a5aa47286e4f224eca3e260d1e93d37bef0ae3f7fa398d15f5ddf12b0",
+          "stable_pixel_counts": {
+            "background": 41624,
+            "base_only": 408,
+            "overlap": 360,
+            "overlay_only": 2872
+          }
+        }
+      ],
+      "pdf_sha256": "b81fd6ad9760b94b289d830dffd4834f1c90750fc9d166dc7ea781356dc43d13"
+    },
+    "0.5": {
+      "pages": [
+        {
+          "dimensions_pt": [
+            260,
+            180
+          ],
+          "max_channel_error": 2,
+          "raster_sha256": "9b3065a2e68326e65c21139983aa202778a6290acfedb6a5cd36c4c77862a3b4",
+          "stable_pixel_counts": {
+            "background": 41832,
+            "base_only": 232,
+            "overlap": 504,
+            "overlay_only": 2696
+          }
+        },
+        {
+          "dimensions_pt": [
+            180,
+            260
+          ],
+          "max_channel_error": 2,
+          "raster_sha256": "7c8e677d2ed13717508de20f631e523f318249039db52bcff809bf2a10661501",
+          "stable_pixel_counts": {
+            "background": 41832,
+            "base_only": 232,
+            "overlap": 504,
+            "overlay_only": 2696
+          }
+        },
+        {
+          "dimensions_pt": [
+            260,
+            180
+          ],
+          "max_channel_error": 2,
+          "raster_sha256": "1ec336e801e265bfc029ae38a6bdc1593b948280a7b39c35a78da6eabae986bc",
+          "stable_pixel_counts": {
+            "background": 41624,
+            "base_only": 408,
+            "overlap": 360,
+            "overlay_only": 2872
+          }
+        },
+        {
+          "dimensions_pt": [
+            180,
+            260
+          ],
+          "max_channel_error": 2,
+          "raster_sha256": "6f7c03ba032bedf70aa653440a486e3893a840428470ecd82ef5c2bfa3c643b5",
+          "stable_pixel_counts": {
+            "background": 41624,
+            "base_only": 408,
+            "overlap": 360,
+            "overlay_only": 2872
+          }
+        }
+      ],
+      "pdf_sha256": "b4f0999327a7588962130c15d11b9331b3296641f9b0af366a7b480d32a386eb"
+    },
+    "1": {
+      "pages": [
+        {
+          "dimensions_pt": [
+            260,
+            180
+          ],
+          "max_channel_error": 0,
+          "raster_sha256": "034ffd8cd76fc8b353a951b0001447c32ff7d34d8d7724c040f492597f6b1286",
+          "stable_pixel_counts": {
+            "background": 41832,
+            "base_only": 232,
+            "overlap": 504,
+            "overlay_only": 2696
+          }
+        },
+        {
+          "dimensions_pt": [
+            180,
+            260
+          ],
+          "max_channel_error": 0,
+          "raster_sha256": "678736f1d902d7fe78a152b57d36f07ff896ae41dfaf5e6e77b21d2a11f2737e",
+          "stable_pixel_counts": {
+            "background": 41832,
+            "base_only": 232,
+            "overlap": 504,
+            "overlay_only": 2696
+          }
+        },
+        {
+          "dimensions_pt": [
+            260,
+            180
+          ],
+          "max_channel_error": 0,
+          "raster_sha256": "a1d7a32a772f3237a236563d9434c0bc4f6f8c975ec696b7146505b40b29c53c",
+          "stable_pixel_counts": {
+            "background": 41624,
+            "base_only": 408,
+            "overlap": 360,
+            "overlay_only": 2872
+          }
+        },
+        {
+          "dimensions_pt": [
+            180,
+            260
+          ],
+          "max_channel_error": 0,
+          "raster_sha256": "a479c2b75228a991d71e9faab9653cbd8213860f2201985fa43eebae6b32b01a",
+          "stable_pixel_counts": {
+            "background": 41624,
+            "base_only": 408,
+            "overlap": 360,
+            "overlay_only": 2872
+          }
+        }
+      ],
+      "pdf_sha256": "9783d5850ff73ef399d52f4b4203c2102801581ed1b5e7ff273134d3f46f1180"
+    }
+  }
+}
