@@ -33,8 +33,12 @@ async function inspect(page:Page,bytes:Buffer) {
     try { for(let i=1;i<=doc.numPages;i++) {
       const source=await doc.getPage(i),base=source.getViewport({scale:1}),viewport=source.getViewport({scale:Math.min(600/base.width,800/base.height)})
       const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height)
-      await source.render({canvas,canvasContext:canvas.getContext('2d'),viewport,background:'#ffffff'}).promise
-      const text=(await source.getTextContent()).items.filter((item:{str?:string})=>item.str).map((item:{str:string})=>item.str)
+      // Match the preview context so the comparison checks rendering, not canvas backend differences.
+      await source.render({canvas,canvasContext:canvas.getContext('2d',{willReadFrequently:true}),viewport,background:'#ffffff'}).promise
+      const reader=source.streamTextContent().getReader(),text:string[]=[]
+      try { for(;;) { const result=await reader.read();if(result.done)break;
+        for(const item of result.value.items)if(item.str)text.push(item.str)
+      }} finally {reader.releaseLock()}
       results.push({text,rotation:source.rotate,width:base.width,height:base.height,image:canvas.toDataURL()});source.cleanup()
     } return results } finally {await task.destroy()}
   },Array.from(bytes)) as Promise<Array<{text:string[];rotation:number;width:number;height:number;image:string}>>
