@@ -1,0 +1,36 @@
+{
+  "engine": "official native qpdf 12.4.4",
+  "reader": "PyMuPDF 1.26.6",
+  "scope": "self-authored synthetic reference only",
+  "pages": 2,
+  "source_sha256": "6405cf0af15dc5282427ecee56c7ab48872b46a0875e6e90f64460654ebec387",
+  "protected_sha256": "e3c9db20882be30bffee7adcd8212033f99ef79a0e5a7cc797fe0a3e1e07b915",
+  "authorized_copy_sha256": "0a4c12971d090e24e7314387669ee767ef7b7c9d7d9cc43f113fc1ac96c82b20",
+  "checks": {
+    "aes256_revision6": true,
+    "user_readback": true,
+    "owner_readback": true,
+    "wrong_refused": true,
+    "absent_refused": true,
+    "selected_permissions_reported": true,
+    "authorized_copy_unencrypted": true,
+    "independent_page_geometry_text_raster_equal": true,
+    "source_unchanged": true,
+    "password_not_in_pdf_literal_bytes": true,
+    "diagnostics_containing_runtime_credential": [
+      "inspection of encryption"
+    ],
+    "raw_diagnostics_not_printed_or_persisted": true
+  },
+  "limits": {
+    "source_output_bytes": 65536,
+    "pages": 2
+  },
+  "not_verified": [
+    "browser/WASM engine",
+    "browser password controls or storage/network lifecycle",
+    "process memory or OS-level credential isolation",
+    "physical devices",
+    "arbitrary input or signature handling"
+  ]
+}
