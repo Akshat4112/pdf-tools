@@ -1,0 +1,27 @@
+name: Reviewed table export prototype
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/reviewed-table-export.yml'
+      - 'app/spike/pt-conv-004/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/reviewed-table-export.yml'
+      - 'app/spike/pt-conv-004/**'
+
+permissions:
+  contents: read
+
+jobs:
+  reviewed-export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Review gate, literal formats and independent byte readback
+        run: node --test app/spike/pt-conv-004/*.test.mjs

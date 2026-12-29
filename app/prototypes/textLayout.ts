@@ -21,12 +21,16 @@ export function unsupportedGlyph(text: string, coverage: ReadonlySet<number>): s
 }
 
 export function* wrapMeasuredLine(line: string, maxWidth: number, advance: (char: string) => number, tooWide: () => Error) {
+  if (!Number.isFinite(maxWidth) || maxWidth <= 0) throw tooWide()
   if (!line) { yield ''; return }
   // Prefer ASCII space boundaries; never discard a source character.
   for (let from = 0; from < line.length;) {
     let end = from, lastSpace = from, used = 0
     while (end < line.length) {
-      const next = used + advance(line[end])
+      const width = advance(line[end])
+      if (!Number.isFinite(width) || width < 0) throw tooWide()
+      const next = used + width
+      if (!Number.isFinite(next)) throw tooWide()
       if (next > maxWidth) break
       used = next
       end++
