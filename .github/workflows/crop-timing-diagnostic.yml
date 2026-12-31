@@ -1,4 +1,4 @@
-name: Diagnostic only — bounded WebKit Crop timing
+name: Diagnostic only — ordered Crop failure isolation
 
 # DO NOT MERGE. This job never deploys. It exists solely for the isolated
 # synthetic diagnostic PR. Original 15s assertion, outputs and retries unchanged.
@@ -20,7 +20,7 @@ jobs:
   bounded-crop-probe:
     if: github.head_ref == 'diagnostics/webkit-crop-click-state-20261231'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 14
     container:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
     env:
@@ -38,6 +38,9 @@ jobs:
       - run: npm ci
       - name: Build exact commit
         run: npm run build
+      - name: Same ordered compatibility smoke prelude — no instrumentation
+        id: smoke
+        run: npx playwright test --config playwright.compat.config.ts --max-failures=1 --retries=0
       - name: Install independent PDF reader
         id: setup
         run: |
@@ -48,10 +51,12 @@ jobs:
           "$RUNNER_TEMP/r2-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
           "$RUNNER_TEMP/r2-pdf-reader/bin/python3" -c 'import pymupdf'
           printf '%s\n' "$RUNNER_TEMP/r2-pdf-reader/bin" >> "$GITHUB_PATH"
-      - name: Synthetic baseline (five original quick-apply attempts; no retries)
-        run: npx playwright test --config playwright.r2-outputs.config.ts --project webkit-desktop-compat --grep 'rotated and offset source crop previews and downloads the same visible area' --repeat-each=5 --retries=0
-      - name: Synthetic pre-navigation probe (five attempts; no retries)
-        if: ${{ always() && steps.setup.outcome == 'success' }}
+      - name: Full ordered R2 matrix with event and phase observation (1 of 2; no retries)
         env:
           CROP_QA_DIAGNOSTIC: '1'
-        run: npx playwright test --config playwright.r2-outputs.config.ts --project webkit-desktop-compat --grep 'rotated and offset source crop previews and downloads the same visible area' --repeat-each=5 --retries=0
+        run: npx playwright test --config playwright.r2-outputs.config.ts --retries=0
+      - name: Full ordered R2 matrix with event and phase observation (2 of 2; no retries)
+        if: ${{ always() && steps.smoke.outcome == 'success' && steps.setup.outcome == 'success' }}
+        env:
+          CROP_QA_DIAGNOSTIC: '1'
+        run: npx playwright test --config playwright.r2-outputs.config.ts --retries=0
