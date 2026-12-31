@@ -1,0 +1,46 @@
+name: synthetic repair reference probe
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/architecture/probes/pdf_repair_fixture.py'
+      - '.github/workflows/pdf-repair-fixture.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'docs/architecture/probes/pdf_repair_fixture.py'
+      - '.github/workflows/pdf-repair-fixture.yml'
+permissions:
+  contents: read
+jobs:
+  local-synthetic-reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install native validators and isolated reference
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-venv
+          python3 -m venv "$RUNNER_TEMP/repair-venv"
+          "$RUNNER_TEMP/repair-venv/bin/python" -m pip install --only-binary=:all: --no-deps pypdf==6.21.4
+          qpdf --version
+          pdfinfo -v
+      - name: Actual synthetic repair, independent syntax and render, exclusive copies
+        run: |
+          PY="$RUNNER_TEMP/repair-venv/bin/python"
+          PROBE=docs/architecture/probes/pdf_repair_fixture.py
+          OUT="$RUNNER_TEMP/synthetic-repair-copies"
+          "$PY" -B "$PROBE" --require-qpdf --new-output-dir "$OUT"
+          test "$(find "$OUT" -maxdepth 1 -type f | wc -l)" -eq 2
+          qpdf --check "$OUT/bad-startxref.recovered.pdf"
+          qpdf --check "$OUT/bad-object-offset.recovered.pdf"
+          BEFORE="$(sha256sum "$OUT"/*.pdf)"
+          if "$PY" -B "$PROBE" --require-qpdf --new-output-dir "$OUT"; then
+            echo 'Existing output directory was accepted' >&2
+            exit 1
+          fi
+          test "$BEFORE" = "$(sha256sum "$OUT"/*.pdf)"
+      # No document artifacts, downloads, uploads or deployment.
