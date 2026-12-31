@@ -5,6 +5,92 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+// Diagnostic-only: opt-in in the bounded workflow. The baseline uses the
+// existing test without any browser hook. Do not merge this instrumentation.
+const captureCropTiming = process.env.CROP_QA_DIAGNOSTIC === '1'
+
+type CropProbe = {
+  armed: boolean
+  pointerdown: boolean
+  pointerup: boolean
+  click: boolean
+  trustedClick: boolean
+  previewAtPointerdown: 'ready' | 'rendering' | 'other'
+  previewAtClick: 'ready' | 'rendering' | 'other'
+}
+type CropProbeWindow = Window & { __cropQaProbe?: CropProbe }
+
+async function installCropProbe(page: import('@playwright/test').Page) {
+  // Install before navigation (not between selecting page 2 and Apply).
+  // Only booleans and allowlisted state are collected on this synthetic fixture.
+  await page.addInitScript(() => {
+    const probe: CropProbe = {
+      armed: false,
+      pointerdown: false,
+      pointerup: false,
+      click: false,
+      trustedClick: false,
+      previewAtPointerdown: 'other',
+      previewAtClick: 'other',
+    }
+    ;(window as CropProbeWindow).__cropQaProbe = probe
+    const previewState = (): CropProbe['previewAtClick'] => {
+      const status = Array.from(document.querySelectorAll('section[aria-label="Crop preview"] p[role="status"]'))
+      if (status.some(node => node.textContent === 'Preview ready')) return 'ready'
+      if (status.some(node => node.textContent === 'Rendering preview…')) return 'rendering'
+      return 'other'
+    }
+    document.addEventListener('change', event => {
+      const select = event.target
+      if (select instanceof HTMLSelectElement && select.value === '2' &&
+          select.closest('label')?.textContent?.trim().startsWith('Preview page')) {
+        probe.armed = true
+      }
+    }, { capture: true })
+    for (const kind of ['pointerdown', 'pointerup', 'click'] as const) {
+      document.addEventListener(kind, event => {
+        if (!probe.armed || !(event.target instanceof Element)) return
+        const button = event.target.closest('button')
+        if (button?.textContent?.trim() !== 'Crop PDF' || !button.closest('.state-panel.is-preview')) return
+        probe[kind] = true
+        if (kind === 'pointerdown') probe.previewAtPointerdown = previewState()
+        if (kind === 'click') {
+          probe.trustedClick = event.isTrusted
+          probe.previewAtClick = previewState()
+        }
+      }, { capture: true })
+    }
+  })
+}
+
+async function emitCropProbe(page: import('@playwright/test').Page, outcome: 'passed' | 'failed') {
+  try {
+    const evidence = await page.evaluate(() => {
+      const panel = document.querySelector('.state-panel')
+      const phase = panel?.classList.contains('is-preview') ? 'configure' :
+        panel?.classList.contains('is-processing') ? 'processing' :
+        panel?.classList.contains('is-result') ? 'result' :
+        panel?.classList.contains('is-error') ? 'failed' :
+        panel?.classList.contains('is-cancelled') ? 'cancelled' : 'other'
+      const rawProgress = panel?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')
+      const value = rawProgress == null ? NaN : Number(rawProgress)
+      const progress = Number.isFinite(value) && value >= 0 && value <= 100 ? value : null
+      const code = panel?.querySelector('.error-details code')?.textContent ?? ''
+      return {
+        events: (window as CropProbeWindow).__cropQaProbe ?? null,
+        phase,
+        progress,
+        errorCode: /^E-[A-Z]+-\d{2}$/.test(code) ? code : null,
+        downloadPresent: Boolean(panel?.querySelector('button.btn-download')),
+      }
+    })
+    console.log('CROP_QA_DIAGNOSTIC ' + JSON.stringify({ outcome, ...evidence }))
+  } catch {
+    // Diagnostic failure must not replace the real assertion failure.
+    console.log('CROP_QA_DIAGNOSTIC ' + JSON.stringify({ outcome, unavailable: true }))
+  }
+}
+
 async function cropFixture() {
   const pdf = await PDFDocument.create()
   const rotated = pdf.addPage([280, 330])
@@ -24,6 +110,7 @@ async function cropFixture() {
 }
 
 test('rotated and offset source crop previews and downloads the same visible area', async ({ page }) => {
+  if (captureCropTiming) await installCropProbe(page)
   await page.goto('./')
   await page.getByRole('searchbox').fill('Crop PDF')
   await page.getByRole('link', { name: /Crop PDF/ }).last().click()
@@ -105,10 +192,14 @@ assert output[0].read_contents() == original[0].read_contents()
 output[0].set_cropbox(original[0].cropbox)
 assert marker in output[0].get_text()
 `, join(dir, 'source.pdf'), join(dir, 'out.pdf')], { stdio: 'pipe' })
+  } catch (error) {
+    if (captureCropTiming) await emitCropProbe(page, 'failed')
+    throw error
   } finally { await rm(dir, { recursive: true, force: true }) }
   await page.getByRole('button', { name: 'Start over', exact: true }).click()
   await expect(page.locator('.file-row,canvas')).toHaveCount(0)
   await expect(apply).toBeDisabled()
+  if (captureCropTiming) await emitCropProbe(page, 'passed')
 })
 
 test('Crop PDF rejects signed-marked inputs without exposing a result', async ({ page }) => {

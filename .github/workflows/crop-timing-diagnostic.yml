@@ -1,0 +1,57 @@
+name: Diagnostic only — bounded WebKit Crop timing
+
+# DO NOT MERGE. This job never deploys. It exists solely for the isolated
+# synthetic diagnostic PR. Original 15s assertion, outputs and retries unchanged.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/crop-timing-diagnostic.yml'
+      - 'app/e2e/cropPdf.spec.ts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crop-timing-diagnostic-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bounded-crop-probe:
+    if: github.head_ref == 'diagnostics/webkit-crop-click-state-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Build exact commit
+        run: npm run build
+      - name: Install independent PDF reader
+        id: setup
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates python3-venv
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/r2-pdf-reader"
+          "$RUNNER_TEMP/r2-pdf-reader/bin/python3" -c 'import ssl'
+          "$RUNNER_TEMP/r2-pdf-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          "$RUNNER_TEMP/r2-pdf-reader/bin/python3" -c 'import pymupdf'
+          printf '%s\n' "$RUNNER_TEMP/r2-pdf-reader/bin" >> "$GITHUB_PATH"
+      - name: Synthetic baseline (five original quick-apply attempts; no retries)
+        run: npx playwright test --config playwright.r2-outputs.config.ts --project webkit-desktop-compat --grep 'rotated and offset source crop previews and downloads the same visible area' --repeat-each=5 --retries=0
+      - name: Synthetic pre-navigation probe (five attempts; no retries)
+        if: ${{ always() && steps.setup.outcome == 'success' }}
+        env:
+          CROP_QA_DIAGNOSTIC: '1'
+        run: npx playwright test --config playwright.r2-outputs.config.ts --project webkit-desktop-compat --grep 'rotated and offset source crop previews and downloads the same visible area' --repeat-each=5 --retries=0
