@@ -93,3 +93,91 @@ test('refuse an orphan parsed signature and ambiguous indirect stream Length bef
     await expect(page.getByRole('alert')).toContainText(/requires a readable unsigned static PDF|digital signature indicator|cannot be safely rewritten/);await expect(page.getByRole('button',{name:'Create verified editable copy'})).toHaveCount(0)
   }
 })
+
+const READER_ROUND_TRIP=String.raw`
+import pymupdf as p,sys
+source,authored=p.open(sys.argv[1]),p.open(sys.argv[2])
+assert len(source)==len(authored)==4
+rotations=(0,90,180,270)
+original_appearances=[]
+def inside_samples(page,rect):
+    return page.get_pixmap(clip=rect+(4,4,-4,-4)).samples
+def outside_fields_unchanged(left,right,rects):
+    a,b=left.get_pixmap(),right.get_pixmap()
+    assert (a.width,a.height,a.n)==(b.width,b.height,b.n)
+    aa,bb=a.samples,b.samples
+    for y in range(a.height):
+        for x in range(a.width):
+            if any(r.x0-2<=x<=r.x1+2 and r.y0-2<=y<=r.y1+2 for r in rects): continue
+            j=(y*a.width+x)*a.n
+            assert aa[j:j+a.n]==bb[j:j+a.n],(left.number,x,y)
+for i,rotation in enumerate(rotations):
+    page=authored[i]
+    assert source[i].rect==page.rect and source[i].rotation==page.rotation==rotation
+    assert source[i].cropbox==page.cropbox
+    widgets=list(page.widgets())
+    assert [w.field_name for w in widgets]==['Text'+str(rotation),'Check'+str(rotation)]
+    assert [w.field_type for w in widgets]==[p.PDF_WIDGET_TYPE_TEXT,p.PDF_WIDGET_TYPE_CHECKBOX]
+    text,check=widgets
+    assert text.field_label=='Text'+str(rotation)+' label'
+    assert check.field_label=='Check'+str(rotation)+' label'
+    assert bool(text.field_flags&2)==(i%2==0)
+    assert bool(check.field_flags&2)==(i%2!=0)
+    assert (text.field_value or '')==('' if i==3 else 'Before')
+    assert check.field_value==('Yes' if i%2==0 else 'Off')
+    rects=[w.rect*page.rotation_matrix for w in widgets]
+    assert rects==[p.Rect(40,40,160,64),p.Rect(40,90,64,114)],(rotation,rects)
+    outside_fields_unchanged(source[i],page,rects)
+    before_text=inside_samples(page,rects[0])
+    before_check=inside_samples(page,rects[1])
+    original_appearances.append((before_text,before_check))
+    assert (min(before_text)<100)==(i!=3)
+    assert (min(before_check)<100)==(i%2==0)
+    text.field_value='After'
+    text.update()
+    check.field_value='Yes' if i%2 else 'Off'
+    check.update()
+authored.save(sys.argv[3])
+filled=p.open(sys.argv[3])
+assert len(filled)==4
+for i,rotation in enumerate(rotations):
+    page=filled[i]
+    assert page.rect==source[i].rect and page.cropbox==source[i].cropbox and page.rotation==rotation
+    widgets=list(page.widgets())
+    assert [w.field_name for w in widgets]==['Text'+str(rotation),'Check'+str(rotation)]
+    assert [w.field_value for w in widgets]==['After','Yes' if i%2 else 'Off'],(rotation,[w.field_value for w in widgets])
+    rects=[w.rect*page.rotation_matrix for w in widgets]
+    assert rects==[p.Rect(40,40,160,64),p.Rect(40,90,64,114)]
+    assert all(filled.xref_get_key(w.xref,'AP/N')[0]!='null' for w in widgets)
+    after_text,after_check=(inside_samples(page,r) for r in rects)
+    assert min(after_text)<100
+    assert (min(after_check)<100)==(i%2!=0)
+    assert after_text!=original_appearances[i][0] and after_check!=original_appearances[i][1],rotation
+    outside_fields_unchanged(source[i],page,rects)
+`
+
+test('independent reader edits both supported fields on every cropped rotation, saves and reopens without changing untouched pixels',async({page})=>{
+  test.setTimeout(90_000)
+  const source=await fixture(),original=Buffer.from(source)
+  await page.goto('fill-forms/')
+  await page.getByRole('button',{name:'Create fillable fields on a static PDF',exact:true}).click()
+  await page.getByLabel('Choose a static PDF').setInputFiles({name:'round-trip.pdf',mimeType:'application/pdf',buffer:source})
+  await expect(page.getByText('Source ready. Enter a field and choose its position.')).toBeVisible()
+  for(const [i,rotation] of [0,90,180,270].entries()){
+    await add(page,{name:`Text${rotation}`,page:i+1,value:i===3?'':'Before',required:i%2===0,y:40})
+    await add(page,{name:`Check${rotation}`,page:i+1,kind:'checkbox',value:i%2===0,required:i%2!==0,y:90})
+  }
+  await page.getByRole('button',{name:'Create verified editable copy'}).click()
+  await expect(page.getByText('Verified editable PDF copy ready.',{exact:true})).toBeVisible()
+  const downloadButton=page.getByRole('button',{name:'Download editable PDF copy'})
+  await expect(downloadButton).toBeEnabled()
+  const [download]=await Promise.all([page.waitForEvent('download'),downloadButton.click()])
+  expect(download.suggestedFilename()).toBe('round-trip-fillable.pdf');expect(source).toEqual(original)
+  const dir=await mkdtemp(join(tmpdir(),'authoring-reader-roundtrip-'))
+  try{
+    const before=join(dir,'source.pdf'),out=join(dir,'authored.pdf'),filled=join(dir,'filled.pdf')
+    await writeFile(before,source);await download.saveAs(out)
+    // Separate independent parser/edit/render from the app's pdf-lib/PDF.js path.
+    execFileSync('python3',['-c',READER_ROUND_TRIP,before,out,filled],{stdio:'pipe'})
+  }finally{await rm(dir,{recursive:true,force:true})}
+})

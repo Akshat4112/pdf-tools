@@ -1,0 +1,133 @@
+{
+  "fixtures": {
+    "explicit_crop": {
+      "boxes": {
+        "/ArtBox": {
+          "origin": "absent; default shown",
+          "pt": [
+            10.0,
+            20.0,
+            600.0,
+            770.0
+          ]
+        },
+        "/BleedBox": {
+          "origin": "absent; default shown",
+          "pt": [
+            10.0,
+            20.0,
+            600.0,
+            770.0
+          ]
+        },
+        "/CropBox": {
+          "origin": "explicit",
+          "pt": [
+            10.0,
+            20.0,
+            600.0,
+            770.0
+          ]
+        },
+        "/MediaBox": {
+          "origin": "inherited",
+          "pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        "/TrimBox": {
+          "origin": "absent; default shown",
+          "pt": [
+            10.0,
+            20.0,
+            600.0,
+            770.0
+          ]
+        }
+      },
+      "conformance": "Not evaluated",
+      "declared_color_resources": [
+        "/UnusedPrintColor: /DeviceCMYK"
+      ],
+      "flattened_crop_membership": true,
+      "flattened_media_membership": true,
+      "independent_raster_sha256": "03b44181884573fcd8f627edf969efae4dffabeef43b27c35f0c7576ae8d8d02",
+      "independent_raw_and_effective_boxes": true,
+      "intent": "absent",
+      "observed_fixed_paint": [
+        "/DeviceRGB"
+      ],
+      "source_sha256": "f33214686ca4d5a79cdfb070d56a87f5b2b8f10739e2da965d0835e125150e09",
+      "unchanged": true
+    },
+    "inherited_crop": {
+      "boxes": {
+        "/ArtBox": {
+          "origin": "absent; default shown",
+          "pt": [
+            20.0,
+            30.0,
+            580.0,
+            760.0
+          ]
+        },
+        "/BleedBox": {
+          "origin": "absent; default shown",
+          "pt": [
+            20.0,
+            30.0,
+            580.0,
+            760.0
+          ]
+        },
+        "/CropBox": {
+          "origin": "inherited",
+          "pt": [
+            20.0,
+            30.0,
+            580.0,
+            760.0
+          ]
+        },
+        "/MediaBox": {
+          "origin": "inherited",
+          "pt": [
+            0.0,
+            0.0,
+            612.0,
+            792.0
+          ]
+        },
+        "/TrimBox": {
+          "origin": "explicit",
+          "pt": [
+            30.0,
+            40.0,
+            570.0,
+            750.0
+          ]
+        }
+      },
+      "conformance": "Not evaluated",
+      "declared_color_resources": [
+        "/UnusedPrintColor: /DeviceCMYK"
+      ],
+      "flattened_crop_membership": true,
+      "flattened_media_membership": true,
+      "independent_raster_sha256": "de60fe5deeaf21dc265da0c6de8cf1e27df37b527947c12a5ca990d709d8f26d",
+      "independent_raw_and_effective_boxes": true,
+      "intent": "declared PDF/X intent; embedded ICC absent",
+      "observed_fixed_paint": [
+        "/DeviceRGB"
+      ],
+      "source_sha256": "93b7d54db0531ae792bfdd98edad31dbc6ac559d70db5f23e0c610cd2b09e733",
+      "unchanged": true
+    }
+  },
+  "pymupdf": "1.26.6",
+  "pypdf": "6.21.4",
+  "scope": "Two fixed read-only examples; no PDF/X certification or color conversion"
+}

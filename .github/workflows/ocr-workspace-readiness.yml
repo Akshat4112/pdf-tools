@@ -1,0 +1,29 @@
+name: Synthetic OCR workspace readiness contract
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'spike/pt-adv-004/**'
+      - '.github/workflows/ocr-workspace-readiness.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'spike/pt-adv-004/**'
+      - '.github/workflows/ocr-workspace-readiness.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ocr-workspace-readiness-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+      - name: Synthetic typed lifecycle and receipt-bound readiness checks
+        run: node --test spike/pt-adv-004/workspace-readiness.test.mjs
+      # No model installs, document processing, artifacts or app deployment.

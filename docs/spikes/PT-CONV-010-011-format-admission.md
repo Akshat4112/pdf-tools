@@ -43,4 +43,4 @@ The #217/#218 evaluation deliverables are the bounded feasibility prototypes, ex
 
 ## HWP and Pages shipping-gate follow-up
 
-The separate [HWP/HWPX and Apple Pages deferral evidence](PT-CONV-019-022-hwp-pages-deferral.md) reviews the current dependency/route inventory and upstream format/version and candidate limits. It proposes zero approved versions and no runtime or route change for #225/#232; the historical #217/#218 evaluation closure does not grant shipping approval.
+The separate [HWP/HWPX and Apple Pages deferral evidence](PT-CONV-019-022-hwp-pages-deferral.md) distinguishes historical upstream research from a December 31 current-main dependency/route readback, format/version identity and candidate limitations. It proposes zero approved versions and no runtime or route change for #225/#232; the historical #217/#218 evaluation closure does not grant shipping approval. The independent #171/#204/#220/#221 gates remain open.
