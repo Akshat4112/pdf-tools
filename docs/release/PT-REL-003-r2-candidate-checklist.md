@@ -2,6 +2,10 @@
 
 This change prepares the supported slice. A pull request or green staging build is not a release. Do not mark the release complete until the deployed artifact is verified.
 
+## Current evidence
+
+See the [2026-12-28 release gate refresh](PT-REL-003-r2-current-evidence.md) for the exact deployed artifact, verified route hashes, warning/output boundaries and remaining sign-off. Historical rollback information below is not the latest target.
+
 ## One-command local verification
 
 From a clean committed candidate with the locked app dependencies, Chromium, qpdf and PyMuPDF installed, run `bash scripts/verify-r2-candidate.sh`. Record the commit and artifact receipt SHA-256 from the output. The command builds the candidate, runs its exact-artifact canary and executes focused desktop/mobile-emulated Chromium flows and independent readback. It does not publish to Pages or substitute for production or native-device tests.
