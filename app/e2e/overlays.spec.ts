@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
 import { PDFDocument, PDFName, PDFNumber, PDFString, StandardFonts, degrees } from 'pdf-lib'
 
 async function sourcePdf() {
@@ -33,20 +34,46 @@ async function inspect(page:Page,bytes:Buffer) {
     try { for(let i=1;i<=doc.numPages;i++) {
       const source=await doc.getPage(i),base=source.getViewport({scale:1}),viewport=source.getViewport({scale:Math.min(600/base.width,800/base.height)})
       const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height)
-      await source.render({canvas,canvasContext:canvas.getContext('2d'),viewport,background:'#ffffff'}).promise
-      const text=(await source.getTextContent()).items.filter((item:{str?:string})=>item.str).map((item:{str:string})=>item.str)
+      // Match the preview context so the comparison checks rendering, not canvas backend differences.
+      await source.render({canvas,canvasContext:canvas.getContext('2d',{willReadFrequently:true}),viewport,background:'#ffffff'}).promise
+      const reader=source.streamTextContent().getReader(),text:string[]=[]
+      try { for(;;) { const result=await reader.read();if(result.done)break;
+        for(const item of result.value.items)if(item.str)text.push(item.str)
+      }} finally {reader.releaseLock()}
       results.push({text,rotation:source.rotate,width:base.width,height:base.height,image:canvas.toDataURL()});source.cleanup()
     } return results } finally {await task.destroy()}
   },Array.from(bytes)) as Promise<Array<{text:string[];rotation:number;width:number;height:number;image:string}>>
 }
-test.beforeEach(async({page})=>{
+// R2 independent reader is installed by compatibility CI only; R1 retains
+// the preexisting browser-internal pixel and text assertions without Python.
+function independentOverlay(source: Buffer, output: Buffer, added: string[][]) {
+  if (process.env.PDF_TOOLS_R2_OVERLAY_READER !== '1') return
+  const evidence = execFileSync('python3', ['-c', `
+import base64,json,sys,pymupdf
+assert pymupdf.VersionBind == '1.28.0'
+payload=json.load(sys.stdin)
+assert set(payload)=={'source','output','added'}
+assert all(len(payload[k])<2000000 for k in ('source','output'))
+with pymupdf.open(stream=base64.b64decode(payload['source']),filetype='pdf') as a, pymupdf.open(stream=base64.b64decode(payload['output']),filetype='pdf') as b:
+ assert len(a)==len(b)==len(payload['added'])==4
+ for i,(before,after,added) in enumerate(zip(a,b,payload['added'])):
+  assert before.mediabox==after.mediabox and before.cropbox==after.cropbox and before.rect==after.rect and before.rotation==after.rotation
+  assert before.get_text().split()==['SOURCE-'+str(i+1)]
+  assert sorted(after.get_text().split())==sorted(['SOURCE-'+str(i+1)]+[token for text in added for token in text.split()])
+  if not added:
+   assert before.get_pixmap(annots=True).samples==after.get_pixmap(annots=True).samples
+ print('Independent overlay readback passed')
+`], { input: JSON.stringify({ source: source.toString('base64'), output: output.toString('base64'), added }), encoding:'utf8' })
+  expect(evidence).toContain('Independent overlay readback passed')
+}
+test.beforeEach(async({page,baseURL})=>{
   page.on('pageerror',error=>{throw error})
   await page.route('**/__overlay-pdfjs.mjs',async route=>route.fulfill({contentType:'text/javascript',body:await readFile('node_modules/pdfjs-dist/build/pdf.mjs')}))
-  await page.route('**/*',route=>{const url=new URL(route.request().url());if(url.hostname!=='127.0.0.1'&&!['blob:','data:'].includes(url.protocol))throw new Error(`External request: ${url.origin}`);return route.fallback()})
+  await page.route('**/*',route=>{const req=route.request(),url=new URL(req.url());if(!['blob:','data:'].includes(url.protocol)&&(url.hostname!=='127.0.0.1'||url.origin!==new URL(baseURL!).origin||url.search||req.method()!=='GET'||req.postDataBuffer()!==null))throw new Error('Unexpected nonlocal or body-bearing overlay request');return route.fallback()})
 })
 
 test('numbering selected pages preserves geometry and downloaded pixels match each rotated preview',async({page},info)=>{
-  await page.goto('page-numbers/');await choose(page)
+  const source=await sourcePdf();await page.goto('page-numbers/');await choose(page,source)
   await page.getByLabel('Starting number',{exact:true}).fill('7');await page.getByLabel('Pages to modify',{exact:true}).fill('4, 2')
   const images:string[]=[]
   for(let number=1;number<=4;number++){
@@ -63,17 +90,19 @@ test('numbering selected pages preserves geometry and downloaded pixels match ea
     expect(item.text.filter(text=>text!==`SOURCE-${index+1}`)).toEqual(index===1?['7']:index===3?['8']:[])
   }
   expect(result.map(item=>[item.width,item.height])).toEqual([[400,300],[300,400],[400,300],[600,800]])
+  independentOverlay(source,file.bytes,[[],['7'],[],['8']])
 })
 
 test('German watermark supports real embedded text, all anchors and deliberate unsupported replacement',async({page},info)=>{
-  await page.goto('watermark/');await choose(page);await page.getByLabel('Watermark text',{exact:true}).fill('Prüfung Straße €')
+  const source=await sourcePdf();await page.goto('watermark/');await choose(page,source);await page.getByLabel('Watermark text',{exact:true}).fill('Prüfung Straße €')
   await page.getByLabel('Font size (pt)',{exact:true}).fill('24');await page.getByLabel('Opacity (%)',{exact:true}).fill('35')
   for(const position of ['top-left','top-center','top-right','bottom-left','bottom-center','bottom-right','center','diagonal-center']){
     await page.getByRole('combobox',{name:'Position',exact:true}).selectOption(position);await preview(page)
   }
   if(process.env.PDF_TOOLS_VISUAL_DIR)await page.screenshot({path:`${process.env.PDF_TOOLS_VISUAL_DIR}/watermark-${info.project.name}.png`,fullPage:true})
-  await page.getByRole('button',{name:'Apply watermark',exact:true}).click();const german=await inspect(page,(await download(page)).bytes)
+  await page.getByRole('button',{name:'Apply watermark',exact:true}).click();const germanFile=await download(page),german=await inspect(page,germanFile.bytes)
   expect(german.every(item=>item.text.includes('Prüfung Straße €'))).toBe(true)
+  independentOverlay(source,germanFile.bytes,Array.from({length:4},()=>['Prüfung Straße €']))
   await page.getByRole('button',{name:'Adjust settings',exact:true}).click()
   await page.getByLabel('Watermark text',{exact:true}).fill('中文 😀');await expect(page.getByRole('button',{name:'Apply watermark',exact:true})).toBeDisabled()
   await expect(page.getByRole('alert')).toContainText('outside the bundled font')

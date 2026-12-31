@@ -6,6 +6,7 @@
     "playwright.images.config.ts",
     "playwright.compat.config.ts",
     "playwright.r2-outputs.config.ts",
+    "playwright.r2-review.config.ts",
     "vite.images.config.ts"
   ]
 }

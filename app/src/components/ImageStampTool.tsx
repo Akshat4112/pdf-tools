@@ -127,7 +127,7 @@ export default function ImageStampTool({ onText, onExit }: { onText(): void; onE
         <h2 className="panel-title">Preview your stamped copy</h2>
         <p className="panel-hint">Stamped {result.appliedPages.length} of {result.totalPages} pages. {result.appliedPages.includes(previewPage) ? 'This page is stamped.' : 'This page is not stamped.'}</p>
         <label>Preview page<select value={previewPage} onChange={event => { setRenderedPage(null); setPreviewPage(Number(event.target.value)) }}>{Array.from({ length: result.totalPages }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}</select></label>
-        <OverlayCanvas key={previewPage} bytes={result.output.bytes} pageNumber={previewPage} onReady={previewReady}/>
+        <OverlayCanvas preferReadback key={previewPage} bytes={result.output.bytes} pageNumber={previewPage} onReady={previewReady}/>
       </section>
       {renderedPage === previewPage
         ? <ResultPanel outputs={[result.output]} onDownload={download} onRetry={adjust} retryLabel="Adjust settings" onReset={reset} onContinue={onExit} downloadNote="This watermark does not redact the content underneath. The image may contain metadata."/>
