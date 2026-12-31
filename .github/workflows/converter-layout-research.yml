@@ -1,0 +1,63 @@
+name: Synthetic independent TXT CSV layout evidence
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/prototypes/textLayout.ts'
+      - 'app/prototypes/textPdf.ts'
+      - 'app/prototypes/csvPdf.ts'
+      - 'app/research/converter-layout/**'
+      - 'app/tsconfig.converter-layout.json'
+      - 'app/vitest.converter-layout.config.ts'
+      - 'app/package*.json'
+      - 'app/src/assets/overlayFont.ts'
+      - '.github/workflows/converter-layout-research.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/prototypes/textLayout.ts'
+      - 'app/prototypes/textPdf.ts'
+      - 'app/prototypes/csvPdf.ts'
+      - 'app/research/converter-layout/**'
+      - 'app/tsconfig.converter-layout.json'
+      - 'app/vitest.converter-layout.config.ts'
+      - 'app/package*.json'
+      - 'app/src/assets/overlayFont.ts'
+      - '.github/workflows/converter-layout-research.yml'
+permissions:
+  contents: read
+concurrency:
+  group: converter-layout-research-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Locked application dependencies and independent PDF reader
+        run: |
+          npm ci
+          python3 -m venv "$RUNNER_TEMP/converter-reader"
+          "$RUNNER_TEMP/converter-reader/bin/python3" -m pip install --only-binary=:all --no-deps pymupdf==1.28.0
+          printf '%s\n' "$RUNNER_TEMP/converter-reader/bin" >> "$GITHUB_PATH"
+      - name: Typecheck and existing converter writer/readback units
+        run: |
+          npx tsc -p tsconfig.converter-layout.json --noEmit
+          npx vitest run src/__tests__/textPdfPrototype.test.ts src/__tests__/csvPdfPrototype.test.ts src/__tests__/converterCandidateReadback.test.ts
+      - name: Independent synthetic structural layout checks
+        env:
+          PDF_TOOLS_CONVERTER_LAYOUT_RESEARCH: '1'
+        run: npx vitest run --config vitest.converter-layout.config.ts
+      # In-memory generated data only; no document outputs/artifacts uploaded.

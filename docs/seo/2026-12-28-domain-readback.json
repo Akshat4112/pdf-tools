@@ -1,0 +1,515 @@
+{
+  "observed_utc": "2026-12-28T22:05:22.443203+00:00",
+  "commit": "83628e308f60316338d44ab9a5e3bfe232feded6",
+  "receipt_sha256": "3dc060dcc6df043109b7ad4a796ae46ff17f1a623de387e613050a493da4327f",
+  "sitemap_sha256": "3fa77e5ca4b6ebfb44caa2c663b7b8059dcfecadff27ec536c5486b20d6477d8",
+  "site": "https://mypdfplace.de/",
+  "robots": "recognized simple allow-all + apex sitemap",
+  "pages": [
+    {
+      "url": "https://mypdfplace.de/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/help/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/privacy/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/limitations/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/trust/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/guides/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/guides/combine-pdfs-in-order/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/guides/share-selected-pages/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/guides/images-to-readable-pdf/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/guides/copy-text-or-scan/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/tools/organize/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/tools/convert/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/tools/read/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/tools/markup/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/merge/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/split/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/rotate/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/delete-pages/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/extract-pages/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/organize/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/images-to-pdf/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/extract-images/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/pdf-to-jpg/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/pdf-to-png/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/reader/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/page-numbers/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/watermark/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/pdf-to-text/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/doc-info/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/fill-forms/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/resize-pages/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/crop/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/edit-pdf/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/sign-pdf/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/print-layout/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/compare-pdfs/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/compress/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/de/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/de/merge/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/de/split/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/de/rotate/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/de/delete-pages/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/de/extract-pages/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/de/organize/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/de/images-to-pdf/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/de/pdf-to-jpg/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/es/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/es/merge/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/es/split/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    },
+    {
+      "url": "https://mypdfplace.de/es/images-to-pdf/",
+      "status": 200,
+      "matched_sha256": true,
+      "self_canonical": true,
+      "indexable_directives": true,
+      "title": true,
+      "description": true
+    }
+  ],
+  "legacy_sample": [
+    {
+      "url": "https://akshat4112.github.io/pdf-tools/",
+      "status": 301,
+      "location": [
+        "https://mypdfplace.de/"
+      ],
+      "match": true
+    },
+    {
+      "url": "https://akshat4112.github.io/pdf-tools/merge/",
+      "status": 301,
+      "location": [
+        "https://mypdfplace.de/merge/"
+      ],
+      "match": true
+    },
+    {
+      "url": "https://akshat4112.github.io/pdf-tools/de/merge/",
+      "status": 301,
+      "location": [
+        "https://mypdfplace.de/de/merge/"
+      ],
+      "match": true
+    },
+    {
+      "url": "https://akshat4112.github.io/pdf-tools/es/split/",
+      "status": 301,
+      "location": [
+        "https://mypdfplace.de/es/split/"
+      ],
+      "match": true
+    }
+  ],
+  "search_console": {
+    "state": "NOT ACCESSED",
+    "ownership": null,
+    "sitemap_submission": null,
+    "indexed_pages": null,
+    "impressions": null,
+    "clicks": null,
+    "ctr": null,
+    "position": null
+  },
+  "repo_metadata": {
+    "description": "Free, open-source, privacy-first PDF tools that run directly in your browser. Merge, split, rotate, convert and manage PDFs without uploading files to a server.",
+    "homepage": "https://akshat4112.github.io/pdf-tools/",
+    "topic_count": 18,
+    "owner_admin_topics_pending": [
+      "pdf-editor-sign",
+      "pdf-edtor"
+    ],
+    "note": "Description aligned with current project positioning; metadata unchanged. Homepage currently redirects to apex; recommend owner/admin set apex directly. Preserve remaining 16 topics."
+  },
+  "note": "Public HTTP receipt/hash/title/description/self-canonical and no blocking robots directives; not Google ownership, crawl/index status or traffic. Four representative legacy redirects only, not exhaustive. No raw user/account data."
+}

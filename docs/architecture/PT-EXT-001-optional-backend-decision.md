@@ -1,6 +1,6 @@
 # PT-EXT-001 — Optional processing backend decision brief
 
-**Decision proposed: retain local-only, defer R5. No owner approval recorded.** Source baseline `83628e308f60316338d44ab9a5e3bfe232feded6`. [#231](https://github.com/Akshat4112/pdf-tools/issues/231) and all 19 implementation/validation/release tasks remain open and deferred. #220 (PT-REL-005) is not accepted; R5 is not a shortcut around R4. This document fills the product decision and budget/approval gap, not an architecture implementation or approved procurement.
+**Decision proposed: retain local-only, defer R5. No owner approval recorded.** Current repository baseline `e7f04ac2dd07f00bd57c701d39043fbabf27dce4` (repository-only recheck, December 31, 2026). [#231](https://github.com/Akshat4112/pdf-tools/issues/231) and all 19 implementation/validation/release tasks remain open and deferred. #220 (PT-REL-005) is not accepted; R5 is not a shortcut around R4. This document fills the product decision and budget/approval gap, not an architecture implementation or approved procurement.
 
 ## Existing binding decisions
 
@@ -8,7 +8,7 @@
 - [PT-PD-003](../product/PT-PD-003-data-lifecycle.md): current document data remains in browser memory; server processing explicitly out of scope. App cleanup is not physical memory erasure.
 - [PT-PD-006](PT-PD-006-dependency-decisions.md): permissive dependencies by default; any other license or paid SDK requires explicit amendment before adding it. Prototype/independent output evidence precedes selection.
 - [PT-REL-001](../release/PT-REL-001-public-help-privacy.md): technical privacy copy is not legal certification; publisher/controller/contact and applicable legal obligations still need review.
-- Current README and deployed product claim browser-local document processing, no account, subscription, paid export or forced watermark for released browser tools. Static host logging is distinct from document processing. GitHub Pages serves frontend assets; Actions builds/tests synthetic fixtures, **not user documents**. No document backend, credentials, or authorization approved by these records.
+- The current [README](../../README.md) describes the released application as browser-local document processing, no account, subscription, paid export or forced watermark for released browser tools. Static host logging is distinct from document processing. GitHub Pages serves frontend assets; Actions builds/tests synthetic fixtures, **not user documents**. No document backend, credentials, or authorization approved by these records.
 
 ## Options, decision and boundaries
 
@@ -41,7 +41,7 @@ Monthly scenario cost = fixed host/queue/storage/account charges + measured job 
 
 ## Dependency inventory and release order
 
-Exact literal issue dependencies at review. All tasks below are open; tracker import status is Deferred. After owner approves #231, the conceptual order is: common API and privacy/worker foundations (#233/#234/#237); authentication/cost controls (#236); only specifically approved feature lanes (conversion #235/#241/#240/#239; AI #242/#238/#243/#246; sharing/signature/cloud #245/#247/#244/#248/#251); end-to-end gates (#249), separate deploy approval (#250). Cross-lane ordering follows the literal dependencies. #249 currently depends on all listed feature gates: if some are not approved, revise scope/acceptance transparently with owner agreement rather than bypassing issues or silently treating unavailable features as passed.
+Exact literal issue dependencies rechecked against all 20 live R5 tracker issues on December 31, 2026. All tasks below are open; tracker import status is Deferred. After owner approves #231, the conceptual order is: common API and privacy/worker foundations (#233/#234/#237); authentication/cost controls (#236); only specifically approved feature lanes (conversion #235/#241/#240/#239; AI #242/#238/#243/#246; sharing/signature/cloud #245/#247/#244/#248/#251); end-to-end gates (#249), separate deploy approval (#250). Cross-lane ordering follows the literal dependencies. #249 currently depends on all listed feature gates: if some are not approved, revise scope/acceptance transparently with owner agreement rather than bypassing issues or silently treating unavailable features as passed.
 
 | Issue | Scope | Literal prerequisite | Decision |
 |---|---|---|---|
@@ -68,7 +68,7 @@ Exact literal issue dependencies at review. All tasks below are open; tracker im
 
 ## R5 release holds
 
-- #220/#221 are still open: no new R4 format approval. #231 does not change public claims or the product's local-only boundary.
+- #220/#221 are still open: no new R4 format approval. The newly recorded [HWP/HWPX and Pages deferral](../spikes/PT-CONV-019-022-hwp-pages-deferral.md) retains zero approved source versions pending review; this is not approval for backend processing. #231 does not change public claims or the product's local-only boundary.
 - #234/#236/#237 require independent privacy/security/resource acceptance before any real document transfer; #249 verifies each authorized feature, cost and incident/deletion behavior before #250. This brief is not such evidence.
 - No backend host or secrets in Pages, no live document processing in CI, no silent upload or on-by-default AI, cloud storage, account, signature request or payment. Keep the existing browser-local app working when optional services are disabled/unavailable.
 - No security, legal, certificate or regulatory compliance claim based on this plan. No external actions, test deployments, service setup or contacts occurred. No issue closure requested.

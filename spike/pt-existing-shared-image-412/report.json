@@ -1,0 +1,45 @@
+{
+  "pdf_lib": "1.17.1",
+  "source_sha256": "56247a29176752d034652d9ea9ef2901a6314024967c7f34ae5ffb4a7dd882b1",
+  "output_sha256": "97ecca4ffd3ac7a0ebf93de985048ea84ef894be8fb6ee180f4c1e1c4c4670e1",
+  "overlay_sha256": "8ec0d3abbaa0ace8fec7600c8e85c30cc853f8b46ec3825f57f51c4131d92254",
+  "preview": {
+    "old_image_xref": 5,
+    "shared_resource_xref": 6,
+    "selected_pdf_box": [
+      20,
+      100,
+      60,
+      40
+    ],
+    "image_placements_page1": 2,
+    "image_placements_page2": 1,
+    "selected_and_unselected_original_pixels_verified": true
+  },
+  "verified": {
+    "readers": {
+      "pypdf": "6.21.4",
+      "PyMuPDF": "1.26.6"
+    },
+    "selected_old_invocation_replaced_not_appended": true,
+    "page_local_resource_dictionary_copy_on_write": true,
+    "new_image_xref": 9,
+    "original_shared_image_preserved_for_unselected_placements": true,
+    "selected_box_only_changed_pixels": 2400,
+    "page2_stream_and_raster_unchanged": true,
+    "adjacent_vector_and_other_placement_pixels_unchanged": true,
+    "overlay_raster_equal_but_old_invocation_remains": true,
+    "page1_render_sha256": "077df2230527f56fe173997d97e6022382b3de461632cfbb66de9d59bf43baf3",
+    "page2_render_sha256": "e1ca8cbe8a15d17dc350185643354c243bc54702aec7c5e19a83a8db935fe285"
+  },
+  "refused": [
+    "missing_confirmation",
+    "stale_placement_confirmation",
+    "extra-operation",
+    "skew-placement",
+    "multiple-streams",
+    "image-extra-key",
+    "unshared-resource"
+  ],
+  "source_unchanged": true
+}

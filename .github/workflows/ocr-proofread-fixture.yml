@@ -1,0 +1,32 @@
+name: OCR proofreading synthetic research
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'spike/pt-adv-002/ocr-proofread*'
+      - 'spike/pt-adv-002/ocr-text-export*'
+      - 'spike/pt-sp-005/ocr-proofread-layer.test.mjs'
+      - 'spike/pt-sp-005/word-matrix*'
+      - 'spike/pt-sp-005/package*.json'
+      - 'app/src/assets/overlayFont.ts'
+      - 'docs/spikes/PT-GAP-408-ocr-proofreading.md'
+      - '.github/workflows/ocr-proofread-fixture.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test spike/pt-adv-002/ocr-proofread.test.mjs
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+      - run: npm ci --ignore-scripts
+        working-directory: spike/pt-sp-005
+      - run: node --test spike/pt-sp-005/ocr-proofread-layer.test.mjs
+      # No document-bearing artifacts retained or uploaded.

@@ -1,0 +1,112 @@
+{
+  "native_engine": "qpdf 12.4.4",
+  "independent_readers": {
+    "pypdf": "6.21.4",
+    "PyMuPDF": "1.26.6",
+    "Poppler": "pdftoppm version 26.05.0"
+  },
+  "scope": "fixed self-authored synthetic specimens; no general repair",
+  "limits": {
+    "source_output_bytes": 65536,
+    "pages": 2
+  },
+  "cases": {
+    "clean": {
+      "input_sha256": "ddf4d44dc90d1e94d7a48a519409843a5ec15e64647bc7b8cc6acb241988174e",
+      "input_bytes": 899,
+      "classification": "parseable; no rewrite offered",
+      "candidate_written": false,
+      "input_qpdf_check_exit": 0,
+      "original_unchanged": true
+    },
+    "bad-startxref": {
+      "input_sha256": "f59bbc455c8d7910c80afa127f651e41cdd9fda37a50b4ab567e12b4b46940fc",
+      "input_bytes": 897,
+      "classification": "recovered synthetic reference copy",
+      "candidate_written": true,
+      "input_qpdf_check_exit": 3,
+      "repair_qpdf_exit": 3,
+      "candidate_bytes": 1038,
+      "candidate_sha256": "d2631116c158125696c97e7157d294fed0655605ede8c34d02aca1b7648df3af",
+      "candidate_qpdf_check_exit": 0,
+      "independent_reference_matches": {
+        "strict_page_text": true,
+        "mupdf_geometry_text_raster": true,
+        "poppler_raster": true
+      },
+      "original_unchanged": true
+    },
+    "missing-xref": {
+      "input_sha256": "ea99d7c146d1848c1ac68d6a80eaadd5d0864d5ea6018880f774460fd50952d7",
+      "input_bytes": 682,
+      "classification": "failed/refused",
+      "candidate_written": true,
+      "input_qpdf_check_exit": 3,
+      "repair_qpdf_exit": 3,
+      "candidate_bytes": 1030,
+      "candidate_sha256": "87a70b6df3543e722cad1b2e886f8a5b6e807ca0cc348265389a1dc85cabf78a",
+      "candidate_qpdf_check_exit": 3,
+      "reason": "independent syntax/render refusal; candidate discarded",
+      "original_unchanged": true
+    },
+    "missing-eof": {
+      "input_sha256": "f882bc9aee176059b4947056a8d8ccfc0767862648b89c48e660ff9349ff465d",
+      "input_bytes": 893,
+      "classification": "recovered synthetic reference copy",
+      "candidate_written": true,
+      "input_qpdf_check_exit": 0,
+      "repair_qpdf_exit": 0,
+      "candidate_bytes": 1038,
+      "candidate_sha256": "3d5da8f0ae9cf9427d58e5a0721eebac4d93e55a07aa1d74f8585a50c95145c2",
+      "candidate_qpdf_check_exit": 0,
+      "independent_reference_matches": {
+        "strict_page_text": true,
+        "mupdf_geometry_text_raster": true,
+        "poppler_raster": true
+      },
+      "original_unchanged": true
+    },
+    "missing-page-stream": {
+      "input_sha256": "54f4836ab25a93926550c70137f66609ebc36cdfa12127f37ba19848e79f2013",
+      "input_bytes": 791,
+      "classification": "failed/refused",
+      "candidate_written": true,
+      "input_qpdf_check_exit": 3,
+      "repair_qpdf_exit": 3,
+      "candidate_bytes": 865,
+      "candidate_sha256": "e9d8ec53acf8bb184f34fe8ab71623231fce72fcf34a5b9e74e2e49da44063da",
+      "candidate_qpdf_check_exit": 0,
+      "independent_reference_matches": {
+        "strict_page_text": false,
+        "mupdf_geometry_text_raster": false,
+        "poppler_raster": false
+      },
+      "reason": "syntax/content mismatch; candidate discarded",
+      "original_unchanged": true
+    },
+    "empty": {
+      "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "input_bytes": 0,
+      "classification": "failed/refused",
+      "candidate_written": false,
+      "reason": "unsupported fixed research role; no repair attempted",
+      "original_unchanged": true
+    },
+    "truncated-severe": {
+      "input_sha256": "86c7bd464ae77198c98b540a339458dabc7cfc6ff45aa65b2892b44cf4a2fe42",
+      "input_bytes": 40,
+      "classification": "failed/refused",
+      "candidate_written": false,
+      "reason": "unsupported fixed research role; no repair attempted",
+      "original_unchanged": true
+    },
+    "interactive-form": {
+      "input_sha256": "e2de93171dcccd4b88cd628be622a202eb68574fa4bc41d69d121f7755606108",
+      "input_bytes": 1076,
+      "classification": "failed/refused",
+      "candidate_written": false,
+      "reason": "unsupported fixed research role; no repair attempted",
+      "original_unchanged": true
+    }
+  }
+}

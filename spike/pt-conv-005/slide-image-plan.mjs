@@ -24,8 +24,11 @@ export function planSlideImage({ widthPt, heightPt, dpi, maxSide, maxPixels, sli
   }
 
   const scale = dpi / 72
-  const pixelWidth = Math.ceil(widthPt * scale)
-  const pixelHeight = Math.ceil(heightPt * scale)
+  // Multiply points by DPI before division: 432pt at 150dpi must be 900,
+  // not a spurious 901 from rounding dpi/72 first. Keep exact ceil semantics
+  // for non-integral raster dimensions (no epsilon or tolerance).
+  const pixelWidth = Math.ceil(widthPt * dpi / 72)
+  const pixelHeight = Math.ceil(heightPt * dpi / 72)
   if (![pixelWidth, pixelHeight].every(positiveInteger) ||
       pixelWidth > maxSide || pixelHeight > maxSide ||
       pixelWidth > Math.floor(maxPixels / pixelHeight)) {

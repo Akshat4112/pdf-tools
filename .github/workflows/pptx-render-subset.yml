@@ -1,0 +1,52 @@
+name: Fixed synthetic PPTX rendering subset
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pptx-render-subset.yml'
+      - 'app/spikes/pptx-render-subset/**'
+      - 'app/package-lock.json'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pptx-render-subset.yml'
+      - 'app/spikes/pptx-render-subset/**'
+      - 'app/package-lock.json'
+
+permissions:
+  contents: read
+
+jobs:
+  pptx-render-subset:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked app dependencies
+        working-directory: app
+        run: npm ci
+      - name: Install pinned synthetic fixture and independent PDF readers
+        run: python3 -m pip install python-pptx==1.0.2 lxml==6.1.1 Pillow==13.0.0 typing-extensions==4.16.0 pymupdf==1.28.0
+      - name: Install independent desktop reference and syntax checker
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libreoffice-impress fonts-liberation qpdf
+      - name: Install relevant locked Playwright browser
+        working-directory: app
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Generate known synthetic fixtures and verify actual browser downloads
+        run: |
+          python3 app/spikes/pptx-render-subset/fixtures.py synthetic-pptx-output
+          node app/spikes/pptx-render-subset/run.mjs ${{ matrix.browser }} synthetic-pptx-output
