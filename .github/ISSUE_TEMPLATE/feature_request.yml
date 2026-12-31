@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        This is a PUBLIC GitHub issue. **Never share private or work PDFs, real filenames, document content, passwords, personal data, sensitive screenshots, or unredacted logs.** Use only synthetic test examples and generic instructions. For suspected vulnerabilities, do NOT post exploit details publicly; check [GitHub Security](https://github.com/Akshat4112/pdf-tools/security) to see whether private reporting is available.
+        This is a PUBLIC GitHub issue. **Never share private or work PDFs, real filenames, document content, passwords, personal data, document hashes, job identifiers, sensitive screenshots, or unredacted logs.** Use only synthetic test examples and generic instructions. For suspected vulnerabilities, do NOT post exploit details publicly; check [GitHub Security](https://github.com/Akshat4112/pdf-tools/security) to see whether private reporting is available.
         Review the [working tool catalog](https://mypdfplace.de/) and [Limitations](https://mypdfplace.de/limitations/). Requests are not release promises.
   - type: textarea
     id: problem
@@ -54,7 +54,7 @@ body:
     attributes:
       label: "Public issue privacy check"
       options:
-        - label: "My request contains no private files, identifiable documents or confidential information."
+        - label: "My request contains no private files, identifiable documents, document hashes, job identifiers or confidential information."
           required: true
         - label: "I understand that a feature request is not a promise of availability or a release date."
           required: true
