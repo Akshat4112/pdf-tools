@@ -11,6 +11,18 @@ export type AttachmentListing={pages:number;collection:'reported'|'not-reported'
 const unsupported=()=>toolError('E-CONFIG-01','The PDF or embedded attachment is outside this limited inspection or extraction scope. No download prepared.','retry-file')
 function checkSource(source:Uint8Array){if(!source.length||source.length>ATTACHMENT_LIMITS.sourceBytes)throw unsupported()}
 
+// Cancelling the owned PDF.js worker can leave an outstanding post-load RPC
+// unresolved (MessageHandler.destroy does not settle callback capabilities).
+// Bound our await independently; worker teardown is still owned by openDocument.
+async function awaitMetadata<T>(operation:()=>Promise<T>,signal:AbortSignal):Promise<T>{
+ signal.throwIfAborted()
+ let abort!:()=>void
+ const cancelled=new Promise<never>((_,reject)=>{abort=()=>reject(signal.reason)})
+ signal.addEventListener('abort',abort,{once:true})
+ try{return await Promise.race([operation(),cancelled])}
+ finally{signal.removeEventListener('abort',abort)}
+}
+
 /** Catalog named attachments only; no attachment contents requested. */
 export async function listDocumentAttachments(source:Uint8Array,signal:AbortSignal):Promise<AttachmentListing>{
  checkSource(source);signal.throwIfAborted()
@@ -19,11 +31,11 @@ export async function listDocumentAttachments(source:Uint8Array,signal:AbortSign
  let doc:(PDFDocumentProxy & {destroy():Promise<void>})|undefined
  try{
   doc=await openDocument(source,{strict:true,quiet:true,signal:controller.signal,maxBytes:ATTACHMENT_LIMITS.sourceBytes,maxPages:ATTACHMENT_LIMITS.pages}) as unknown as PDFDocumentProxy & {destroy():Promise<void>}
-  const metadata=await doc.getMetadata();controller.signal.throwIfAborted()
+  const metadata=await awaitMetadata(()=>doc!.getMetadata(),controller.signal);controller.signal.throwIfAborted()
   const info=metadata.info as Record<string,unknown>
   if(info.EncryptFilterName!==null)throw unsupported()
   const collection=info.IsCollectionPresent===true?'reported':info.IsCollectionPresent===false?'not-reported':'unknown'
-  const attachments=await doc.getAttachments();controller.signal.throwIfAborted()
+  const attachments=await awaitMetadata(()=>doc!.getAttachments(),controller.signal);controller.signal.throwIfAborted()
   if((attachments?.size??0)>ATTACHMENT_LIMITS.entries)throw unsupported()
   const items:AttachmentItem[]=[]
   for(const [id,meta] of attachments??[]){
