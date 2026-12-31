@@ -165,3 +165,52 @@ test('page lifecycle synchronously clears prepared links and held extraction; re
  const [saved]=await Promise.all([page.waitForEvent('download'),download.click()]);expect(await readFile((await saved.path())!)).toEqual(Buffer.from(ATTACHMENT_TEXT))
  await page.getByRole('button',{name:'Start over',exact:true}).click();await audit.assertPrivate(baseline);await audit.assertClean()
 })
+
+test('cancel after load with a held catalog attachment RPC and retry a verified text download',async({page,context})=>{
+ test.setTimeout(60_000)
+ const audit=await installPrivacyAudit(page,context,'doc-info')
+ await page.goto('doc-info/')
+ const baseline=await audit.snapshot(),source=Buffer.from(await makeAttachment393Fixture()),panel=await open(page,source)
+ const download=panel.getByRole('link',{name:/^Download attachment-/})
+ // Hold the real PDF.js post-load GetAttachments request, not the worker
+ // bootstrap or a fabricated result. Cancellation must discard the worker.
+ await page.evaluate(()=>{
+  const original=Worker.prototype.postMessage
+  const gate={held:0,restore:()=>{Worker.prototype.postMessage=original}}
+  Object.assign(window,{attachmentCatalogGate:gate})
+  Worker.prototype.postMessage=function(message:unknown,transfer?:Transferable[]|StructuredSerializeOptions){
+   if(message&&typeof message==='object'&&'action' in message&&message.action==='GetAttachments'){gate.held++;return}
+   Reflect.apply(original,this,[message,transfer])
+  }
+ })
+ try{
+  await panel.getByRole('button',{name:'List catalog attachments'}).click()
+  await expect.poll(()=>page.evaluate(()=>(window as unknown as {attachmentCatalogGate:{held:number}}).attachmentCatalogGate.held)).toBe(1)
+  await expect.poll(()=>page.evaluate(()=>window.privacyAudit.workers.size)).toBe(1)
+  await panel.getByRole('button',{name:'Cancel attachment inspection'}).click()
+  await expect(panel).toContainText('No attachment data or download prepared.')
+  await expect(panel.getByRole('radio')).toHaveCount(0)
+  await expect(download).toHaveCount(0)
+  await expect.poll(()=>page.evaluate(()=>window.privacyAudit.workers.size)).toBe(0)
+ }finally{
+  await page.evaluate(()=>(window as unknown as {attachmentCatalogGate:{restore():void}}).attachmentCatalogGate.restore())
+ }
+ await panel.getByRole('button',{name:'List catalog attachments'}).click()
+ await expect(panel).toContainText('Catalog attachment metadata ready.')
+ await panel.getByRole('radio',{name:/1\. note\.txt/}).check()
+ await panel.getByRole('button',{name:'Prepare selected text copy'}).click()
+ await expect(download).toBeVisible()
+ const [saved]=await Promise.all([page.waitForEvent('download'),download.click()])
+ const dir=await mkdtemp(join(tmpdir(),'raw-attachment-cancel-'))
+ try{
+  const before=join(dir,'source.pdf'),out=join(dir,'text.txt');await writeFile(before,source);await saved.saveAs(out)
+  expect(await readFile(out)).toEqual(Buffer.from(ATTACHMENT_TEXT))
+  execFileSync('python3',['-c',`
+import pymupdf as p,sys,pathlib
+with p.open(sys.argv[1]) as d:
+    assert pathlib.Path(sys.argv[2]).read_bytes()==d.embfile_get('note.txt')
+`,before,out],{stdio:'pipe'})
+ }finally{await rm(dir,{recursive:true,force:true})}
+ await page.getByRole('button',{name:'Start over',exact:true}).click()
+ await audit.assertPrivate(baseline);await audit.assertClean()
+})
