@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { png } from '../src/__tests__/imageFixtures'
 import { SITE_URL } from '../src/lib/pageMetadata'
+import { SITE_BASE } from '../src/lib/siteConfig'
 
 const copy = [
   ['', 'Herramientas PDF gratuitas en el navegador'],
@@ -90,7 +91,7 @@ test.describe('Spanish static entry links', () => {
       await expect(spanish).toBeVisible()
       await expect(spanish).toHaveAttribute('lang', 'es')
       await expect(spanish).toHaveAttribute('hreflang', 'es')
-      await expect(spanish).toHaveAttribute('href', '/pdf-tools/es/' + path)
+      await expect(spanish).toHaveAttribute('href', SITE_BASE + 'es/' + path)
       // Exercise the real tab order: focusing the link directly hides regressions
       // where keyboard users must traverse the entire English catalogue first.
       for (let press = 0; press < 4; press++) {
@@ -99,7 +100,7 @@ test.describe('Spanish static entry links', () => {
       }
       await expect(spanish).toBeFocused()
       await page.keyboard.press('Enter')
-      await expect(page).toHaveURL(url => url.pathname === '/pdf-tools/es/' + path)
+      await expect(page).toHaveURL(url => url.pathname === SITE_BASE + 'es/' + path)
       await expect(page.locator('noscript h1')).toHaveText(title)
     }
 
@@ -200,11 +201,11 @@ test('PT-LOC-002: unavailable Spanish chunk offers recovery and does not erase a
   await upload(page).setInputFiles(await pdf('held.pdf', [300, 320]))
   await page.getByRole('combobox', { name: 'Language' }).selectOption('es')
   await expect(page.getByRole('alert')).toHaveText('Could not load the language. Try again.')
-  await expect(page).toHaveURL(/\/pdf-tools\/split\/$/)
+  await expect(page).toHaveURL(url => url.pathname === SITE_BASE + 'split/')
   await expect(page.locator('.file-name')).toHaveText('held.pdf')
   await page.goto('es/split/')
   await expect(page.getByRole('alert')).toContainText('No se pudo cargar el idioma.')
-  await expect(page.getByRole('link', { name: 'Abrir herramientas en inglés' })).toHaveAttribute('href', '/pdf-tools/')
+  await expect(page.getByRole('link', { name: 'Abrir herramientas en inglés' })).toHaveAttribute('href', SITE_BASE)
 })
 
 test('PT-LOC-002: cold English entry does not request the non-English dictionaries', async ({ page }) => {

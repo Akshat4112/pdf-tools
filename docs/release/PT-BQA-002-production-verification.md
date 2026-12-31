@@ -2,12 +2,19 @@
 
 Status: **IN PROGRESS — no final deployment or public release acceptance claimed**.
 
-## Reviewed code and evidence
+## Current dedicated-domain technical evidence (2026-12-28)
+
+- Production is now **https://mypdfplace.de/**, not the historical shared-origin project path. Source `83628e308f60316338d44ab9a5e3bfe232feded6`, [Pages deploy 51869526213](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526213), [deployment job](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526213/job/160364919092) reported success at 2026-12-26 00:21:14 UTC and the dedicated domain environment URL.
+- [Exact-build production canary](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526213/job/160365017729) passed 1/1 against this full commit and receipt SHA-256 `3dc060dcc6df043109b7ad4a796ae46ff17f1a623de387e613050a493da4327f`, including exact artifact sitemap/HTML, no-JS route/canonical checks and synthetic output validation. [Deployed privacy smoke](https://github.com/Akshat4112/pdf-tools/actions/runs/51869526213/job/160365017722) passed 26 + 1 tests. These are dated hosted desktop Chromium evidence, not native-device acceptance.
+- See [dated public HTTP observations](../seo/2026-12-28-domain-readback.json) on the current bare apex, exact receipt/sitemap and prerequisites. This is separate from Google Search Console; no account or indexing proof. Candidate rollback source `c556a3109b16d30bbc948298cd2df52d8ec1bc06` previously deployed successfully in [51869505906](https://github.com/Akshat4112/pdf-tools/actions/runs/51869505906), with its main checks cancelled; not approved as a safe rollback. Prefer the earlier [41784d79 deploy](https://github.com/Akshat4112/pdf-tools/actions/runs/51867971958) only after verifying review/check completeness, or last recorded successful all-checks deployment [51680055531](https://github.com/Akshat4112/pdf-tools/actions/runs/51680055531), source `2c3b79e7641d7833e49db97afc2a07667013ccfd`. No rollback was executed and no retained artifact is guaranteed.
+- Search Console, manual native browser/device/AT, owner disclosure and hosted structured-data validator evidence are still unresolved. Do not equate exact technical deployment with final R1 sign-off.
+
+## Historical reviewed code and evidence (legacy project URL)
 
 - Baseline is PR #79 merge commit `bdea3d9b6c2dff51f8903c64bc995864df252e01`, containing the PT-BQA-001 automation and explicit 404 `noindex,nofollow` fix.
 - Original PR exact-head checks, browser compatibility, and startup-performance workflows all concluded success.
 - This task adds a read-only, repeatable production smoke via `node scripts/verify-production-release.mjs` (Node.js and Python 3, using the same standard-library robots parser as PT-SEO-008). This checks live HTML and crawler surfaces, not document upload, browser interactions, mobile rendering, or private account indexing.
-- Production target: `https://akshat4112.github.io/pdf-tools/`. Verify the host and base path in the deployment settings before running.
+- Historical production target: `https://akshat4112.github.io/pdf-tools/`. For the current apex run `PDF_TOOLS_PRODUCTION_URL=https://mypdfplace.de/ node scripts/verify-production-release.mjs`; verify the host and base path against the deployed receipt.
 
 ## Release gate sequence
 
