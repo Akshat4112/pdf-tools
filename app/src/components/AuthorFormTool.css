@@ -11,3 +11,7 @@
 .authoring-tool .author-proposal { border:2px dashed #9f4b00; background:#ffe4b180; }
 .authoring-tool .author-field-list { padding-left:1.4rem; overflow-wrap:anywhere; }
 .authoring-tool .author-field-list li { margin:.5rem 0; }
+
+.authoring-tool .author-replace-dialog { box-sizing:border-box; margin:auto; inline-size:min(30rem,calc(100% - 2rem)); max-block-size:calc(100% - 2rem); overflow:auto; overflow-wrap:anywhere; }
+.authoring-tool .author-replace-dialog .panel-actions { flex-wrap:wrap; }
+.authoring-tool .author-replace-dialog::backdrop { background:rgb(0 0 0 / 45%); }
