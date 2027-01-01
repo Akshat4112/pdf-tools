@@ -1,0 +1,51 @@
+name: Office synthetic reviewed workbook and slide snapshots
+on:
+  pull_request:
+    paths:
+      - 'app/spikes/office-inverse-snapshots/**'
+      - 'app/spike/pt-conv-004/**'
+      - 'app/spike/pt-conv-005/**'
+      - 'spike/pt-conv-005/**'
+      - 'app/src/security/pdfPolicy.ts'
+      - 'app/package-lock.json'
+      - 'fixtures/pdf/F-008-scan-like.pdf'
+      - '.github/workflows/office-inverse-snapshots.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  snapshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install locked app dependencies
+        working-directory: app
+        run: npm ci
+      - name: Install independent structural readers
+        run: python3 -m pip install openpyxl==3.1.5 et_xmlfile==2.0.0 python-pptx==1.0.2 Pillow==13.0.0 lxml==6.1.1 XlsxWriter==3.3.5 typing-extensions==4.16.0
+      - name: Install locked browser
+        working-directory: app
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Test authored package primitives and synthetic hashes
+        run: node --test app/spikes/office-inverse-snapshots/packages.test.mjs
+      - name: Browser downloads and independent readback
+        run: node app/spikes/office-inverse-snapshots/run.mjs ${{ matrix.browser }} synthetic-snapshot-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: office-inverse-snapshots-${{ matrix.browser }}
+          path: synthetic-snapshot-output/
+          retention-days: 7
