@@ -1,0 +1,108 @@
+{
+  "scope": "frozen original fixture browser lab; no user documents",
+  "source_fixture_hashes_regenerated_exactly": {
+    "merged.docx": "cec59d9b74fa5c7f187e1192384df6ead247f6fbc0772d11def6a1a2c76c9581",
+    "missing-cache.xlsx": "52d08a4a04883c5bf90dc38fd1f45ad1f5c8371eec53a949cfb7fbce39ae2985",
+    "range.xlsx": "8ef363d92976fb400f27650456d830d488964d8206a00c7265832ba111c528be",
+    "simple.docx": "f25fb0c69f1efa2573c919bc7db395f833833b9f90bc1b714f4811f67dc0649b"
+  },
+  "browser": {
+    "browser": "143.0.7499.0",
+    "playwright": "1.58.2",
+    "pdfLib": "1.17.1",
+    "fflate": "0.8.3",
+    "httpRequestsObserved": 0,
+    "positive": {
+      "simple.docx": {
+        "sha": "f25fb0c69f1efa2573c919bc7db395f833833b9f90bc1b714f4811f67dc0649b",
+        "inspection": {
+          "tableRows": 2,
+          "images": 1,
+          "paragraphs": 3,
+          "pages": 1
+        }
+      },
+      "range.xlsx": {
+        "sha": "8ef363d92976fb400f27650456d830d488964d8206a00c7265832ba111c528be",
+        "inspection": {
+          "selection": {
+            "sheet": "Selected",
+            "range": "B2:D32"
+          },
+          "selectedCells": 93,
+          "renderedCells": 96,
+          "cachedFormulas": 1,
+          "pages": 2,
+          "perPage": [
+            24,
+            6
+          ]
+        }
+      }
+    },
+    "refusals": [
+      {
+        "name": "merged.docx",
+        "reason": "merged_table_refused"
+      },
+      {
+        "name": "missing-cache.xlsx",
+        "reason": "missing_formula_cache"
+      },
+      {
+        "name": "simple.docx",
+        "reason": "fixture_refused"
+      },
+      {
+        "name": "simple.docx",
+        "reason": "simplified_layout_not_confirmed"
+      },
+      {
+        "name": "range.xlsx",
+        "reason": "unsupported_selection"
+      },
+      {
+        "name": "range.xlsx",
+        "reason": "simplified_layout_not_confirmed"
+      },
+      {
+        "name": "range.xlsx",
+        "reason": "fixture_refused"
+      }
+    ],
+    "repeatedOutputs": 2
+  },
+  "independent_readback": {
+    "reader": "PyMuPDF 1.26.6",
+    "sources": "Independent python-docx 1.2.0 and openpyxl 3.1.5",
+    "docx_table_image_paragraph_geometry_verified": true,
+    "xlsx_93_selected_source_cells_and_96_rendered_cells_verified": true,
+    "xlsx_cached_numeric_formula_preserved_not_recalculated": true,
+    "xlsx_outside_selection_excluded": true,
+    "xlsx_pages_data_rows": [
+      24,
+      6
+    ],
+    "outputs": {
+      "simple.docx": {
+        "source_sha256": "f25fb0c69f1efa2573c919bc7db395f833833b9f90bc1b714f4811f67dc0649b",
+        "first_pdf_sha256": "2c0f4df927debc7c98b452c0ba348963bfe4856850f959b17c6ef0f233c6a7b4",
+        "repeat_pdf_sha256": "fda90a946e848b586ca640f1fdcfaac7851f7532bc262e3d4557f0f5aefa6aa9",
+        "render_page_sha256": [
+          "20632e883c786d6621382cfbc7b295bac3a08c81a6aeab292d16099a6267978b"
+        ],
+        "repeat_render_matches": true
+      },
+      "range.xlsx": {
+        "source_sha256": "8ef363d92976fb400f27650456d830d488964d8206a00c7265832ba111c528be",
+        "first_pdf_sha256": "18ef34f6b08c22f9c63abcce377eb3067471cf6d794f96b27df470bb657eb742",
+        "repeat_pdf_sha256": "163e7fd99ce1494fcc263b533a929481fa365ba6a906996699b0f23f80d088c0",
+        "render_page_sha256": [
+          "29bf4886ff2c82debd85054c89b0ee8247561e377381b6f8caa01d62a1cee599",
+          "89a7b0dd5a9af6f8f6a7d263ef73baefbba45096a245d418ac47065acc564739"
+        ],
+        "repeat_render_matches": true
+      }
+    }
+  }
+}

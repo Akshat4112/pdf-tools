@@ -1,0 +1,216 @@
+{
+  "scope": "fixed invented fixture, maintained engine research only",
+  "positive_source_controls": {
+    "sentinels": {
+      "SECRET_SYNTHETIC_4931": true,
+      "PRIVATE_META_SENTINEL_7142": true,
+      "OLD_REVISION_SENTINEL_8137": true,
+      "XMP_SENTINEL_2854": true,
+      "ATTACHMENT_SENTINEL_9946": true,
+      "HIDDEN_NOTE_SENTINEL_3822": true
+    },
+    "secret_image": true,
+    "public_image": true,
+    "revision_markers": 2,
+    "prior_xref": true,
+    "attachments": 1,
+    "xmp_present": true,
+    "annotations": 2,
+    "producer_retained": false,
+    "pages": 2,
+    "objects": 22
+  },
+  "candidate": {
+    "passed": true,
+    "checks": {
+      "source_unchanged": true,
+      "decoded_objects_and_raw_sentinels_absent": true,
+      "removed_image_bytes_absent": true,
+      "unmarked_image_bytes_remain": true,
+      "fresh_single_revision": true,
+      "current_hidden_channels_clear": true,
+      "engine_producer_retained": true,
+      "independent_text_targets_absent": true,
+      "independent_text_controls_remain": true,
+      "independent_visual_controls": true,
+      "page_count": true
+    },
+    "object_evidence": {
+      "sentinels": {
+        "SECRET_SYNTHETIC_4931": false,
+        "PRIVATE_META_SENTINEL_7142": false,
+        "OLD_REVISION_SENTINEL_8137": false,
+        "XMP_SENTINEL_2854": false,
+        "ATTACHMENT_SENTINEL_9946": false,
+        "HIDDEN_NOTE_SENTINEL_3822": false
+      },
+      "secret_image": false,
+      "public_image": true,
+      "revision_markers": 1,
+      "prior_xref": false,
+      "attachments": 0,
+      "xmp_present": false,
+      "annotations": 0,
+      "producer_retained": true,
+      "pages": 2,
+      "objects": 11
+    }
+  },
+  "overlay_negative_control": {
+    "passed": false,
+    "checks": {
+      "source_unchanged": true,
+      "decoded_objects_and_raw_sentinels_absent": false,
+      "removed_image_bytes_absent": false,
+      "unmarked_image_bytes_remain": true,
+      "fresh_single_revision": true,
+      "current_hidden_channels_clear": false,
+      "engine_producer_retained": false,
+      "independent_text_targets_absent": false,
+      "independent_text_controls_remain": true,
+      "independent_visual_controls": true,
+      "page_count": true
+    },
+    "object_evidence": {
+      "sentinels": {
+        "SECRET_SYNTHETIC_4931": true,
+        "PRIVATE_META_SENTINEL_7142": true,
+        "OLD_REVISION_SENTINEL_8137": false,
+        "XMP_SENTINEL_2854": true,
+        "ATTACHMENT_SENTINEL_9946": true,
+        "HIDDEN_NOTE_SENTINEL_3822": true
+      },
+      "secret_image": true,
+      "public_image": true,
+      "revision_markers": 1,
+      "prior_xref": false,
+      "attachments": 1,
+      "xmp_present": true,
+      "annotations": 2,
+      "producer_retained": false,
+      "pages": 2,
+      "objects": 24
+    }
+  },
+  "partial_metadata_negative_control": {
+    "passed": false,
+    "checks": {
+      "source_unchanged": true,
+      "decoded_objects_and_raw_sentinels_absent": false,
+      "removed_image_bytes_absent": true,
+      "unmarked_image_bytes_remain": true,
+      "fresh_single_revision": true,
+      "current_hidden_channels_clear": true,
+      "engine_producer_retained": true,
+      "independent_text_targets_absent": true,
+      "independent_text_controls_remain": true,
+      "independent_visual_controls": true,
+      "page_count": true
+    },
+    "object_evidence": {
+      "sentinels": {
+        "SECRET_SYNTHETIC_4931": false,
+        "PRIVATE_META_SENTINEL_7142": true,
+        "OLD_REVISION_SENTINEL_8137": false,
+        "XMP_SENTINEL_2854": false,
+        "ATTACHMENT_SENTINEL_9946": false,
+        "HIDDEN_NOTE_SENTINEL_3822": false
+      },
+      "secret_image": false,
+      "public_image": true,
+      "revision_markers": 1,
+      "prior_xref": false,
+      "attachments": 0,
+      "xmp_present": false,
+      "annotations": 0,
+      "producer_retained": true,
+      "pages": 2,
+      "objects": 11
+    }
+  },
+  "no_gc_negative_control": {
+    "passed": false,
+    "checks": {
+      "source_unchanged": true,
+      "decoded_objects_and_raw_sentinels_absent": false,
+      "removed_image_bytes_absent": false,
+      "unmarked_image_bytes_remain": true,
+      "fresh_single_revision": true,
+      "current_hidden_channels_clear": true,
+      "engine_producer_retained": true,
+      "independent_text_targets_absent": true,
+      "independent_text_controls_remain": true,
+      "independent_visual_controls": true,
+      "page_count": true
+    },
+    "object_evidence": {
+      "sentinels": {
+        "SECRET_SYNTHETIC_4931": true,
+        "PRIVATE_META_SENTINEL_7142": false,
+        "OLD_REVISION_SENTINEL_8137": false,
+        "XMP_SENTINEL_2854": true,
+        "ATTACHMENT_SENTINEL_9946": true,
+        "HIDDEN_NOTE_SENTINEL_3822": true
+      },
+      "secret_image": true,
+      "public_image": true,
+      "revision_markers": 1,
+      "prior_xref": false,
+      "attachments": 0,
+      "xmp_present": false,
+      "annotations": 0,
+      "producer_retained": true,
+      "pages": 2,
+      "objects": 28
+    }
+  },
+  "incremental_negative_control": {
+    "passed": false,
+    "checks": {
+      "source_unchanged": true,
+      "decoded_objects_and_raw_sentinels_absent": false,
+      "removed_image_bytes_absent": false,
+      "unmarked_image_bytes_remain": true,
+      "fresh_single_revision": false,
+      "current_hidden_channels_clear": true,
+      "engine_producer_retained": true,
+      "independent_text_targets_absent": true,
+      "independent_text_controls_remain": true,
+      "independent_visual_controls": true,
+      "page_count": true
+    },
+    "object_evidence": {
+      "sentinels": {
+        "SECRET_SYNTHETIC_4931": true,
+        "PRIVATE_META_SENTINEL_7142": true,
+        "OLD_REVISION_SENTINEL_8137": true,
+        "XMP_SENTINEL_2854": true,
+        "ATTACHMENT_SENTINEL_9946": true,
+        "HIDDEN_NOTE_SENTINEL_3822": true
+      },
+      "secret_image": true,
+      "public_image": true,
+      "revision_markers": 3,
+      "prior_xref": true,
+      "attachments": 0,
+      "xmp_present": false,
+      "annotations": 0,
+      "producer_retained": true,
+      "pages": 2,
+      "objects": 28
+    }
+  },
+  "unknown_inputs_refused": 5,
+  "overwrite_refused": true,
+  "environment": {
+    "python": "3.12.16",
+    "pymupdf": "1.26.6",
+    "pypdf": "6.21.4",
+    "pillow": "13.0.0",
+    "poppler_text": "25.03.0",
+    "poppler_raster": "26.05.0"
+  },
+  "input_arguments_rejected": true,
+  "observed_date": "2026-12-28",
+  "status": "research only; no approved production engine, no user documents"
+}

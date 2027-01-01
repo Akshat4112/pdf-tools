@@ -1,0 +1,130 @@
+{
+  "gdal_version": "GDAL 3.10.3, released 2025/04/01",
+  "read_only": true,
+  "ordinary_synthetic_sources": 2,
+  "positive": {
+    "sha256": "eb8ba824eb461ad9fc90b5bc339c07989b6bc2bfead1949c4a6a8346f908a831",
+    "epsg": 4326,
+    "data_axis_to_crs_axis": [
+      2,
+      1
+    ],
+    "raster_size": [
+      240,
+      180
+    ],
+    "dpi": 72,
+    "geo_transform": [
+      -0.2,
+      0.01,
+      0.0,
+      1.4,
+      0.0,
+      -0.01
+    ],
+    "neatline_lon_lat": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        1.0
+      ],
+      [
+        2.0,
+        1.0
+      ],
+      [
+        2.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ]
+    ],
+    "samples": [
+      {
+        "pdf_xy_points": [
+          20,
+          40
+        ],
+        "gdal_pixel_line": [
+          20,
+          140
+        ],
+        "lon_lat_degrees": [
+          0.0,
+          -0.0
+        ]
+      },
+      {
+        "pdf_xy_points": [
+          20,
+          140
+        ],
+        "gdal_pixel_line": [
+          20,
+          40
+        ],
+        "lon_lat_degrees": [
+          0.0,
+          1.0
+        ]
+      },
+      {
+        "pdf_xy_points": [
+          220,
+          140
+        ],
+        "gdal_pixel_line": [
+          220,
+          40
+        ],
+        "lon_lat_degrees": [
+          2.0,
+          1.0
+        ]
+      },
+      {
+        "pdf_xy_points": [
+          220,
+          40
+        ],
+        "gdal_pixel_line": [
+          220,
+          140
+        ],
+        "lon_lat_degrees": [
+          2.0,
+          -0.0
+        ]
+      },
+      {
+        "pdf_xy_points": [
+          120,
+          90
+        ],
+        "gdal_pixel_line": [
+          120,
+          90
+        ],
+        "lon_lat_degrees": [
+          1.0,
+          0.5
+        ]
+      }
+    ],
+    "full_raster_transform_extrapolates": true,
+    "fixture_viewport_rejects_outside": true
+  },
+  "negative": {
+    "sha256": "26a16ef679ea7e00915aabeefceb07cd291c02eb0fed6813a13d090f87ae50ed",
+    "viewport_absent": true,
+    "crs_or_transform_declared": false
+  },
+  "independent_distance_measurement": false,
+  "3d_input_to_gdal": false,
+  "production_qualified": false
+}

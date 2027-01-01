@@ -49,3 +49,16 @@ test('custom slide has centered bounds even with odd offsets', () => {
   const { picture } = make(3, 5, 72, { slide: { width: 11, height: 9 } })
   assert.deepEqual(picture, { x: 3, y: 0, width: 5, height: 9 })
 })
+
+test('integral raster sizes at 150 DPI do not gain a floating-point pixel', () => {
+  const limits = { maxSide: 900, maxPixels: 540000 }
+  const exact = make(288, 432, 150, limits)
+  assert.deepEqual([exact.pixelWidth, exact.pixelHeight], [600, 900])
+  assert.throws(() => make(288, 432.000001, 150, limits), /raster budget/)
+  const fractional = make(288, 432.000001, 150)
+  assert.deepEqual([fractional.pixelWidth, fractional.pixelHeight], [600, 901])
+  for (const [dpi, expected] of [[96, [384, 576]], [150, [600, 900]]]) {
+    const plan = make(288, 432, dpi)
+    assert.deepEqual([plan.pixelWidth, plan.pixelHeight], expected)
+  }
+})

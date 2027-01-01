@@ -1,0 +1,60 @@
+name: Synthetic rotated searchable-layer fixture
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'spike/pt-sp-005/searchable-layer-fixture.mjs'
+      - 'spike/pt-sp-005/verify-searchable-layer-fixture.py'
+      - 'spike/pt-sp-005/word-matrix*'
+      - 'spike/pt-sp-005/page-disposition*'
+      - 'spike/pt-sp-005/opaque-white*'
+      - 'spike/pt-sp-005/package*.json'
+      - 'app/src/assets/overlayFont.ts'
+      - '.github/workflows/searchable-layer-fixture.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'spike/pt-sp-005/searchable-layer-fixture.mjs'
+      - 'spike/pt-sp-005/verify-searchable-layer-fixture.py'
+      - 'spike/pt-sp-005/word-matrix*'
+      - 'spike/pt-sp-005/page-disposition*'
+      - 'spike/pt-sp-005/opaque-white*'
+      - 'spike/pt-sp-005/package*.json'
+      - 'app/src/assets/overlayFont.ts'
+      - '.github/workflows/searchable-layer-fixture.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: searchable-layer-fixture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: app/package.json
+          cache: npm
+          cache-dependency-path: spike/pt-sp-005/package-lock.json
+      - name: Placement and conservative existing-text checks
+        run: node --test spike/pt-sp-005/word-matrix.test.mjs spike/pt-sp-005/page-disposition.test.mjs
+      - name: Install existing locked local-fixture assets
+        working-directory: spike/pt-sp-005
+        run: npm ci --ignore-scripts --no-audit
+      - name: Install independent readers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils python3-venv
+          python3 -m venv "$RUNNER_TEMP/ocr-reader"
+          "$RUNNER_TEMP/ocr-reader/bin/python3" -m pip install --only-binary=:all: --no-deps pymupdf==1.28.0
+          printf '%s\n' "$RUNNER_TEMP/ocr-reader/bin" >> "$GITHUB_PATH"
+      - name: Check synthetic invisible layer with three readers and unchanged pixels
+        working-directory: spike/pt-sp-005
+        run: node searchable-layer-fixture.mjs
+      # No source scans, output PDFs, OCR words, models or screenshots uploaded.
