@@ -58,7 +58,57 @@ test('rotated and offset source crop previews and downloads the same visible are
   try {
     await apply.click()
     const downloadButton = page.getByRole('button', { name: /^Download / })
-    await expect(downloadButton).toBeVisible()
+    try {
+      await expect(downloadButton).toBeVisible()
+    } catch (originalError) {
+      // Failure-only, fixed synthetic compatibility diagnostic. Do not alter the
+      // click/render interval, assertion timeout, or capture document/DOM data.
+      try {
+        const receipt = await page.evaluate(() => {
+          const screen = Array.from(document.querySelectorAll('.tool-screen'))
+            .find(el => el.querySelector('h1')?.textContent?.trim() === 'Crop PDF')
+          if (!screen) return { toolPresent: false }
+          const phaseClasses = [
+            ['is-preview', 'configure'],
+            ['is-processing', 'processing'],
+            ['is-error', 'failed'],
+            ['is-cancelled', 'cancelled'],
+            ['is-result', 'result'],
+          ] as const
+          const phases = phaseClasses.filter(([cls]) => screen.querySelector('.state-panel.' + cls))
+            .map(([, phase]) => phase)
+          const genericPanel = !!screen.querySelector('.state-panel:not(.is-preview):not(.is-processing):not(.is-error):not(.is-cancelled):not(.is-result)')
+          const progress = screen.querySelector('.is-processing [role="progressbar"]')
+          const rawPercent = progress?.getAttribute('aria-valuenow')
+          const number = rawPercent == null ? NaN : Number(rawPercent)
+          const progressPercent = Number.isInteger(number) && number >= 0 && number <= 100
+            ? number : null
+          const allowed = ['E-INPUT-01', 'E-INPUT-02', 'E-INPUT-03', 'E-INPUT-04', 'E-INPUT-05',
+            'E-CONFIG-01', 'E-PROC-01', 'E-PROC-02', 'E-OUT-01', 'E-OUT-02', 'E-SYS-01']
+          const rawCode = screen.querySelector('.is-error .error-details code')?.textContent?.trim()
+          const buttons = Array.from(screen.querySelectorAll('button.btn-download'))
+          return {
+            toolPresent: true,
+            phase: phases.length === 1 && !genericPanel ? phases[0] :
+              phases.length > 1 || (phases.length !== 0 && genericPanel) ? 'ambiguous' :
+              genericPanel ? 'generic-state-panel' : 'no-state-panel',
+            progress: !progress ? 'absent' : progressPercent == null ? 'indeterminate' : 'numeric',
+            progressPercent,
+            errorCode: rawCode && allowed.includes(rawCode) ? rawCode : null,
+            downloadPresent: buttons.length > 0,
+            downloadVisible: buttons.some(button => {
+              const box = button.getBoundingClientRect()
+              const style = getComputedStyle(button)
+              return box.width > 0 && box.height > 0 && style.display !== 'none' && style.visibility !== 'hidden' && style.visibility !== 'collapse'
+            }),
+          }
+        })
+        console.info('CROP_FAILURE_STATE ' + JSON.stringify(receipt))
+      } catch {
+        console.info('CROP_FAILURE_STATE {"capture":"unavailable"}')
+      }
+      throw originalError
+    }
     // A real click must reach a connected download anchor without leaving
     // temporary links in the workspace. Do not intercept or synthesize downloads.
     await page.evaluate(() => {
