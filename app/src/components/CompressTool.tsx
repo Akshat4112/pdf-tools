@@ -39,7 +39,7 @@ function FirstPagePreview({ bytes, label }: { bytes: Uint8Array; label: string }
         const viewport = image.getViewport({ scale: Math.min(350 / base.width, 420 / base.height, 1) })
         target.width = Math.ceil(viewport.width)
         target.height = Math.ceil(viewport.height)
-        const canvasContext = target.getContext('2d')
+        const canvasContext = target.getContext('2d', { willReadFrequently: true })
         if (!canvasContext) throw Error()
         render = image.render({ canvas: target, canvasContext, viewport, background: '#ffffff' })
         await render.promise
