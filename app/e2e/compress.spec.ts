@@ -74,7 +74,7 @@ for i, (orig, result) in enumerate(zip(a,b)):
 `, before, after, raster ? 'yes' : 'no'], { stdio: 'pipe' })
 }
 
-test('conservative PDF repack verifies this fixture's original content and download; repeated run keeps original bytes', async ({ page }) => {
+test('conservative PDF repack verifies original content and download for this fixture; repeated run keeps original bytes', async ({ page }) => {
   const input = await source(true)
   await page.goto('compress/')
   await pick(page, input)
