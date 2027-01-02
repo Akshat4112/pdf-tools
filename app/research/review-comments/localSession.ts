@@ -9,6 +9,14 @@ const fail = (): never => { throw new Error('Review candidate requires a small o
 // Refuse active/interactively structured sources and annotation graphs, including
 // orphan dictionaries. This is intentionally a restrictive candidate, not a sanitizer.
 const refused = ['A','AA','OpenAction','JS','JavaScript','AcroForm','XFA','Names','Outlines','StructTreeRoot','OCProperties','Collection','EmbeddedFiles','AF','RichMedia','PieceInfo','UserUnit']
+const annotationSubtypes = new Set(['Text','Link','FreeText','Line','Square','Circle','Polygon','PolyLine','Highlight','Underline','Squiggly','StrikeOut','Stamp','Caret','Ink','Popup','FileAttachment','Sound','Movie','Widget','Screen','PrinterMark','TrapNet','Watermark','3D','Redact','Projection','RichMedia'].map(N))
+function optionalName(doc: PDFDocument, dict: PDFDict, key: string): PDFName | undefined {
+  const raw = dict.get(N(key), true)
+  if (raw === undefined) return undefined
+  const resolved = doc.context.lookup(raw)
+  if (!(resolved instanceof PDFName)) return fail()
+  return resolved
+}
 function admit(doc: PDFDocument): PageSize[] {
   const pending: PDFObject[] = doc.context.enumerateIndirectObjects().map(([,value]) => value)
   const seen = new Set<PDFObject>()
@@ -18,7 +26,11 @@ function admit(doc: PDFDocument): PageSize[] {
     if (seen.size >= 100_000) fail()
     seen.add(value)
     if (value instanceof PDFDict) {
-      if ((value.has(N('Annots')) && !(value.lookupMaybe(N('Annots'), PDFArray)?.size()===0)) || refused.some(key => value.has(N(key))) || value.get(N('Type')) === N('Annot')) fail()
+      const type = optionalName(doc, value, 'Type'), subtype = optionalName(doc, value, 'Subtype')
+      // Annotation Type is optional. Refuse known annotation subtypes and
+      // ambiguous rectangular subtype dictionaries even if orphaned, including
+      // indirect names. Ordinary source admission is deliberately narrow.
+      if ((value.has(N('Annots')) && !(value.lookupMaybe(N('Annots'), PDFArray)?.size()===0)) || refused.some(key => value.has(N(key))) || type === N('Annot') || (subtype && (annotationSubtypes.has(subtype) || value.has(N('Rect'))))) fail()
       for (const [,child] of value.entries()) pending.push(child)
     } else if (value instanceof PDFArray) {
       for (let i=0;i<value.size();i++) pending.push(value.get(i))

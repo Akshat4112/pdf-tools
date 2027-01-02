@@ -36,3 +36,17 @@ test('rejects invalid plan and source without changing retained draft',async()=>
  const d=await PDFDocument.load(bytes);d.getPage(0).setRotation(degrees(90));await expect(openReviewSession(await d.save())).rejects.toThrow()
  d.getPage(0).setRotation(degrees(0));d.catalog.set(PDFName.of('OpenAction'),d.context.obj([]));await expect(openReviewSession(await d.save())).rejects.toThrow()
 })
+
+
+test('refuses orphan annotation dictionaries with indirect or optional Type and ambiguous names',async()=>{
+ for(const variant of ['indirect-type','optional-type','indirect-subtype','ambiguous-type','unknown-rectangular-subtype'] as const){
+  const doc=await PDFDocument.create();doc.addPage([200,300]).drawText('Synthetic orphan control')
+  const object=doc.context.obj({Subtype:'Text',Rect:[20,20,40,40]})
+  if(variant==='indirect-type')object.set(PDFName.of('Type'),doc.context.register(PDFName.of('Annot')))
+  if(variant==='indirect-subtype')object.set(PDFName.of('Subtype'),doc.context.register(PDFName.of('Text')))
+  if(variant==='ambiguous-type')object.set(PDFName.of('Type'),doc.context.obj(17))
+  if(variant==='unknown-rectangular-subtype')object.set(PDFName.of('Subtype'),PDFName.of('InventedUnknown'))
+  doc.context.register(object)
+  await expect(openReviewSession(await doc.save())).rejects.toThrow()
+ }
+})
