@@ -1,0 +1,74 @@
+{
+  "scope": "synthetic browser-compatible literal text reconstruction; Node execution only",
+  "node": "v24.24.0",
+  "pdf_lib": "1.17.1",
+  "fetch_attempts": 0,
+  "positive": {
+    "literal": {
+      "source_sha256": "037461e2c57aa3c12ac34747dc3446dacec9664d13604220d2c28341c2f64a21",
+      "pdf_sha256": "620917c825e467fb2bff38c6c6210690ff1d0776120504dd46c5f0d028a03d7f",
+      "repeat_byte_identical": true,
+      "independent": {
+        "pages": [
+          {
+            "lines": 4,
+            "exact_text_and_sizes": true,
+            "within_bounds": true,
+            "links_annotations_widgets_images_embeds_and_action_keys_absent": true,
+            "raster_sha256": "c74e5c23cd43395ddc97a28ae864c0816659df7376121546a89b0e57b8483de9"
+          }
+        ],
+        "poppler_exact_lines": true,
+        "page_count": 1
+      }
+    },
+    "pagination": {
+      "source_sha256": "0b9c3b7ad37617d9f9281b3795c15a4f15f01f030493b1787ab1ac35fd21b0e9",
+      "pdf_sha256": "d969b9ac6f618bb6e91d9d3cc4d6f105ce55cbe527771c28ea7d9206f1cf8b6d",
+      "repeat_byte_identical": true,
+      "independent": {
+        "pages": [
+          {
+            "lines": 20,
+            "exact_text_and_sizes": true,
+            "within_bounds": true,
+            "links_annotations_widgets_images_embeds_and_action_keys_absent": true,
+            "raster_sha256": "6a3e8a01b64a03b180114dedfa98e5ac13af286be298f2bda9b3fec2edbb3389"
+          },
+          {
+            "lines": 1,
+            "exact_text_and_sizes": true,
+            "within_bounds": true,
+            "links_annotations_widgets_images_embeds_and_action_keys_absent": true,
+            "raster_sha256": "8f965ad8dd6764ba3946ed1859c1dd5a3b1e91428f0981190000f9d04bc4b50f"
+          }
+        ],
+        "poppler_exact_lines": true,
+        "page_count": 2
+      }
+    }
+  },
+  "refusals": {
+    "script_marker": "outside literal block profile",
+    "script_nested": "outside literal block profile",
+    "stylesheet": "outside literal block profile",
+    "remote_image": "outside literal block profile",
+    "attributes": "outside literal block profile",
+    "event_attribute": "outside literal block profile",
+    "url_link": "outside literal block profile",
+    "comment": "outside literal block profile",
+    "doctype": "outside literal block profile",
+    "nested": "outside literal block profile",
+    "unbalanced": "outside literal block profile",
+    "trailing": "outside literal block profile",
+    "numeric_entity": "unsupported entity",
+    "unknown_entity": "unsupported entity",
+    "nonascii": "non-ASCII source",
+    "whitespace": "unsupported whitespace/empty block",
+    "multiline": "block line break/control",
+    "empty": "empty input",
+    "wide": "measured line width",
+    "pages": "pagination limit",
+    "source": "source byte limit"
+  }
+}
