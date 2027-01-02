@@ -1,5 +1,5 @@
 import {test,expect} from 'vitest'
-import {placement,tintPixels,defaults} from '../tools/rasterOverlayPlan'
+import {placement,resolvePageMapping,tintPixels,defaults} from '../tools/rasterOverlayPlan'
 import {inspectOrdinary} from '../tools/rasterOverlayFlow'
 import {ordinaryFixture,formFixture} from './rasterOverlayFixtures'
 test('mixed geometry placement and rejected outside offsets',()=>{
@@ -29,4 +29,14 @@ test('small ordinary opaque image XObject is admitted under declared dimensions'
  const source=await ordinaryFixture(false,false,1,true)
  const result=await inspectOrdinary(source,new AbortController().signal)
  try{expect(result.pages).toHaveLength(1)}finally{await result.reader.destroy()}
+})
+
+test('explicit one-to-one base assignment validates every overlay page index',()=>{
+ expect(resolvePageMapping(4,4)).toEqual([1,2,3,4])
+ expect(resolvePageMapping(4,2,'2, 1, 2, 1')).toEqual([2,1,2,1])
+ expect(resolvePageMapping(1,4,'4')).toEqual([4])
+ expect(resolvePageMapping(4,1,'1,1,1,1')).toEqual([1,1,1,1])
+ expect(()=>resolvePageMapping(4,2)).toThrow('matching page counts')
+ for(const input of ['1','1,2,1,','1,2,1,3','1,2,1,0','1,2,1,1e0','1,2,1,01','1,2,1,1.0',' '.repeat(65)])expect(()=>resolvePageMapping(4,2,input)).toThrow()
+ expect(()=>resolvePageMapping(5,2,'1,1,1,1,1')).toThrow()
 })
