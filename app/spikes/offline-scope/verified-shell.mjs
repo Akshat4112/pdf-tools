@@ -62,6 +62,11 @@ async function run(browser,scope,dedicatedOrigin){
     await unrelated.evaluate(async({name,value})=>{
       const c=await caches.open(name);await c.put(location.href,new Response(value))
     },{name:siblingCache,value:siblingSentinel})
+    // Keep an originally uncontrolled same-origin observer for the dedicated
+    // case. Unlike the reloaded sibling below, this page is never navigated
+    // after registration, and the fixture does not claim existing clients.
+    const cacheObserver=dedicatedOrigin?await context.newPage():unrelated
+    if(dedicatedOrigin)await cacheObserver.goto(base+sibling)
     const app=await context.newPage()
     await app.goto(base+scope)
     const registrationScope=await app.evaluate(async({workerPath,scope})=>{
@@ -75,6 +80,7 @@ async function run(browser,scope,dedicatedOrigin){
     await unrelated.reload()
     if(!dedicatedOrigin)assert.equal(await unrelated.evaluate(()=>navigator.serviceWorker.controller),null)
     else assert.equal(await unrelated.evaluate(()=>navigator.serviceWorker.controller?.scriptURL),base+workerPath)
+    assert.equal(await cacheObserver.evaluate(()=>navigator.serviceWorker.controller),null)
     const keys=()=>app.evaluate(async name=>{
       const cache=await caches.open(name);return (await cache.keys()).map(item=>item.url).sort()
     },active.manifest.cacheName)
@@ -114,9 +120,9 @@ async function run(browser,scope,dedicatedOrigin){
     await queryNav.close()
     await context.setOffline(false)
 
-    // Shared-origin update: same URL for worker, immutable different content paths.
-    // The failed revision has same-size wrong bytes, rather than only a 503.
-    if(!dedicatedOrigin){
+    // Both origins: same worker URL, immutable content paths. The failed
+    // revision has same-size wrong bytes, rather than only a 503.
+    {
       async function update(){
         return app.evaluate(async()=>{
           const registration=await navigator.serviceWorker.ready
@@ -145,9 +151,19 @@ async function run(browser,scope,dedicatedOrigin){
       await context.setOffline(true);await expect(app.locator('#status')).toHaveText('ready v1',waitOptions)
       assert.match(await app.evaluate(async path=>await (await fetch(path)).text(),one.app.path),/ready v1/)
       await context.setOffline(false)
-      // Close old controlled tab to let v2 activate without force activation.
+      // A root registration controls the reloaded sibling as well. Closing
+      // the app alone must not force v2 to take over that old controlled tab.
       await app.close()
-      await unrelated.waitForFunction(async({name,old,scope})=>{
+      if(dedicatedOrigin){
+        assert.equal(await unrelated.evaluate(async()=>!!(await navigator.serviceWorker.ready).waiting),true)
+        await context.setOffline(true)
+        assert.match(await unrelated.evaluate(async path=>await (await fetch(path)).text(),one.app.path),/ready v1/)
+        await context.setOffline(false)
+        await unrelated.close()
+      }
+      // Only after every old controlled client has closed may v2 activate.
+      assert.equal(await cacheObserver.evaluate(()=>navigator.serviceWorker.controller),null)
+      await cacheObserver.waitForFunction(async({name,old,scope})=>{
         const reg=await navigator.serviceWorker.getRegistration(scope)
         const keys=await caches.keys();return reg?.active?.state==='activated'&&keys.includes(name)&&!keys.includes(old)
       },{name:two.manifest.cacheName,old:one.manifest.cacheName,scope},waitOptions)
@@ -159,7 +175,7 @@ async function run(browser,scope,dedicatedOrigin){
       // Tamper using an uncontrolled sibling's same-origin network Response of correct URL/MIME/length.
       // No automatic replacement is performed on read; receipt digest check must fail closed.
       await context.setOffline(false);corruptPath=two.app.path
-      await unrelated.evaluate(async({path,name})=>{
+      await cacheObserver.evaluate(async({path,name})=>{
         const response=await fetch(path,{cache:'no-store'});const cache=await caches.open(name);await cache.put(path,response)
       },{path:two.app.path,name:two.manifest.cacheName})
       corruptPath=null
@@ -167,11 +183,8 @@ async function run(browser,scope,dedicatedOrigin){
       assert.equal(status,503)
       await teardown(newer,[two.manifest.cacheName,one.manifest.cacheName])
       await newer.close()
-    }else{
-      await teardown(app,[one.manifest.cacheName,two.manifest.cacheName])
-      await app.close()
     }
-    await unrelated.close()
+    await cacheObserver.close()
     const after=await context.newPage();await after.goto(base+scope)
     assert.equal(await after.evaluate(()=>navigator.serviceWorker.controller),null)
     const final=await after.evaluate(async({name,path})=>{
@@ -183,8 +196,8 @@ async function run(browser,scope,dedicatedOrigin){
     const cleared=await context.newPage();await assert.rejects(cleared.goto(base+scope,{timeout:10_000}))
     console.log(JSON.stringify({scope,dedicatedOrigin,coldOfflineUnavailable:true,warmOfflineNavigation:true,
       staticAssets:one.manifest.assets.length,uncachedVariants:7,siblingCachePreserved:true,
-      updateHashFailureRejected:dedicatedOrigin?'not-run':true,staleAssetUnavailable:dedicatedOrigin?'not-run':true,
-      corruptedCacheReadRejected:dedicatedOrigin?'not-run':true,teardownVerified:true}))
+      updateHashFailureRejected:true,staleAssetUnavailable:true,
+      corruptedCacheReadRejected:true,rootSiblingDelaysActivation:dedicatedOrigin?'verified':'not-applicable',teardownVerified:true}))
   }finally{await context.close();await new Promise(resolve=>server.close(resolve));await new Promise(resolve=>otherServer.close(resolve))}
 }
 async function teardown(page,names){
