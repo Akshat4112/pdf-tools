@@ -253,3 +253,45 @@ The December 28 assessment above is historical. [PR #590](https://github.com/Aks
 Subsequent exact candidate #591 `2ec029863198186ecc88a38bbe5c1d823db55b92` failed the same locked Linux WebKit crop Download-visibility assertion ([run 52499910212](https://github.com/Akshat4112/pdf-tools/actions/runs/52499910212)). It remains **unmerged/held**. Stacked draft [#592](https://github.com/Akshat4112/pdf-tools/pull/592) `3d07da8a55c66b886f75d3e309cd70d0f3b5ceee` is diagnostic-only, with unchanged quick-path output assertions and an additional settled-preview control; hosted result pending at review. No fix is claimed. Keep native sign-off and feature release separate.
 
 Exact #590 merge deployment [Pages run 52499749576](https://github.com/Akshat4112/pdf-tools/actions/runs/52499749576) succeeded, including [artifact-matching production canary](https://github.com/Akshat4112/pdf-tools/actions/runs/52499749576/job/162421438091) (50 route documents and six actual synthetic downloaded workflows) and deployed privacy smoke. Independent HTTPS receipt readback returned merge SHA `2212747f8b8b3d108fa38e41300e974f1e9f2cb7`, 50 pages. Exact push compatibility succeeded; general checks still in progress at review. Do not equate this currently deployed maintenance fix with native/device approval.
+
+## 2027-01-02 exact-main static and package review (not a release)
+
+Reviewed `9abd3f03393a15213236495854e7a239563bcc7b`; the unchanged app lock SHA-256 is `b1d03e79dd91482d25b6e682a7002242e3888b19bf9aa0d21c21747bd56493d7`. Both legacy and custom-domain source builds used the already installed exact-lock dependencies. No new package, dependency/lock, runtime, route, deployment, quota or browser-gate change is proposed. The capacity report now checks the installed version **and declared license of every direct runtime manifest** against the lock and the exact matching direct runtime row in the generated distribution inventory. It separates lock flags (`dev`/`optional`) and lists optional non-dev records, while classifying executable-looking asset filenames outside the byte-verified PDF.js WASM directory for explicit review. These are bookkeeping checks, not an installed transitive dependency census, binary-signature scan, license-text/legal conclusion or bundler reachability proof. Unclassified entries are reported, not automatically approved. Seven isolated tests (previous five plus direct manifest/notice drift and additional executable inventory) pass.
+
+### Package and advisory refresh
+
+The package inventory has 125 non-root records: 12 non-dev non-optional, 12 optional non-dev, 44 dev non-optional, 57 optional dev. The 12 optional non-dev entries are the PDF.js Node canvas package and 11 platform-specific variants (MIT), not evidence that these native binaries are shipped. All seven direct versions/licenses agree with installed package manifests and the generated notice inventory. The lock integrity/SPDX self-test passed. Both full and production-only `npm audit --package-lock-only --json` (npm 11.21.3, same lock) returned successfully with zero reported findings. This is a point-in-time database result, not a complete security audit or exemption. The [fflate advisory](https://github.com/advisories/GHSA-x98h-6g6q-7pp7) still lacks structured mapped ranges; the [maintainer 0.8.4 release](https://github.com/101arrowz/fflate/releases/tag/v0.8.4) and #590's tested remediation remain the relevant evidence. All three direct manifest/lock locations now resolve 0.8.4. The [Mozilla PDF.js advisory](https://github.com/mozilla/pdf.js/security/advisories/GHSA-hq66-cqwq-w95j) still names 6.2.108 as a patched version; the current lock is later. Reassess known advisories independently of npm before R3; no full advisory absence or exploit test is asserted.
+
+Public npm registry `latest` metadata was queried directly (metadata only, not package tarballs) on January 2. Versions and declared licenses below are observations, not upgrade recommendations or proof of license compliance:
+
+| Package | Current exact pin | Registry latest | Declared license (pin and latest) |
+| --- | ---: | ---: | --- |
+| [PDF.js](https://registry.npmjs.org/pdfjs-dist/latest) | 6.4.299 | 6.5.438 | Apache-2.0 |
+| [pdf-lib](https://registry.npmjs.org/pdf-lib/latest) | 1.17.1 | 1.17.1 | MIT |
+| [fontkit](https://registry.npmjs.org/@pdf-lib%2ffontkit/latest) | 1.1.1 | 1.1.1 | MIT |
+| [ZIP.js](https://registry.npmjs.org/@zip.js%2fzip.js/latest) | 2.23.0 | 2.41.0 | BSD-3-Clause |
+| [fflate](https://registry.npmjs.org/fflate/latest) | 0.8.4 | 0.8.4 | MIT |
+| [React](https://registry.npmjs.org/react/latest) / [React DOM](https://registry.npmjs.org/react-dom/latest) | 19.2.8 | 19.3.1 | MIT |
+| [Vite](https://registry.npmjs.org/vite/latest) (dev/build) | 8.3.7 | 8.4.6 | MIT |
+| [Node canvas](https://registry.npmjs.org/@napi-rs%2fcanvas/latest) (optional) | 1.0.10 | 1.2.1 | MIT |
+| [pako](https://registry.npmjs.org/pako/latest) (transitive) | 1.0.11 | 3.0.3 | MIT AND Zlib |
+
+Do not advance ZIP.js, PDF.js or React independently of their scoped archive/worker/paired-rendering qualification. No available newer pdf-lib or fontkit publication was observed; their trusted-font and tested-corpus restrictions remain. New OCR/redaction/password/Office engines remain individually unapproved; this report cannot qualify their models, WASM, transitive notices or runtime behavior.
+
+### Exact static footprint receipts
+
+Both source builds (`npm run build`, including application TypeScript and locale-index verification) and the custom-domain check passed. Revised static report returns:
+
+| Metric | Legacy raw / simulated gzip bytes | Domain raw / simulated gzip bytes |
+| --- | ---: | ---: |
+| Whole distribution | 10,343,271 / 4,494,695 (499 files) | 10,312,329 / 4,493,551 (500 files) |
+| Initial JS closure | 265,307 / 85,011 | 265,069 / 84,857 |
+| Initial CSS closure | 44,864 / 9,205 | 44,864 / 9,205 |
+| PDF.js legacy worker | 1,321,307 / 393,030 | same |
+| PDF.js support CMaps / standard fonts (raw) | 1,167,747 / 798,046 | same |
+| PDF.js support WASM group (raw) | 1,543,489 | same |
+| ICC group (raw) | 15,017 | same |
+
+Existing hard startup byte ceilings have raw/gzip JS headroom 17,741 / 2,989 (legacy), 17,979 / 3,143 (domain) and raw/gzip CSS headroom 136 / 795 on both. These static numbers are not a measured browser/startup timing pass. The report verified exact PDF.js copied assets and 15 notice-like entries in each dist. Four executable-looking assets (`jbig2.wasm`, `openjpeg.wasm`, `qcms_bg.wasm`, `quickjs-eval.wasm`) are all in the byte-verified PDF.js support directory; zero unclassified executable-looking filenames were found. No claim follows that every executable byte is recognized or loaded eagerly.
+
+The [GitHub Pages usage limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) still specify site size up to 1 GB, a soft 100 GB/month transfer limit and ten-minute deployment timeout. Current whole-dist footprint is roughly 1% of the site-size limit, **not** per-visit bytes or a monthly-traffic measurement. Usage terms also restrict commercial hosting and sensitive transactions; this local-processing scope does not authorize transmitting user passwords, other sensitive data or adding a commercial backend. Recheck actual authorized hosting suitability separately if the business model changes. Preserve existing limits, no third-party analytics/cache, and measure real cold/warm action transfer, memory/loss of process, cancel/reset/retry, over-limit refusals, independent downloaded-output readback and native iPhone/Android acceptance at exact R3 candidate. Current source-build static inventory does not establish deployed artifact bytes or measured physical capacity. #206, #203/#204 remain open.
