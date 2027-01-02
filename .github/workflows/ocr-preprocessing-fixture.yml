@@ -32,7 +32,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Pinned independent image reader
-        run: python3 -m pip install --only-binary=:all: --no-deps Pillow==13.0.0
+        run: |
+          python3 -m pip install --only-binary=:all: --no-deps Pillow==13.0.0
       - name: Bounded raster and inverse geometry tests
         run: node --test spike/pt-adv-001/preprocess.test.mjs
       - name: Fixed in-memory input and actual generated image readback
