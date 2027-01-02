@@ -59,6 +59,10 @@ function selectedNameTree(tree:PDFDict,id:string):PDFDict|undefined{
   for(let i=0;i<pairs.size();i+=2){
    const key=ascii(pairs.lookup(i)),spec=pairs.get(i+1)
    if((previous!==undefined&&key<=previous)||!(spec instanceof PDFRef)||specs.has(spec.toString())||leaves.has(spec.toString()))throw unsupported()
+   // Validate every nested pair's structural file-spec reference, even if a
+   // valid earlier entry was selected. Decode/storage eligibility is still
+   // checked only for the selected file spec below.
+   if(name(dict(pairs.lookup(i+1)).lookup(N('Type')))!=='Filespec')throw unsupported()
    specs.add(spec.toString());first??=key;treeFirst??=key;previous=key
    remember(key,pairs,i)
   }

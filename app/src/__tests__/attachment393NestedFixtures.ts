@@ -1,6 +1,6 @@
 import {PDFDocument,PDFName,PDFString,type PDFRef} from 'pdf-lib'
 export const nestedText=new TextEncoder().encode('Synthetic second leaf: Grüße.\n')
-export type NestedVariant='ordinary'|'bad-limits'|'root-limits'|'duplicate-key'|'out-of-order'|'leaf-alias'|'spec-alias'|'deep'|'non-ascii'|'compressed'|'portfolio'|'oversize'|'too-many-leaves'
+export type NestedVariant='ordinary'|'bad-limits'|'root-limits'|'duplicate-key'|'out-of-order'|'leaf-alias'|'spec-alias'|'deep'|'non-ascii'|'compressed'|'portfolio'|'oversize'|'too-many-leaves'|'spec-value'|'spec-type'|'spec-missing-type'
 export async function makeNestedAttachmentFixture(variant:NestedVariant='ordinary'){
  const doc=await PDFDocument.create({updateMetadata:false}),ctx=doc.context
  doc.addPage([180,240]);doc.addPage([240,180])
@@ -16,7 +16,9 @@ export async function makeNestedAttachmentFixture(variant:NestedVariant='ordinar
  }
  const first=spec('alpha.txt',firstText),secondKey=variant==='duplicate-key'?'alpha.txt':variant==='non-ascii'?'über.txt':'zulu.txt'
  const payload=variant==='oversize'?new Uint8Array(256*1024+1).fill(65):nestedText
- const second=variant==='spec-alias'?first:spec(secondKey,payload,variant==='compressed')
+ const second=variant==='spec-alias'?first:variant==='spec-value'?ctx.register(ctx.obj(17)):
+  variant==='spec-type'?ctx.register(ctx.obj({Type:'Page'})):variant==='spec-missing-type'?ctx.register(ctx.obj({F:name(secondKey)})):
+  spec(secondKey,payload,variant==='compressed')
  const a=leaf('alpha.txt',first),z=leaf(secondKey,second,variant==='bad-limits'?'wrong.txt':secondKey)
  let children=[a,z]
  if(variant==='out-of-order')children=[z,a]
