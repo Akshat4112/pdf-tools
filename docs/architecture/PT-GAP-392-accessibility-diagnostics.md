@@ -26,3 +26,22 @@ Fixed synthetic receipts include declared `/K` order `[1,0]` against marked-cont
 ## Remediation decision gate (not implemented or approved by these findings)
 
 A future separately reviewed authoring phase should define supported PDF structure editions and validation tooling before edits: language changes with BCP-47 syntax plus actual document/passage-language review; page-tag and reading-order mapping between marked content, structural parents and reciprocal ParentTree associations; reviewed meaningful image Alt/decorative-artifact decisions tied to real content; form labels, grouping, descriptions and actual keyboard operation. Each operation needs explicit user review, fail-closed handling for unsupported or signed/locked inputs, original-source preservation, independent output structure/appearance/text/content-reference invariants, validation using a qualified independent PDF/UA checker for the selected edition and manual testing with assistive technology (heading/order/table/link/image/form behavior). Human review must confirm meaning; a numeric diagnostic count or validator pass alone is not certification. The authoring and validation remit needs product/owner agreement and a separate tested implementation; #150/#151 cover app UX/accessibility, not document conformance. Keep #392 open for any unapproved remediation and conformance scope; this candidate is read-only report evidence only.
+
+## Reciprocal ParentTree association research probe (fixed synthetic fixtures only)
+
+The existing read-only browser report does not verify reciprocal ParentTree associations. A separate local research probe, `python3 spike/pt-accessibility-order-eval/verify_parent_tree.py`, uses the already-established independent PyMuPDF reader to build and reopen ten in-memory PDF 1.7 fixtures. It accepts no document path or external bytes and writes no source PDF or report file. It compares the owning StructElem for each numeric MCID on an explicitly identified page against the corresponding slot in that page's flat ParentTree entry. The fixture corpus has real marked-content streams, including reused MCID zero on separate page namespaces. The output contains only fixed synthetic labels, statuses and aggregate counts.
+
+| Fixed case | Matched | Missing | Mismatched | Unexpected | Status |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Matching associations | 3 | 0 | 0 | 0 | Compared |
+| Null slot | 2 | 1 | 0 | 0 | Compared |
+| Omitted page entry | 2 | 1 | 0 | 0 | Compared |
+| Swapped owning elements | 1 | 0 | 2 | 0 | Compared |
+| Cross-page owner | 2 | 0 | 1 | 0 | Compared |
+| Extra slot | 3 | 0 | 0 | 1 | Compared |
+| Duplicate key, unknown owner, nested number tree | — | — | — | — | Unsupported |
+| Untagged control | — | — | — | — | Not declared |
+
+A comparison is an association check, not an accessibility pass. The fixture-only grammar deliberately rejects unsupported shapes instead of producing passing zero counts. Its tiny fixed dimensions and direct MCID/flat-number-tree cases are not a general PDF parser or document scanner. The probe does not assess reading-order meaning, language correctness, alternative-text adequacy, form-label semantics, keyboard/assistive-technology behavior or PDF/UA validity. It neither edits a PDF nor changes the browser report, and it is not a remediation engine. Production diagnostics would require separately reviewed supported formats and bounds, wider independent malformed/reference coverage, application tests and manual verification. #392 remains open.
+
+Local research entry point verified on PyMuPDF 1.26.6 (10 fixture checks); the existing dedicated workflow also invokes it with its pinned PyMuPDF version. Hosted execution remains to be verified for this revision.
