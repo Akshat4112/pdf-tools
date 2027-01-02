@@ -1,0 +1,80 @@
+{
+  "positive": {
+    "ordinary": {
+      "all_independent_previews_exact": true,
+      "changed_pixels": 576,
+      "output_sha256": "5baa2bd37f4887115b8ee0c2e574cd446e554a02ed8e986094eac9b551f5565a",
+      "placement_count": 3,
+      "retained_shared_image_xref": 5,
+      "selected_new_image_xref": 10,
+      "selection": {
+        "bbox": [
+          50,
+          41,
+          74,
+          65
+        ],
+        "content_xref": 8,
+        "image_sha256": "90977df7d916a1c174d92986aa4d07ef71d75c03e739b1c59f458fb2cf15e447",
+        "image_xref": 6,
+        "operator_index": 6,
+        "page": 0,
+        "page_xref": 4,
+        "preview_sha256": "0e121608fe0ee3ba4da0a07b083c0272ac98cea79afc6aaa7023c18197e6e78e",
+        "resource_name": "/Im0",
+        "resource_xref": 7,
+        "selection_id": "11541b68bb36917484a7ca8ae286fe47d9f83d0016a7710ab0bc58f22a9e5cca",
+        "source_sha256": "9318ccaf31ca15c21797b321ee300ab26b974a6bbaddac75c4fc233279a8ffc4"
+      },
+      "source_sha256": "9318ccaf31ca15c21797b321ee300ab26b974a6bbaddac75c4fc233279a8ffc4",
+      "unaffected_page_content_and_pixels_exact": true,
+      "visual_overlay_equivalent_but_refused": true
+    },
+    "renamed-reordered": {
+      "all_independent_previews_exact": true,
+      "changed_pixels": 576,
+      "output_sha256": "6cea1056ecb10dd4399d5f17acb8a433fe65ae0f1b6b3400148f1633e9d6a1bc",
+      "placement_count": 3,
+      "retained_shared_image_xref": 5,
+      "selected_new_image_xref": 10,
+      "selection": {
+        "bbox": [
+          50,
+          41,
+          74,
+          65
+        ],
+        "content_xref": 8,
+        "image_sha256": "90977df7d916a1c174d92986aa4d07ef71d75c03e739b1c59f458fb2cf15e447",
+        "image_xref": 6,
+        "operator_index": 2,
+        "page": 0,
+        "page_xref": 4,
+        "preview_sha256": "0e121608fe0ee3ba4da0a07b083c0272ac98cea79afc6aaa7023c18197e6e78e",
+        "resource_name": "/Alternate",
+        "resource_xref": 7,
+        "selection_id": "bda7668f982a9bc1169db1010f4be410d37a49c61ee2bc0bdfcab3f9bd1dfb0e",
+        "source_sha256": "b59cc911d3ccd49490d91f5cda8b0605bf2b8a74beb525ab7391a2976bd305e7"
+      },
+      "source_sha256": "b59cc911d3ccd49490d91f5cda8b0605bf2b8a74beb525ab7391a2976bd305e7",
+      "unaffected_page_content_and_pixels_exact": true,
+      "visual_overlay_equivalent_but_refused": true
+    }
+  },
+  "refusals": {
+    "changed_operator": "stale or tampered selection",
+    "extra": "unsupported operator count",
+    "missing_confirmation": "explicit fixture confirmation required",
+    "overlap": "overlapping image placements",
+    "rotate": "unsupported page geometry or rotation",
+    "second_page_scope": "fixed first-page edit scope",
+    "shared-content": "shared page contents unsupported",
+    "skew": "unsupported image geometry",
+    "stale_source": "stale or tampered selection",
+    "tampered_bbox": "stale or tampered selection",
+    "tampered_id": "stale or tampered selection",
+    "tampered_preview": "stale or tampered selection",
+    "unadmitted_bytes": "source is not an admitted synthetic fixture"
+  },
+  "scope": "fixed invented identity-bound placement handoff only"
+}
