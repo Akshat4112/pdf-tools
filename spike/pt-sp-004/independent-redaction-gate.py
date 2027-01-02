@@ -32,13 +32,13 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def make_fixed_source(path):
+def make_fixed_source(path, *, shared_hidden_image=False):
     doc = mu.open()
     p = doc.new_page(width=400, height=300)
     p.insert_text((50, 70), TEXT.decode(), fontsize=13)
     # Visible independent control, outside all review marks.
     p.insert_text((170, 150), CONTROL[0], fontsize=13)
-    p.insert_image(mu.Rect(48, 128, 108, 188),
+    secret_xref = p.insert_image(mu.Rect(48, 128, 108, 188),
                    pixmap=mu.Pixmap(mu.csRGB, 24, 24, SECRET_PIXELS, 0))
     p.insert_image(mu.Rect(280, 190, 340, 250),
                    pixmap=mu.Pixmap(mu.csRGB, 24, 24, PUBLIC_PIXELS, 0))
@@ -48,6 +48,11 @@ def make_fixed_source(path):
     annotation.update()
     second = doc.new_page(width=400, height=300)
     second.insert_text((50, 70), CONTROL[1], fontsize=13)
+    # Negative fixture only: the same underlying image remains referenced by
+    # a second page's content outside the MediaBox. It is not visible there,
+    # but a fresh save may retain its bytes because the reference is live.
+    if shared_hidden_image:
+        second.insert_image(mu.Rect(410, 20, 470, 80), xref=secret_xref)
     doc.set_metadata({"title": META.decode(), "subject": OLD.decode()})
     doc.set_xml_metadata("<x:xmpmeta xmlns:x='adobe:ns:meta/'>"+XMP.decode()+"</x:xmpmeta>")
     doc.embfile_add("synthetic.txt", ATTACH, filename="synthetic.txt")
@@ -177,6 +182,18 @@ def object_payloads(path):
     return reader, payloads
 
 
+def image_refs(page):
+    # Independent reference graph: distinguish a shared object from merely
+    # equal decoded image bytes in different objects.
+    xobjects = page["/Resources"].get("/XObject", {}).get_object()
+    refs = set()
+    for name in xobjects:
+        ref = xobjects.raw_get(name)
+        if isinstance(ref, IndirectObject) and ref.get_object().get("/Subtype") == "/Image":
+            refs.add((ref.idnum, ref.generation))
+    return refs
+
+
 def leakage(path):
     raw = path.read_bytes()
     reader, payloads = object_payloads(path)
@@ -275,6 +292,30 @@ def main():
         incremental_result=verify_candidate(source,incremental,known)
         assert not incremental_result["passed"] and not incremental_result["checks"]["fresh_single_revision"]
         assert incremental_result["object_evidence"]["sentinels"][OLD.decode()]
+        # A second fixed source intentionally retains a nonvisible shared
+        # XObject reference. Neither visual coverage nor text extraction may
+        # be mistaken for successful removal of the shared image bytes.
+        shared_source=root/"shared-hidden-source.pdf"
+        shared_sha=make_fixed_source(shared_source,shared_hidden_image=True)
+        shared_reader=PdfReader(shared_source,strict=True)
+        common=image_refs(shared_reader.pages[0]) & image_refs(shared_reader.pages[1])
+        assert len(common)==1
+        shared_id,shared_generation=next(iter(common))
+        assert IndirectObject(shared_id,shared_generation,shared_reader).get_object().get_data()==SECRET_PIXELS
+        assert leakage(shared_source)["secret_image"]
+        assert raster(source,2).tobytes()==raster(shared_source,2).tobytes()
+        assert extracted(source)==extracted(shared_source)
+        shared_output=root/"shared-hidden-output.pdf"
+        maintained_engine_candidate(shared_source,shared_output,shared_sha)
+        shared_result=verify_candidate(shared_source,shared_output,shared_sha)
+        assert not shared_result["passed"],shared_result
+        # All original independent checks except retained target image bytes
+        # must pass. Failure here cannot be explained by obvious visual/text,
+        # stale revision or conventional metadata/attachment/annotation leak.
+        assert [name for name,passed in shared_result["checks"].items() if not passed]==["removed_image_bytes_absent"],shared_result
+        retained_reader=PdfReader(shared_output,strict=True)
+        retained_refs=image_refs(retained_reader.pages[1])
+        assert any(IndirectObject(i,g,retained_reader).get_object().get_data()==SECRET_PIXELS for i,g in retained_refs)
         # Unsupported fixtures refused by exact identity, not generic parser qualification.
         unsupported=[b"%PDF malformed", source.read_bytes()+b"\n% changed"]
         for kind in ("rotated","encrypted","form"):
@@ -298,7 +339,7 @@ def main():
         else: raise AssertionError("overwrite unexpectedly allowed")
         print(json.dumps({"scope":"fixed invented fixture, maintained engine research only",
                           "positive_source_controls":original,"candidate":result,"overlay_negative_control":overlay_result,
-                          "partial_metadata_negative_control":partial_result,"no_gc_negative_control":gc_result,"incremental_negative_control":incremental_result,"unknown_inputs_refused":len(unsupported),"overwrite_refused":True},indent=2))
+                          "partial_metadata_negative_control":partial_result,"no_gc_negative_control":gc_result,"incremental_negative_control":incremental_result,"shared_hidden_image_negative_control":{"source_shared_xobject":True,"source_second_page_visual_and_text_unchanged":True,"retained_second_page_image_reference":True,"result":shared_result},"unknown_inputs_refused":len(unsupported),"overwrite_refused":True},indent=2))
 
 
 if __name__=="__main__":

@@ -36,3 +36,12 @@ do not establish physical-device or screen-reader support.
 The synthetic-review browser suite now explicitly passes a success-shaped adapter return, which is not independently verified evidence, and checks that an old cancelled request cannot change a newly pending request. Both remain refusal-only: no file input, download, redacted output or hidden content processing. All 12 desktop/mobile-viewport Chromium synthetic tests passed (six in each configuration), and E2E typecheck passed. Native device/assistive acceptance is not claimed.
 
 [Independent fixed-fixture research](../../spike/pt-sp-004/independent-redaction-gate.md) uses a locally available maintained engine solely for invented data; it rejected opaque overlays, incomplete metadata cleanup, no-garbage-collection rewrites and incremental save negatives. It does not authorize or connect an engine to this demo. Until the actual production engine and exact output verification gate are approved and implemented, a success-shaped result (even if it says verified) must never enable a download.
+
+The 2027-01-02 [shared nonvisible XObject negative](../../spike/pt-sp-004/independent-redaction-gate.md#2027-01-02-shared-nonvisible-image-xobject-refusal)
+demonstrates why a successful-looking output is insufficient. The fixed
+local candidate cleared known text and metadata and passed independent
+visual controls, but an off-page shared image reference retained the
+selected image's exact decoded bytes. Independent verification refused the
+copy (10/11 checks were not enough). Keep visual marks pending/no download
+on this or any unverified result; do not silently broaden redaction to
+other references outside user review. No UI/engine integration is added.

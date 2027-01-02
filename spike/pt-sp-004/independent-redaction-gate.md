@@ -42,3 +42,49 @@ This command accepts no input-file arguments. It performs fixed fixture evaluati
 - Verify all intended removals against independent extraction, decoded streams, image objects, raster, current and prior history/attachments/metadata and unrelated-content controls. The exact fixed-fixture test is not a universal proof or legal/security certification.
 - Actual user-mediated mark review, separate confirmation and cancellation, source preservation, verification receipt bound to exact source/marks/output and no offered download on any verification/refusal failure. Existing UI must remain refusal-only until the approved engine is connected and independently validated.
 - Qualified browser/device/accessibility/privacy lifecycle and R3 acceptance. #390 covers standalone hidden-data inventory/removal separately; this note covers **redaction-dependent** fixture evidence only.
+
+## 2027-01-02: shared, nonvisible image XObject refusal
+
+Reviewed main `9abd3f03393a15213236495854e7a239563bcc7b`. The previous
+report covered a target image used once; all four original negatives and
+the positive fixture were repeated on the same installed tools listed above.
+Every original check and reported value matched the archived receipt and
+the unmodified-main rerun. The new bounded source uses exactly the same
+synthetic target image on page 1, but references its **same indirect
+XObject** in page 2 content entirely outside the 400×300 pt MediaBox.
+The pypdf reference graph and exact decoded byte fingerprint confirm both
+source references. Independent Poppler page-2 raster and full extraction
+are byte-identical to the ordinary source; the second occurrence is not
+visible within that page.
+
+The same locally installed maintained-engine research call applies both
+known page-1 rectangles and makes a separate full garbage-collected save.
+It is **not** accepted for export. The independent verifier finds:
+
+- All six known text/metadata/history/attachment/note sentinel checks clear,
+  all expected text controls remain, the single-revision/producer/page
+  checks pass and ordinary current attachments/XMP/annotations are absent.
+- All rendered controls pass, including opaque marked regions and exact
+  unmarked pixels; page 2 remains visually unchanged.
+- Nevertheless pypdf independently decodes the target image's exact
+  original bytes through the retained page-2 image reference. The
+  `removed_image_bytes_absent` check alone fails, so the overall output
+  fails despite 10 of 11 checks passing.
+
+[Aggregate local receipt](independent-redaction-shared-xobject-report.json)
+contains only invented marker/check metadata. The test removes its
+temporary PDFs and still refuses external CLI arguments, unknown fixture
+bytes and overwrite. The historical report is unchanged. Existing xref
+correction and fontconfig-cache warnings were observed; every assertion
+completed. No new engine/CI dependency, user documents, redaction output
+distribution, app path or native qualification.
+
+**Disposition:** a redaction-dependent output must be withheld whenever
+target bytes remain in other references or hidden objects. Visual success,
+scrubbed metadata and a fresh save alone are insufficient. For #200/#198,
+a future approved implementation must identify shared references and
+independently verify the reviewed scope, or refuse the exact input/output;
+it must not silently redact unrelated visible occurrences. This case is
+not a generic image/XObject graph validator, proof of removal for cropped or
+alternative streams, or a proposed universal sanitization method. The
+review prototype must remain refusal-only and both issue gates remain open.
