@@ -16,7 +16,7 @@ test('refuses formula-like or punctuation-leading labels and points to the cell 
   }
 })
 test('rejects unsupported control, nonprinting format, or lone surrogate values', () => {
-  for (const value of ['a\0','a\rb','\tText','a\u200B','\uD800']) {
+  for (const value of ['a\0','a\rb','\tText','a\u200B','\uD800','Description\u2028=Label','Description\u2029+Label','Description\u2028word']) {
     assert.throws(()=>csv([[value]]),/outside the literal subset/)
   }
 })

@@ -12,11 +12,19 @@ const route='spikes/pdf-docx-candidate/index.html'
 const repoPdf=(name:string)=>resolve('../fixtures/pdf',name)
 const load=async(name:string)=>({name,mimeType:'application/pdf',buffer:await readFile(repoPdf(name))})
 const simpleLines=[['Grüße aus Köln & <Text> Straße','Café – € and quotation'],['Second page: editable words']]
-async function synthetic(kind:'simple'|'columns'|'white'|'too-many'|'boundary'|'offset'='simple') {
+async function synthetic(kind:'simple'|'columns'|'white'|'too-many'|'boundary'|'offset'|'blank-tail'|'image-tail'='simple') {
   const pdf=await PDFDocument.create()
   pdf.registerFontkit(fontkit)
   const font=kind==='simple'?await pdf.embedFont(Buffer.from(OVERLAY_FONT_BASE64,'base64'),{subset:true}):await pdf.embedFont(StandardFonts.Helvetica)
   if(kind==='simple') for(const lines of simpleLines){const page=pdf.addPage([612,792]);for(const [i,text] of lines.entries())page.drawText(text,{x:48,y:744-i*26,size:12,font})}
+  else if(kind==='blank-tail'||kind==='image-tail'){
+    pdf.addPage([612,792]).drawText('Supported first page',{x:48,y:744,font,size:12})
+    const tail=pdf.addPage([612,792])
+    if(kind==='image-tail'){
+      const png=await pdf.embedPng(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC','base64'))
+      tail.drawImage(png,{x:48,y:600,width:160,height:80})
+    }
+  }
   else if(kind==='too-many'||kind==='boundary') for(let i=0;i<(kind==='boundary'?20:21);i++)pdf.addPage([612,792]).drawText('Page '+(i+1),{x:48,y:744,font,size:12})
   else {
     const page=pdf.addPage([612,792]);page.drawText('Text',{x:48,y:744,font,size:12,color:kind==='white'?rgb(1,1,1):rgb(0,0,0)})
@@ -98,6 +106,8 @@ test('fails closed for scans, images, complex columns, indentation, white text, 
   const picker=page.getByLabel('Choose a PDF file'),create=page.getByRole('button',{name:'Create DOCX'}),link=page.getByRole('link',{name:'Download DOCX'})
   const negatives=[
     {file:await load('F-008-scan-like.pdf'),message:/no supported selectable text/},
+    {file:await synthetic('blank-tail'),message:/no supported selectable text/},
+    {file:await synthetic('image-tail'),message:/no supported selectable text|unsupported graphics/},
     {file:await load('F-007-image-page.pdf'),message:/unsupported graphics/},
     {file:await synthetic('columns'),message:/not supported single-column/},
     {file:await synthetic('offset'),message:/not supported single-column/},

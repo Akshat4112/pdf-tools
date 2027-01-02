@@ -90,3 +90,26 @@ print(json.dumps(rows))
   assert.deepEqual(parsed,revised)
   assert.equal(review.exportRows(edited)[1][2],'=Label')
 })
+
+
+test('ambiguous Unicode line separator is refused in CSV without rewriting the approved worksheet cell', () => {
+  const {review,view}=newView()
+  const value='Description\u2028=Label\u2029+Label'
+  const edit=review.edit(view,1,2,value)
+  assert.equal(review.approve(edit,comparison),true)
+  assert.throws(()=>prepareReviewedCsv(review,edit),{
+    message:'CSV value outside the literal subset at row 2, column 3',
+  })
+  const xml=serializeTextWorksheet(review.exportRows(edit))
+  const parsed=JSON.parse(execFileSync('python3',['-c', `
+import json, sys, xml.etree.ElementTree as ET
+root=ET.fromstring(sys.stdin.buffer.read())
+ns={'s':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+assert not root.findall('.//s:f',ns)
+cell=root.find('.//s:c[@r="C2"]',ns)
+assert cell.attrib['t']=='inlineStr'
+print(json.dumps(cell.find('s:is/s:t',ns).text))
+`],{input:xml,encoding:'utf8'}))
+  assert.equal(parsed,value)
+  assert.equal(review.exportRows(edit)[1][2],value)
+})

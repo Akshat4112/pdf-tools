@@ -18,3 +18,24 @@ Run from repository root with Node 24 and Python 3 (no package installation):
 `node --test app/spike/pt-conv-004/*.test.mjs`
 
 CSV readers may infer types, dates or numbers; quoting is not a universal spreadsheet type or formula interpretation guarantee. Formula-like labels can stay literal in the qualified inline-text XLSX path or be refused in the CSV subset; never silently alter values. Native desktop Excel, real selection/region mapping and manual review UI, ruled/borderless/merged/scanned mixed tables, representative corpora, abuse/resource qualification, and R4 dependencies #171/#204 remain open. No arbitrary-page table conversion, native device acceptance or release claim.
+
+## 2027-01-02: explicit Unicode line-boundary refusal
+
+The reviewed CSV prototype previously accepted otherwise letter-leading
+values containing U+2028 LINE SEPARATOR or U+2029 PARAGRAPH SEPARATOR,
+including text followed by a formula-like literal label. Only LF/CRLF
+have explicit field-internal line semantics in this conservative CSV
+profile. Refuse the ambiguous Unicode separators without rewriting the
+approved value; this does not assert that a particular spreadsheet
+executes such a field or establish universal CSV formula safety.
+
+The new integration test edits a reviewed synthetic cell to a literal
+value containing both separators and formula-like labels. The CSV exporter
+refuses the exact cell without echoing or modifying it. Independent Python
+XML parsing confirms that the same approved value remains an exact
+inline-string worksheet value, with no formula element. This XML is not
+an XLSX workbook; the separate held #546 workbook evidence remains outside
+this change, as are actual PDF source region/review UI, native Excel and
+R4 gates. `node --test app/spike/pt-conv-004/*.test.mjs`: 33/33 passed
+locally, all previous tests preserved. No new dependency, route or
+publication claim.
