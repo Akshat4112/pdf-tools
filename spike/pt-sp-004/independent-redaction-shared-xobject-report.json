@@ -1,0 +1,70 @@
+{
+  "observed_date": "2027-01-02",
+  "base_commit": "9abd3f03393a15213236495854e7a239563bcc7b",
+  "script_sha256": "1b997238f51eefb4f4c2b7081c3b9fb136aee94cadb7c29217fbe9fd58b4c9c5",
+  "environment": {
+    "python": "3.12.16",
+    "pymupdf": "1.26.6",
+    "pypdf": "6.21.4",
+    "pillow": "13.0.0",
+    "poppler_text": "25.03.0",
+    "poppler_raster": "26.05.0"
+  },
+  "scope": "fixed invented fixture, local maintained-engine research only; no external input or output",
+  "original_main_fixture_report_repeated_exactly": true,
+  "original_checks_unchanged_in_extended_run": true,
+  "positive_candidate_passed": true,
+  "positive_checks_passed": 11,
+  "original_negative_results": {
+    "overlay_negative_control": false,
+    "partial_metadata_negative_control": false,
+    "no_gc_negative_control": false,
+    "incremental_negative_control": false
+  },
+  "unknown_inputs_refused": 5,
+  "overwrite_refused": true,
+  "shared_hidden_image_negative_control": {
+    "source_shared_xobject": true,
+    "source_second_page_visual_and_text_unchanged": true,
+    "retained_second_page_image_reference": true,
+    "result": {
+      "passed": false,
+      "checks": {
+        "source_unchanged": true,
+        "decoded_objects_and_raw_sentinels_absent": true,
+        "removed_image_bytes_absent": false,
+        "unmarked_image_bytes_remain": true,
+        "fresh_single_revision": true,
+        "current_hidden_channels_clear": true,
+        "engine_producer_retained": true,
+        "independent_text_targets_absent": true,
+        "independent_text_controls_remain": true,
+        "independent_visual_controls": true,
+        "page_count": true
+      },
+      "object_evidence": {
+        "sentinels": {
+          "SECRET_SYNTHETIC_4931": false,
+          "PRIVATE_META_SENTINEL_7142": false,
+          "OLD_REVISION_SENTINEL_8137": false,
+          "XMP_SENTINEL_2854": false,
+          "ATTACHMENT_SENTINEL_9946": false,
+          "HIDDEN_NOTE_SENTINEL_3822": false
+        },
+        "secret_image": true,
+        "public_image": true,
+        "revision_markers": 1,
+        "prior_xref": false,
+        "attachments": 0,
+        "xmp_present": false,
+        "annotations": 0,
+        "producer_retained": true,
+        "pages": 2,
+        "objects": 12
+      }
+    }
+  },
+  "warnings": "Historical incremental xref correction and fontconfig non-writable cache warnings; all assertions completed.",
+  "status": "negative correctly refused by independent output verification; no approved production engine, browser workflow or release",
+  "input_arguments_rejected": true
+}
