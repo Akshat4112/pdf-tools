@@ -49,8 +49,8 @@ and reader version. No model, source figure, OCR content or generated image
 is uploaded.
 
 Observed local evidence:
-- 9/9 Node tests pass: four actual pixel rotations, alpha-to-white handling,
-  all singleton inverse coordinates including bounds, fractional-box and
+- 10/10 Node tests pass: four actual pixel rotations, alpha-to-white handling,
+  all singleton inverse coordinates including bounds, fractional-box, sparse-array and
   malformed/oversize refusal, pre-abort and real inter-turn cancellation,
   no partial result, explicit retry, input snapshot and boundary validation.
 - 4/4 independently reopened actual PGM images, 352 pixels compared, maximum

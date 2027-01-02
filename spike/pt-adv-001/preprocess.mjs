@@ -21,7 +21,7 @@ export function planPreprocessing(width,height,rotation=0){
 export function originalBox(plan,box){
   const p=planPreprocessing(plan?.sourceWidth,plan?.sourceHeight,plan?.rotation)
   if(p.width!==plan.width||p.height!==plan.height)throw new RangeError('Inconsistent plan')
-  if(!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite))
+  if(!Array.isArray(box)||box.length!==4||![0,1,2,3].every(i=>Object.hasOwn(box,i)&&Number.isFinite(box[i])))
     throw new TypeError('Expected finite half-open box')
   const [l,t,r,b]=box
   if(l<0||t<0||r>p.width||b>p.height||l>=r||t>=b)

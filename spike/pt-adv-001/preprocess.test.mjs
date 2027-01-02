@@ -46,6 +46,13 @@ test('rejects malformed, empty and out-of-scope boxes and inconsistent plans',()
   assert.throws(()=>originalBox({...plan,width:99},[0,0,1,1]))
   assert.deepEqual(originalBox(plan,[0.5,0.25,1.5,2.5]),[0.25,0.5,2.5,1.5])
 })
+test('refuses sparse boxes for every orientation',()=>{
+  for(const rotation of [0,90,180,270]){
+    const plan=planPreprocessing(3,2,rotation)
+    assert.throws(()=>originalBox(plan,[0,,1,1]),TypeError)
+    assert.throws(()=>originalBox(plan,Array(4)),TypeError)
+  }
+})
 test('pre-abort and actual inter-turn cancellation publish nothing; explicit retry works',async()=>{
   const large={width:100,height:64,rgba:new Uint8ClampedArray(4*100*64).fill(200)}
   const ac=new AbortController();ac.abort()
