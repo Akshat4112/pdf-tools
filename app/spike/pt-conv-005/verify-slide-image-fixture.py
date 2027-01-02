@@ -111,7 +111,7 @@ def check_deck(path, pdf, directory, dpi, order):
             assert shape.shape_type == MSO_SHAPE_TYPE.PICTURE
             assert not shape.has_text_frame
             png = (directory/f"page-{dpi}-{page_no}.png").read_bytes()
-            assert shape.image.blob == png
+            assert shape.image.blob == png, "slide image differs from selected source page"
             assert archive.read(f"ppt/media/image{i}.png")==png
             xml = ET.fromstring(archive.read(f"ppt/slides/slide{i}.xml"))
             assert len(xml.findall(".//p:pic",NS))==1 and not xml.findall(".//a:t",NS)
@@ -131,6 +131,55 @@ def check_deck(path, pdf, directory, dpi, order):
                 assert shape.left+shape.width<=EMU[0] and shape.top+shape.height<=EMU[1]
     return {"dpi":dpi,"order":order,"slides":len(order),
             "sha256":hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
+def check_wrong_page_order(path, pdf, directory, dpi):
+    """Negative: swap same-shaped selected pages, leaving package structure valid."""
+    # ORDER positions 3 and 4 are source pages 4 and 2, both 432×288 pt.
+    first, second = "ppt/media/image3.png", "ppt/media/image4.png"
+    wrong = directory/f"wrong-order-{dpi}.pptx"
+    with zipfile.ZipFile(path) as source, zipfile.ZipFile(wrong, "x", compression=zipfile.ZIP_STORED) as target:
+        a, b = source.read(first), source.read(second)
+        assert a != b
+        with Image.open(BytesIO(a)) as ai, Image.open(BytesIO(b)) as bi:
+            assert ai.size == bi.size
+        for item in source.infolist():
+            content = b if item.filename == first else a if item.filename == second else source.read(item.filename)
+            target.writestr(item, content)
+    with zipfile.ZipFile(wrong) as archive:
+        check_graph(archive)
+        assert archive.read(first) == b and archive.read(second) == a
+    original, corrupt = Presentation(path), Presentation(wrong)
+    assert (corrupt.slide_width,corrupt.slide_height)==EMU and len(corrupt.slides)==len(ORDER)
+    for expected,actual in zip(original.slides,corrupt.slides):
+        assert len(actual.shapes)==1 and actual.shapes[0].shape_type==MSO_SHAPE_TYPE.PICTURE
+        assert not actual.shapes[0].has_text_frame
+        x,y=expected.shapes[0],actual.shapes[0]
+        assert (x.left,x.top,x.width,x.height)==(y.left,y.top,y.width,y.height)
+    # This proves a structurally valid deck, matching counts and dimensions,
+    # is not sufficient to guarantee the requested visible page sequence.
+    try:
+        check_deck(wrong,pdf,directory,dpi,ORDER)
+    except AssertionError as error:
+        assert str(error)=="slide image differs from selected source page"
+    else:
+        raise AssertionError("wrong slide order unexpectedly accepted")
+    # Also compare the decoded swapped slide with the independent MuPDF
+    # source raster; this is not just a ZIP member name or byte check.
+    with Image.open(BytesIO(corrupt.slides[2].shapes[0].image.blob)) as image:
+        pix=pdf[ORDER[2]-1].get_pixmap(dpi=dpi,alpha=False)
+        reference=Image.frombytes("RGB",(pix.width,pix.height),pix.samples)
+        assert image.size==reference.size
+        try:
+            check_pixels(image,reference)
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("wrong selected-page visual content unexpectedly accepted")
+    return {"dpi":dpi,"order":ORDER,"swapped_source_pages":[4,2],
+            "matching_graph_count_dimensions_and_picture_placement":True,
+            "rejected_by_exact_selected_image_bytes":True,
+            "rejected_by_independent_selected_page_pixels":True}
 
 
 def optional_impress(path, directory, expected):
@@ -177,6 +226,7 @@ def main():
                     "-cropbox","-png","-singlefile",str(source),str(prefix))
         run("node",str(HERE/"slide-image-fixture.mjs"),str(directory))
         receipts=[]
+        negative_receipts=[]
         with fitz.open(source) as pdf:
             assert len(pdf)==4
             assert pdf[3].rotation==90 and pdf[3].cropbox.x0==36
@@ -186,7 +236,8 @@ def main():
                     result=check_deck(path,pdf,directory,dpi,order)
                     result["impress"]=optional_impress(path,directory,len(order))
                     receipts.append(result)
-        print(json.dumps({"state":"synthetic_research_only","decks":receipts},indent=2))
+                negative_receipts.append(check_wrong_page_order(directory/f"deck-{dpi}-four.pptx",pdf,directory,dpi))
+        print(json.dumps({"state":"synthetic_research_only","decks":receipts,"wrong_order_negative_controls":negative_receipts},indent=2))
 
 
 if __name__=="__main__":

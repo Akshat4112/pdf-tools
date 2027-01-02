@@ -72,3 +72,28 @@ PT-REL-004, PT-SP-006, PT-CORE-012 and release/privacy/device acceptance remain
 gates. No app UI, upload, download, route, dependencies, release or deployment
 changed. Keep #212 open pending product integration and acceptance. This
 prototype alone does not establish safety for arbitrary user files.
+
+## 2027-01-02: wrong selected-page order negative control
+
+The previous package fixture verified four good decks using exact PNG bytes
+and independent renderer/geometry checks. Add two negative controls at 96
+and 150 DPI: swap the media members for source pages 4 and 2, which have
+the **same** visible dimensions, in the generated order [3,1,4,2].
+Each negative remains a valid stored ZIP with consistent CRC and internal
+graph, same slide count and size, one image/no editable text in each slide,
+and matching position and dimensions. Yet the independent check refuses
+the different selected-image bytes, and decoded image comparison to the
+independent MuPDF render of the intended source page also fails. This
+distinguishes actual selected page identity and ordering from structural
+validity alone.
+
+The entire local fixture run passed on the same installed Node,
+PyMuPDF/Pillow/python-pptx/Poppler and LibreOfficeDev versions above:
+22/22 Node tests; 4/4 good packages, all ten slides and 50 marker checks,
+four real local Impress reopen/re-export checks; all four positive hashes
+match the December record exactly. Both same-geometry wrong-order packages
+were correctly refused by both checks. The report is synthetic only; all
+PDF/PNG/PPTX output bytes were temporary. This does not address the held
+inverse-browser WebKit orientation #546/#596/#597 fault; no held paths,
+browser behavior, package engines or routes were altered, and no
+PowerPoint/native or release claim is made. Keep #212 open.

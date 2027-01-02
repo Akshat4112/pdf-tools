@@ -46,3 +46,26 @@ The underlying #475 classification remains gated plain-text reconstruction, not 
 ## Hosted candidate receipt reconciliation
 
 The merged candidate [#485](https://github.com/Akshat4112/pdf-tools/pull/485) at exact head `ba806e5701b284ee5ce726eb30eb838cad34fbfc` has a successful [locked isolated workflow](https://github.com/Akshat4112/pdf-tools/actions/runs/51460894514/job/159025677896): six dedicated units and 28/28 actual browser tests across desktop Chromium, Pixel-emulated Chromium, desktop Firefox and Linux WebKit. The workflow invokes python-docx, Poppler and LibreOffice Writer for independent target readback, and verifies that the normal app does not publish the candidate route. All four workflow families on that head passed. At main `83628e308f60316338d44ab9a5e3bfe232feded6`, the 19 relevant candidate files, PDF.js/security/font adapter files and dependency lock match those exact tested blob IDs. This is historical qualifying evidence for the narrow candidate, not a fresh hosted run on the aggregate main tree, a physical Safari/Android result, OCR support, or approval of faithful conversion. No route or release action.
+
+## 2027-01-02: all-page refusal and source-order control
+
+An additional focused test on main `9abd3f03393a15213236495854e7a239563bcc7b`
+generates an actual two-page simple selectable PDF, runs the existing
+candidate's real PDF.js extraction, and checks all three source lines in
+order, both progress events, and unchanged input bytes. It creates a fresh
+DOCX and independently reopens the three stored parts using zip.js (the
+writer is fflate), verifies exact editable text order and the one explicit
+page break in the generated XML. Two separate generated sources have valid
+selectable first pages but blank or wholly image-only second pages. Each
+rejects the entire extraction rather than returning a partial document;
+the progress reaches one page, source bytes remain untouched. This is not
+OCR, actual browser download/UI, arbitrary-document admission or Word
+rendering evidence; those remain distinct from the earlier actual hosted
+browser/independent target-program receipts.
+
+`npm test -- --maxWorkers=1 src/__tests__/pdfDocxCandidate.test.ts`
+passed 7/7 locally with the locked dependencies. The isolated browser
+refusal suite now includes those two late-page cases before retrying a
+supported input. Fresh exact hosted browser tests and ordinary app
+candidate exclusion are required; no physical/native or full R4 claim.
+Keep #209 open.

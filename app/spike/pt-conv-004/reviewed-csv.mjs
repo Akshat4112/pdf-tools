@@ -6,7 +6,10 @@ const MAX_UNITS = 1_000_000
 // user data. Quoting preserves field boundaries, not spreadsheet cell types.
 function isAllowed(value) {
   for (const line of value.split(/\r\n|\n/u)) {
-    if (/[\p{Cc}\p{Cf}\p{Cs}]/u.test(line)) return false
+    // Only LF and CRLF have explicit field-internal line semantics here.
+    // Unicode line/paragraph separators are refused rather than assuming
+    // different spreadsheet importers all treat their following text alike.
+    if (/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(line)) return false
     const leading = line.normalize('NFKC').trimStart()
     const original = line.trimStart()
     if (leading === '') continue
