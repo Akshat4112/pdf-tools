@@ -40,17 +40,22 @@ export function planPerspective(width,height,corners,outWidth,outHeight){
   return Object.freeze({width:outWidth,height:outHeight,coeff:Object.freeze(coeff)})
 }
 /** Map output pixel centers to the original raster; bilinear RGBA sampling,
- * alpha composited against white, explicit bounded exposure only.
+ * alpha composited against white, explicit bounded exposure and a declared
+ * clockwise quarter-turn of the rectified image only.
  */
 export function rectifyScan(frame,options){
   validateRaster(frame)
-  const {corners,width,height,grayscale=false,brightness=0,contrast=1}=options??{}
+  const {corners,width,height,grayscale=false,brightness=0,contrast=1,rotation=0}=options??{}
+  if(![0,90,180,270].includes(rotation))throw new RangeError('Rotation must be 0, 90, 180 or 270 degrees clockwise')
   if(typeof grayscale!=='boolean'||!Number.isFinite(brightness)||brightness< -64||brightness>64||
     !Number.isFinite(contrast)||contrast<0.5||contrast>1.5)
     throw new RangeError('Brightness/contrast outside synthetic cleanup scope')
   const plan=planPerspective(frame.width,frame.height,corners,width,height)
   const [a,b,c,d,e,f,g,h]=plan.coeff
-  const result=new Uint8ClampedArray(4*width*height)
+  const outWidth=rotation===90||rotation===270?height:width
+  const outHeight=rotation===90||rotation===270?width:height
+  // Write into final rotated coordinates, without allocating a second raster.
+  const result=new Uint8ClampedArray(4*outWidth*outHeight)
   const clamp=n=>Math.min(255,Math.max(0,Math.round(n)))
   function sample(px,py,channel){
     const i=4*(py*frame.width+px),alpha=frame.rgba[i+3]/255
@@ -70,9 +75,10 @@ export function rectifyScan(frame,options){
       return (1-fy)*top+fy*bottom
     })
     if(grayscale){const gray=rgb[0]*0.299+rgb[1]*0.587+rgb[2]*0.114;rgb.fill(gray)}
-    const i=4*(y*width+x)
+    const [rx,ry]=rotation===90?[height-1-y,x]:rotation===180?[width-1-x,height-1-y]:rotation===270?[y,width-1-x]:[x,y]
+    const i=4*(ry*outWidth+rx)
     for(let ch=0;ch<3;ch++)result[i+ch]=clamp((rgb[ch]-128)*contrast+128+brightness)
     result[i+3]=255
   }
-  return {width,height,rgba:result}
+  return {width:outWidth,height:outHeight,rgba:result}
 }
