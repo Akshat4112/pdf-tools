@@ -165,3 +165,37 @@ all returned RGB/grayscale PNG pixels. The alpha-bearing and CMYK objects are
 not exported or silently flattened/recolored. The broader #205 mask/color-space
 scope, native device verification, parser/memory/worker integration, and public
 release approval remain open. No production PNG capability is claimed.
+
+
+## Optional mixed extraction candidate (R3 review, not released acceptance)
+
+The existing Extract Original Images workspace keeps its default byte-exact JPEG
+mode and original limits. An explicit optional mixed mode lazily loads the
+existing reviewed combined scanner. It reads eligible plain single-filter
+unmasked 8-bit RGB/grayscale Flate image samples and encodes new lossless PNGs;
+these are decoded samples, not original PNG bytes, color-managed reproductions
+or page renders. Clipped/hidden image content and original JPEG metadata may be
+present; this is not redaction. Masks, CMYK, predictors, overrides, external
+images, extra Flate dictionary keys, inline and annotation images remain out of
+scope. Unsupported, invalid and unavailable candidate counts are shown.
+
+Mixed mode refuses all outputs at any candidate/archive limit: at most 64 unique
+image objects, a shared 16 MiB encoded-object input budget (including skipped
+objects, counted once), existing 64-million-pixel JPEG readability budget,
+2-million-pixel/8 MiB/dimension-8192 individual Flate limits, 16 MiB attempted
+PNG scanlines, 12 MiB retained PNGs, combined payload and complete 16 MiB
+stored ZIP including headers/directory. The PDF picker remains 50 MiB/300 pages;
+these limits do not establish a hard pre-parse memory or synchronous parser
+timebox. Each stored ZIP entry is reopened, CRC/name/size/bytes checked, and
+only the complete verified output can escape the cancellation-aware job. The
+optional mode requires review of filenames/formats, bytes and privacy disclosure
+before showing downloads, and changing/resetting/retrying sources invalidates
+prior consent. Revoking confirmation immediately clears all prepared session download URLs; a fresh confirmation creates fresh URLs. Pagehide and persisted pageshow synchronously clear mixed sources, results, consent, picker state and owned jobs before a history snapshot can re-expose them. The connected download anchor is removed immediately after clicking. The in-flight PNG reader is cancelled cooperatively; if a
+noninterruptible parser/encoder finishes late, results remain discarded.
+
+The actual workspace tests use fixed project-generated asymmetric RGB/gray,
+masked and CMYK samples, original JPEGs (repeated and distinct equal-content
+objects), independently reopened ZIP/Pillow and PyMuPDF source/PNG/JPEG results,
+limit refusal and JPEG-only recovery, explicit review revocation after actual downloads, active reader cancellation, and synchronous ready/pending pagehide and persisted-pageshow cleanup/retry. These event tests do not establish native back/forward-cache admission. The existing default-mode browser regressions continue
+asserting that the mixed decoder is not loaded by default. #205 remains open
+for broader masks/colorspaces, physical/native browser/device and R3 acceptance.
