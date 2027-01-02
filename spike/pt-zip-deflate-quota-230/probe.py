@@ -17,6 +17,8 @@ MAX_COUNT=16
 MAX_RATIO=64
 MAX_NAME=60
 PLAIN=re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,59}\Z",re.ASCII)
+RESERVED_DEVICES={"con","prn","aux","nul",*("com"+str(i) for i in range(1,10)),*("lpt"+str(i) for i in range(1,10))}
+ZIP_MARKERS=(b"PK\x03\x04",b"PK\x01\x02",b"PK\x05\x06",b"PK\x07\x08",b"PK\x06\x06",b"PK\x06\x07")
 CL=struct.Struct("<4s6H3I5H2I")
 LH=struct.Struct("<4s5H3I2H")
 EOCD=struct.Struct("<4s4H2IH")
@@ -95,9 +97,13 @@ def preflight(raw):
         require(name.isascii(),"name encoding unsupported")
         name=name.decode("ascii")
         require(PLAIN.fullmatch(name) is not None and not name.endswith("."),"unsafe/nested path")
+        # A device name remains reserved even with extra extensions. Refuse
+        # rather than silently produce a platform-unsafe planned output name.
+        require(name.lower().split(".",1)[0] not in RESERVED_DEVICES,"reserved device name")
         require(name.lower() not in seen,"duplicate/case-collision name")
         require(not name.lower().endswith((".zip",".jar",".docx",".odt",".epub",".tar",".gz")),"nested archive name")
-        require((external>>16)&0o170000==0o100000,"nonregular entry")
+        require((external>>16)&0o170000==0o100000 and not (external&0x10),
+                "nonregular or contradictory directory metadata")
         seen.add(name.lower())
         require(0<declared<=MAX_ENTRY and 0<compressed<=MAX_ENTRY,"declared member limit")
         total+=declared
@@ -146,7 +152,10 @@ def bounded_payload(raw, entry, remaining):
         data=b"".join(chunks)
     require(len(data)<=cap and len(data)==entry["declared"],"actual size mismatch")
     require(zlib.crc32(data)==entry["crc"],"CRC mismatch")
-    require(not data.startswith((b"PK\x03\x04",b"PK\x05\x06",b"PK\x07\x08")),"nested ZIP signature")
+    # Scan only the already bounded payload for known ZIP structural marker
+    # bytes anywhere, not just at offset zero. This also refuses an appended
+    # ZIP and may conservatively reject coincidental marker bytes.
+    require(not any(marker in data for marker in ZIP_MARKERS),"embedded ZIP signature")
     return data
 
 
@@ -213,6 +222,16 @@ def main():
     cd=EOCD.unpack_from(offset,end)[6]
     second=cd+CL.size+len(rows[0][0])
     struct.pack_into("<I",offset,second+42,0) # duplicate local reference
+    directory=bytearray(authored_archive([("odd.png",png((1,2,3)))]))
+    cd=EOCD.unpack_from(directory,len(directory)-EOCD.size)[6]
+    ext=struct.unpack_from("<I",directory,cd+38)[0]
+    struct.pack_into("<I",directory,cd+38,ext|0x10)
+    # A true benign PNG followed by a valid tiny authored ZIP is independently
+    # recognizable as both formats; no recursive read or extraction is needed.
+    appended=png((8,9,10))+authored_archive([("inside.txt",b"inert")])
+    assert zipfile.is_zipfile(io.BytesIO(appended))
+    with Image.open(io.BytesIO(appended)) as im:
+        assert im.getpixel((0,0))==(8,9,10)
     signature_only=authored_archive([("misnamed.png",b"not an image"),("data.txt",png((8,9,10)))])
     excluded=inventory(signature_only)
     assert all(x["eligibility"]=="not-offered" for x in excluded["members"])
@@ -230,6 +249,14 @@ def main():
         "case_collision":authored_archive([("x.png",b"x"),("X.PNG",b"y")]),
         "nested_ext":authored_archive([("inner.zip",b"x")]),
         "nested_signature":authored_archive([("fake.png",authored_archive([("n.txt",b"x")]))]),
+        "appended_zip_signature":authored_archive([("appended.png",appended)]),
+        "dos_directory_contradiction":bytes(directory),
+        "reserved_con":authored_archive([("CON.png",png((1,2,3)))]),
+        "reserved_nul":authored_archive([("NUL.png",png((1,2,3)))]),
+        "reserved_aux":authored_archive([("AUX.png",png((1,2,3)))]),
+        "reserved_lpt1":authored_archive([("LPT1.png",png((1,2,3)))]),
+        "reserved_prn_multi_extension":authored_archive([("prn.extra.png",png((1,2,3)))]),
+        "reserved_com9_casefold":authored_archive([("cOm9.png",png((1,2,3)))]),
         "forged_size":patch_sizes(compressed,declared=100),
         "forged_larger_size":patch_sizes(compressed,declared=3000),
         "local_size_mismatch":bytes(mismatch),
