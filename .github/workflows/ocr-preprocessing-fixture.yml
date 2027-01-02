@@ -1,0 +1,41 @@
+name: Synthetic explicit OCR preprocessing fixture (#188)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'spike/pt-adv-001/**'
+      - 'docs/testing/PT-ADV-001-ocr-preprocessing-fixture.md'
+      - '.github/workflows/ocr-preprocessing-fixture.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'spike/pt-adv-001/**'
+      - 'docs/testing/PT-ADV-001-ocr-preprocessing-fixture.md'
+      - '.github/workflows/ocr-preprocessing-fixture.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ocr-preprocessing-fixture-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pinned independent image reader
+        run: |
+          python3 -m pip install --only-binary=:all: --no-deps Pillow==13.0.0
+      - name: Bounded raster and inverse geometry tests
+        run: node --test spike/pt-adv-001/preprocess.test.mjs
+      - name: Fixed in-memory input and actual generated image readback
+        run: node spike/pt-adv-001/fixture.mjs
+      # No source scans, model installation, document output, artifact upload or deployment.
