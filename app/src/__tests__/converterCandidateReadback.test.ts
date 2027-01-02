@@ -44,3 +44,26 @@ test('candidate text gate rejects missing page manifest or cancelled operation b
   await expect(verifyCandidateText(doc, 1, ['source'], abort.signal)).rejects.toThrow('Candidate verification cancelled')
   expect(streamTextContent).not.toHaveBeenCalled()
 })
+
+test('abort releases an in-flight text read even if the underlying stream cancel never settles', async () => {
+  const cleanup = vi.fn()
+  const cancelled = vi.fn(() => new Promise<void>(() => {}))
+  let pulled!: () => void
+  const started = new Promise<void>(resolve => { pulled = resolve })
+  const stream = new ReadableStream({
+    pull() { pulled(); return new Promise<void>(() => {}) },
+    cancel: cancelled,
+  }, { highWaterMark: 0 })
+  const doc = { numPages: 1, getPage: async () => ({
+    cleanup, streamTextContent: () => stream,
+  }) } as unknown as PdfjsDocument
+  const abort = new AbortController()
+  const verification = verifyCandidateText(doc, 1, ['synthetic'], abort.signal)
+  const assertion = expect(verification).rejects.toThrow('Candidate verification cancelled')
+  await started
+  abort.abort()
+  await assertion
+  expect(cancelled).toHaveBeenCalledOnce()
+  expect(cleanup).toHaveBeenCalledOnce()
+  expect(stream.locked).toBe(false)
+})

@@ -220,3 +220,31 @@ test('same-page-count output with mismatched intended text fails closed and neve
   await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Create PDF' })).toBeFocused()
 })
+
+test('malformed first worker response fails closed and the same selected input retries', async ({ page }) => {
+  await page.addInitScript(() => {
+    const OriginalWorker = globalThis.Worker
+    let corruptNext = true
+    class CorruptWorker extends OriginalWorker {
+      constructor(scriptURL: string | URL, options?: WorkerOptions) {
+        super(scriptURL, options)
+        if (corruptNext && String(scriptURL).includes('txtWorker-')) {
+          corruptNext = false
+          this.addEventListener('message', event => {
+            if (event.data?.ok) delete event.data.result
+          })
+        }
+      }
+    }
+    globalThis.Worker = CorruptWorker
+  })
+  await page.goto(route)
+  await page.getByLabel('Choose a .txt file').setInputFiles(fixture)
+  const create = page.getByRole('button', { name: 'Create PDF' })
+  await create.click()
+  await expect(page.getByRole('alert')).toHaveText('The PDF did not pass verification. No file was made available.')
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveCount(0)
+  await expect(create).toBeFocused()
+  await create.click()
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible()
+})

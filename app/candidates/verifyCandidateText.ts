@@ -23,6 +23,11 @@ export async function verifyCandidateText(doc: PdfjsDocument, expectedPages: num
       const expected = canonical(expectedText[i])
       const reader = page.streamTextContent({ disableNormalization: true }).getReader()
       let actual = '', done = false
+      // An in-flight read may not return another chunk. Cancel the reader
+      // immediately on abort rather than waiting for its next read to settle.
+      const abortRead = () => { void reader.cancel().catch(() => undefined) }
+      signal.addEventListener('abort', abortRead, { once: true })
+      if (signal.aborted) abortRead()
       try {
         while (!done) {
           if (signal.aborted) throw new Error('Candidate verification cancelled')
@@ -34,9 +39,14 @@ export async function verifyCandidateText(doc: PdfjsDocument, expectedPages: num
             if (actual.length > expected.length) throw new Error('Candidate PDF readback failed')
           }
         }
-        if (signal.aborted || actual !== expected) throw new Error('Candidate PDF readback failed')
+        if (signal.aborted) throw new Error('Candidate verification cancelled')
+        if (actual !== expected) throw new Error('Candidate PDF readback failed')
       } finally {
-        if (!done) await reader.cancel().catch(() => undefined)
+        signal.removeEventListener('abort', abortRead)
+        // Do not wait for an underlying cancel operation after abort: the
+        // pending read is released and the workspace independently destroys
+        // its PDF.js document.
+        if (!done && !signal.aborted) await reader.cancel().catch(() => undefined)
         reader.releaseLock()
       }
     } finally { page.cleanup() }
