@@ -1,0 +1,142 @@
+{
+  "nonoffered_type_controls": {
+    "delivery": "separate-only: plan, no conversion",
+    "members": [
+      {
+        "bytes": 12,
+        "eligibility": "not-offered",
+        "method": 8,
+        "name": "misnamed.png",
+        "payload_sha256": "5464533c9647b67eb320c40ccc5959537c09102ae75388f6a7675b433e745c9d"
+      },
+      {
+        "bytes": 77,
+        "eligibility": "not-offered",
+        "method": 8,
+        "name": "data.txt",
+        "payload_sha256": "5adb384764d8345fbf1841282dcb284f33c9a394560300740ce3027a319d3626"
+      }
+    ],
+    "source_sha256": "1b47e1aadec49e8713c626ca39ab1acec7f1d9d86a68a175f1f73ee25cf3380e"
+  },
+  "positive": {
+    "deflate": {
+      "independent_payloads_and_pixels": true,
+      "inventory": {
+        "delivery": "separate-only: plan, no conversion",
+        "members": [
+          {
+            "bytes": 77,
+            "eligibility": "synthetic-png-candidate",
+            "method": 8,
+            "name": "Beta.png",
+            "payload_sha256": "67243552f5568a09713fe7a346b6de38e23453b116d3e2e278a7bf66ae9134b3"
+          },
+          {
+            "bytes": 20,
+            "eligibility": "not-offered",
+            "method": 8,
+            "name": "notes.txt",
+            "payload_sha256": "96c94a77881164ffc732412b4575d816f53bbfecf52fcf378646c53b11f40075"
+          },
+          {
+            "bytes": 75,
+            "eligibility": "synthetic-png-candidate",
+            "method": 8,
+            "name": "Alpha.png",
+            "payload_sha256": "11ef21b04181c2ab6044d44e33142c4dddc66c055cbdf212621280ea47b42833"
+          }
+        ],
+        "source_sha256": "4adf258b7b71fcced3949f988535630996f1de5a5d3d67bf1759c292fb278b7a"
+      },
+      "selection": {
+        "ordered_members": [
+          "Alpha.png",
+          "Beta.png"
+        ],
+        "planned_outputs": [
+          "Alpha.pdf",
+          "Beta.pdf"
+        ]
+      }
+    },
+    "stored": {
+      "independent_payloads_and_pixels": true,
+      "inventory": {
+        "delivery": "separate-only: plan, no conversion",
+        "members": [
+          {
+            "bytes": 77,
+            "eligibility": "synthetic-png-candidate",
+            "method": 0,
+            "name": "Beta.png",
+            "payload_sha256": "67243552f5568a09713fe7a346b6de38e23453b116d3e2e278a7bf66ae9134b3"
+          },
+          {
+            "bytes": 20,
+            "eligibility": "not-offered",
+            "method": 0,
+            "name": "notes.txt",
+            "payload_sha256": "96c94a77881164ffc732412b4575d816f53bbfecf52fcf378646c53b11f40075"
+          },
+          {
+            "bytes": 75,
+            "eligibility": "synthetic-png-candidate",
+            "method": 0,
+            "name": "Alpha.png",
+            "payload_sha256": "11ef21b04181c2ab6044d44e33142c4dddc66c055cbdf212621280ea47b42833"
+          }
+        ],
+        "source_sha256": "ac02541323153e64893d7d070228dcec8ef709a600ed91623a45e516dba25832"
+      },
+      "selection": {
+        "ordered_members": [
+          "Alpha.png",
+          "Beta.png"
+        ],
+        "planned_outputs": [
+          "Alpha.pdf",
+          "Beta.pdf"
+        ]
+      }
+    }
+  },
+  "refusals": {
+    "absolute": "unsafe/nested path",
+    "aggregate": "declared aggregate limit",
+    "appended_zip_signature": "embedded ZIP signature",
+    "case_collision": "duplicate/case-collision name",
+    "compression": "unsupported compression",
+    "count": "entry count limit",
+    "crc": "CRC mismatch",
+    "dos_directory_contradiction": "nonregular or contradictory directory metadata",
+    "duplicate": "duplicate/case-collision name",
+    "duplicate_local_offset": "local/central field disagreement",
+    "duplicate_selection": "selection count/duplicates",
+    "encryption_flag": "unsupported central flags/format",
+    "forged_larger_size": "actual size mismatch",
+    "forged_size": "actual decompressed limit",
+    "input_limit": "archive input limit",
+    "local_size_mismatch": "local/central field disagreement",
+    "member_limit": "declared member limit",
+    "merge": "explicit merge not supported",
+    "nested_ext": "nested archive name",
+    "nested_path": "unsafe/nested path",
+    "nested_signature": "embedded ZIP signature",
+    "ratio": "declared expansion ratio",
+    "reserved_aux": "reserved device name",
+    "reserved_com0_app_policy": "reserved device name",
+    "reserved_com9_casefold": "reserved device name",
+    "reserved_con": "reserved device name",
+    "reserved_lpt0_app_policy": "reserved device name",
+    "reserved_lpt1": "reserved device name",
+    "reserved_nul": "reserved device name",
+    "reserved_prn_multi_extension": "reserved device name",
+    "stale": "stale source",
+    "traversal": "unsafe/nested path",
+    "truncated": "unsupported archive structure",
+    "unknown": "unknown or unsupported selection",
+    "unsupported": "unknown or unsupported selection"
+  },
+  "scope": "synthetic-only bounded raw DEFLATE inventory and ordering plan; no PDF outputs"
+}
