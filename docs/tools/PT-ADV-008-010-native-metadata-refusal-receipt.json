@@ -1,0 +1,45 @@
+{
+  "engine": "official native qpdf 12.4.4",
+  "reader": "PyMuPDF 1.28.0",
+  "scope": "invented two-page native reference only",
+  "checks": {
+    "aes256_revision6_independent_dictionary": true,
+    "metadata_encryption_default_or_true": true,
+    "permissions_flags_observed": true,
+    "locked_metadata_inaccessible": true,
+    "both_valid_passwords_reopen": true,
+    "wrong_and_absent_refused_no_output_path": true,
+    "authorized_owner_copy_unencrypted": true,
+    "info_and_xmp_preserved": true,
+    "geometry_text_pixels_preserved": true,
+    "original_and_protected_unchanged": true,
+    "credential_literals_absent_in_pdf_bytes": true,
+    "raw_diagnostics_not_printed_or_persisted": true
+  },
+  "operations": [
+    {
+      "operation": "protect",
+      "credential_in_raw_diagnostics": false
+    },
+    {
+      "operation": "wrong decrypt refused",
+      "credential_in_raw_diagnostics": false
+    },
+    {
+      "operation": "absent decrypt refused",
+      "credential_in_raw_diagnostics": false
+    },
+    {
+      "operation": "authorized owner copy",
+      "credential_in_raw_diagnostics": false
+    }
+  ],
+  "not_verified": [
+    "showEncryption (earlier diagnostic failure remains)",
+    "other diagnostic encodings/process memory",
+    "browser/WASM engine",
+    "browser password controls or storage/network lifecycle",
+    "physical devices",
+    "arbitrary input or signature handling"
+  ]
+}
