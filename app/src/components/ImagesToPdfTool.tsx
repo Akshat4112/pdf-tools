@@ -1,6 +1,7 @@
 import { useLocale } from '../i18n'
 import { localizeImagePdfFeedback } from './imagePdfFeedback'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { FileSelection, type WorkspaceFile } from './FileSelection'
 import { ImageLayoutPreviews, type ImagePreviewItem } from './ImageLayoutPreviews'
 import { CancelledPanel, FailurePanel, PreviewPanel, ProcessingPanel, ResultPanel } from './ToolScreens'
@@ -12,7 +13,12 @@ import { FileSession } from '../session/fileSession'
 import { QUOTAS, getTool, toolError, type ToolError } from '../registry'
 import type { Job, JobProgress, JobState } from '../jobs/orchestrator'
 import type { VerifiedOutput } from '../outputs/verify'
+import { formatBytes } from './format'
+import type { PreparedWebpImage } from '../tools/staticWebpWorkspace'
 import './ImagesToPdfTool.css'
+
+const StaticWebpWorkspace=lazy(()=>import('./StaticWebpWorkspace'))
+let nextWebpId=-1
 
 interface ImageFile extends WorkspaceFile { metadata?: ImageMetadata }
 const PER_VIEW = 8
@@ -82,6 +88,9 @@ export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
   const t = (message: string) => german ? (IMAGES_TO_PDF_DE[message] ?? baseT(localizeImagePdfFeedback(message))) : baseT(message)
   const tool = getTool('images-to-pdf')
   const [files, setFiles] = useState<ImageFile[]>([])
+  const [webpMode,setWebpMode]=useState(false),[hasNormalized,setHasNormalized]=useState(false)
+  const webpToggle=useRef<HTMLButtonElement>(null),backFocus=useRef(false),preparedFocus=useRef(false),webpReady=useRef<HTMLParagraphElement>(null),hasNormalizedRef=useRef(false)
+  const webpCopy=german?{open:'Statische WebP vorbereiten (begrenzt)',loading:'WebP-Vorbereitung wird geladen …',ready:'Die WebP-Dateien wurden als PNG-Kopien hinzugefügt. Die Originale bleiben unverändert.'}:spanish?{open:'Preparar WebP estáticas (limitado)',loading:'Cargando preparación WebP…',ready:'Las WebP se añadieron como copias PNG. Los originales permanecen sin cambios.'}:{open:'Prepare static WebP (limited)',loading:'Loading WebP preparation…',ready:'Static WebP files were added as PNG copies. Originals remain unchanged.'}
   const [options, setOptions] = useState<ImagePdfOptions>({ ...DEFAULT_IMAGE_OPTIONS })
   const [marginText, setMarginText] = useState(String(DEFAULT_IMAGE_OPTIONS.marginPt))
   const [viewStart, setViewStart] = useState(0)
@@ -93,6 +102,7 @@ export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
   const job = useRef<Job<ImagesToPdfInput, VerifiedOutput> | null>(null)
   const active = useRef(true)
   const phase = phaseFromJobState(state)
+  useEffect(()=>{if(!webpMode&&backFocus.current){backFocus.current=false;webpToggle.current?.focus()}if(!webpMode&&preparedFocus.current){preparedFocus.current=false;webpReady.current?.focus()}},[webpMode])
   useEffect(() => {
     active.current = true
     return () => { active.current = false; job.current?.cancel(); job.current = null; session.resetSession() }
@@ -104,13 +114,27 @@ export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
     setState(null); setProgress({ fraction: 0 }); setResult(null); setError(null)
   }, [session])
   const changeFiles = useCallback((next: WorkspaceFile[]) => {
-    resetJob(); setViewStart(0)
+    resetJob(); setViewStart(0); if(!next.some(file=>file.id<0)){hasNormalizedRef.current=false;setHasNormalized(false)}
     setFiles(next.map(file => {
       if (file.error || (file as ImageFile).metadata) return file as ImageFile
       try { return { ...file, metadata: readImageMetadata(file.bytes) } }
       catch (error) { return { ...file, error: error as ToolError } }
     }))
   }, [resetJob])
+  useEffect(()=>{
+    // Only the opt-in derived PNGs are affected. Ordinary JPG/PNG-only
+    // workspaces retain their established behavior on a persisted restore.
+    const clearDerived=()=>{
+      if(!hasNormalizedRef.current)return
+      flushSync(()=>{
+        hasNormalizedRef.current=false;preparedFocus.current=false
+        resetJob();setFiles(current=>current.filter(file=>file.id>=0));setViewStart(0);setHasNormalized(false)
+      })
+    }
+    const onShow=(event:PageTransitionEvent)=>{if(event.persisted)clearDerived()}
+    window.addEventListener('pagehide',clearDerived);window.addEventListener('pageshow',onShow)
+    return()=>{window.removeEventListener('pagehide',clearDerived);window.removeEventListener('pageshow',onShow)}
+  },[resetJob])
   const previewError = useCallback((id: number, error: ToolError) => {
     if (active.current) setFiles(current => current.map(file => file.id === id ? { ...file, error } : file))
   }, [])
@@ -130,7 +154,12 @@ export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
   const previewKey = `${visible.map(item => item.id).join(',')}:${JSON.stringify(options)}`
   const canRun = Boolean(layout.count && !layout.error)
   const updateOptions = (next: Partial<ImagePdfOptions>) => { resetJob(); setOptions(current => ({ ...current, ...next })) }
-  const reset = () => { changeFiles([]); setOptions({ ...DEFAULT_IMAGE_OPTIONS }); setMarginText(String(DEFAULT_IMAGE_OPTIONS.marginPt)) }
+  const reset = () => { setWebpMode(false);setHasNormalized(false);changeFiles([]); setOptions({ ...DEFAULT_IMAGE_OPTIONS }); setMarginText(String(DEFAULT_IMAGE_OPTIONS.marginPt)) }
+  const acceptWebp=(images:PreparedWebpImage[])=>{
+    if(!webpMode||files.length)return
+    changeFiles(images.map(image=>({...image,id:nextWebpId--,sizeLabel:formatBytes(image.bytes.length)})))
+    preparedFocus.current=true;hasNormalizedRef.current=true;setHasNormalized(true);setWebpMode(false)
+  }
   const run = () => {
     if (!canRun) return
     resetJob()
@@ -154,7 +183,11 @@ export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
   return <div className="tool-screen images-to-pdf-tool">
     <header className="tool-header"><h1 className="tool-heading">{t(tool.title)}</h1><p className="tool-subtitle">{t(tool.description)}</p></header>
     {phase === 'configure' ? <>
+      {webpMode ? <Suspense fallback={<p role="status">{webpCopy.loading}</p>}><StaticWebpWorkspace locale={locale} onBack={()=>{backFocus.current=true;setWebpMode(false)}} onPrepared={acceptWebp}/></Suspense> : <>
       <FileSelection expected="jpeg" multiple files={files} onChange={changeFiles} labels={german ? IMAGE_LABELS_DE : spanish ? { ...IMAGE_LABELS, remove: 'Remove this image' } : IMAGE_LABELS} formatError={german ? localizeImagePdfFeedback : undefined} maxFiles={QUOTAS.maxPages} maxTotalBytes={IMAGE_LIMITS.totalBytes} pasteImages={german ? IMAGE_PASTE_LABELS_DE : spanish ? IMAGE_PASTE_LABELS_ES : IMAGE_PASTE_LABELS} />
+      {!files.length?<button ref={webpToggle} type="button" className="btn-ghost" onClick={()=>setWebpMode(true)}>{webpCopy.open}</button>:null}
+      {hasNormalized?<p ref={webpReady} tabIndex={-1} role="status">{webpCopy.ready}</p>:null}
+      </>}
       {layout.count ? <section className="panel" aria-label={german ? 'Einstellungen für PDF-Seiten' : t('Image page settings')}>
         <h2 className="panel-title">{t("Set up your pages")}</h2>
         <p className="panel-summary">{t("One image per page, in the order above. Use the arrows to move images earlier or later.")}</p>
@@ -187,9 +220,9 @@ export function ImagesToPdfTool({ onExit }: { onExit?: () => void }) {
           <button type="button" className="btn-ghost" disabled={start + PER_VIEW >= layout.items.length} onClick={() => setViewStart(start + PER_VIEW)}>{t("Next images")}</button>
         </nav>
       </section> : null}
-      <PreviewPanel title={t('Create your PDF')} summary={canRun ? (german ? `Aus ${layout.count} Bildern wird eine PDF mit ${layout.count} Seiten erstellt.` : spanish ? (layout.count === 1 ? 'Se creará un PDF de una página a partir de una imagen.' : `Se creará un PDF de ${layout.count} páginas a partir de ${layout.count} imágenes.`) : `${layout.count} image${layout.count === 1 ? '' : 's'} will become one ${layout.count}-page PDF.`) : (german ? 'Wähle JPG- oder PNG-Bilder sowie gültige Seiteneinstellungen aus.' : t('Choose JPG or PNG images and valid page settings to continue.'))}
+      {!webpMode?<PreviewPanel title={t('Create your PDF')} summary={canRun ? (german ? `Aus ${layout.count} Bildern wird eine PDF mit ${layout.count} Seiten erstellt.` : spanish ? (layout.count === 1 ? 'Se creará un PDF de una página a partir de una imagen.' : `Se creará un PDF de ${layout.count} páginas a partir de ${layout.count} imágenes.`) : `${layout.count} image${layout.count === 1 ? '' : 's'} will become one ${layout.count}-page PDF.`) : (german ? 'Wähle JPG- oder PNG-Bilder sowie gültige Seiteneinstellungen aus.' : t('Choose JPG or PNG images and valid page settings to continue.'))}
         details={canRun ? [german ? `Ausgabereihenfolge: ${layout.items.map(item => item.displayName).join(' → ')}` : `${spanish ? 'Orden del PDF' : 'Output order'}: ${layout.items.map(item => item.displayName).join(' → ')}`, ...(files.some(file => file.error) ? [german ? 'Bilder mit Fehlern werden ausgelassen. Entferne oder ersetze sie.' : t('Files marked with errors are left out. Remove them or choose a replacement.')] : []), german ? 'Deine Originalbilder bleiben unverändert. Die Verarbeitung erfolgt auf deinem Gerät.' : t('Your original images stay untouched. Processing stays on your device.')] : undefined}
-        actionLabel={t('Create PDF')} onConfirm={run} onCancel={onExit} disabled={!canRun} disabledReason={layout.error ? t(layout.error.message) : german ? 'Noch keine gültigen Bilder ausgewählt.' : t('No valid images selected yet.')} />
+        actionLabel={t('Create PDF')} onConfirm={run} onCancel={onExit} disabled={!canRun} disabledReason={layout.error ? t(layout.error.message) : german ? 'Noch keine gültigen Bilder ausgewählt.' : t('No valid images selected yet.')} />:null}
     </> : null}
     {phase === 'processing' ? <ProcessingPanel label={t('Creating your PDF')} progress={german && progress.detail ? { ...progress, detail: localizeImagePdfFeedback(progress.detail) } : progress} onCancel={() => job.current?.cancel()} /> : null}
     {phase === 'result' && result ? <ResultPanel outputs={[result]} onDownload={download} onRetry={resetJob} retryLabel={t('Adjust settings')} onReset={reset} onContinue={onExit} /> : null}

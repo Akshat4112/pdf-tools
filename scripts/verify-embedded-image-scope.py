@@ -137,11 +137,24 @@ def verify_unit_receipts(directory, jpeg):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("browser_output", type=Path)
+    parser.add_argument("browser_output", type=Path, nargs="?")
+    parser.add_argument("--actual-mixed-only", type=Path)
     parser.add_argument("--prototype-browser-output", type=Path)
     parser.add_argument("--unit-receipts", type=Path)
     args = parser.parse_args()
-    jpeg = Path("app/e2e/images-engine/corners.jpg").read_bytes()
+    jpeg = (Path(__file__).resolve().parents[1] / "app/e2e/images-engine/corners.jpg").read_bytes()
+    if args.actual_mixed_only:
+        directory = args.actual_mixed_only
+        verify_pdf(directory / "actual-mixed-source.pdf", jpeg)
+        names = ["scope-001.png", "scope-002.png", "scope-005.jpg", "scope-006.jpg"]
+        archive = directory / "scope-embedded-images.zip"
+        verify_archive(archive, names, ["RGB", "L", "JPEG", "JPEG"], jpeg)
+        with ZipFile(archive) as saved:
+            assert all(saved.read(name) == (directory / name).read_bytes() for name in names)
+        print("Verified actual mixed workspace ZIP and all individual downloads.")
+        return
+    if not args.browser_output:
+        parser.error("browser_output required unless --actual-mixed-only")
     plain = sorted(args.browser_output.rglob("non-jpeg.pdf"))
     mixed = sorted(args.browser_output.rglob("mixed.pdf"))
     assert plain and len(plain) == len(mixed), "Missing paired Playwright artifacts"

@@ -24,8 +24,8 @@ async function localRoute(page: Page) {
     await readFile(new URL('../src/engines/staticWebpCandidate.ts', import.meta.url), 'utf8'),
     { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } },
   ).outputText
-  // The actual built product never includes the candidate. Inject the exact
-  // test-transpiled module at an explicitly local endpoint only.
+  // Historical isolated candidate probe. Inject the exact test-transpiled
+  // module only at a local endpoint; the ordinary picker remains JPG/PNG.
   await page.context().route('**/*', route => {
     const req = route.request(), url = new URL(req.url())
     if (url.protocol === 'blob:' || url.protocol === 'data:') return route.continue()
@@ -114,7 +114,7 @@ test('mixed JPG, PNG and static WebP preserve input order after refusing an anim
     const { normalizeStaticWebpBatch } = await import(testEntry)
     const inputs = payloads.map((data, i) => new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))],
       { type: ['image/jpeg', 'image/webp', 'image/png', 'image/webp'][i] }))
-    // Test-only handoff. The real picker still accepts exactly JPEG/PNG. Keep
+    // Test-only handoff. The ordinary picker still accepts exactly JPEG/PNG. Keep
     // original inputs in place and pass nothing to the picker if WebP fails.
     async function prepare(selection: Blob[]) {
       const converted: Blob[] = await normalizeStaticWebpBatch(selection.filter(file => file.type === 'image/webp'))
