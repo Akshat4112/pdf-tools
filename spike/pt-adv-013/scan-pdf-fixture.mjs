@@ -51,13 +51,14 @@ try{
   const c=s.capture(raster(170,120,[235,245,210],[110,160,20]))
   const optA={corners:[[5,8],[143,4],[147,104],[3,106]],width:120,height:90}
   const optB={corners:[[5,4],[124,7],[126,95],[2,90]],width:100,height:75,grayscale:true,brightness:10}
-  const optC={corners:[[18,10],[160,3],[165,115],[6,112]],width:140,height:96,contrast:1.1}
+  const optC={corners:[[18,10],[160,3],[165,115],[6,112]],width:140,height:96,contrast:1.1,rotation:90}
   s.review(a,optA,true);s.review(b,optB,true);s.review(c,optC,true)
   // Retake replaces the original blue page while preserving its page identity.
   const retake=raster(130,100,[245,235,150],[80,40,10])
   s.retake(b,retake);assert.throws(()=>s.prepare())
   s.review(b,optB,true);s.reorder([c,b,a]);s.stopPreview()
   prepared=s.prepare();assert.deepEqual(prepared.map(p=>p.id),[c,b,a])
+  assert.deepEqual(prepared.map(p=>[p.width,p.height]),[[96,140],[100,75],[120,90]])
   // Clear camera session and the captured/review rasters before PDF writing.
   s.exit();assert.equal(track.stopped,1);assert.equal(video.srcObject,null)
   assert.equal(s.summary().storedPixels,0);assert.deepEqual(s.summary().pages,[])
@@ -74,7 +75,7 @@ try{
       width:frame.width,height:frame.height,rgbSha256:sha(rgb(frame))}))}),encoding:'utf8',maxBuffer:10_000,
   }))
   console.log(JSON.stringify({scope:'synthetic raster cleanup and actual PDF local-file readback',mockGrants:grants.length,
-    mockTracksStopped:track.stopped,sourceCleared:true,retakenPage:b,order:prepared.map(p=>p.id),pdfSha256:sha(bytes),...receipt}))
+    mockTracksStopped:track.stopped,sourceCleared:true,retakenPage:b,clockwiseRotatedPage:c,order:prepared.map(p=>p.id),pdfSha256:sha(bytes),...receipt}))
 }finally{
   s.exit();for(const frame of prepared)frame.rgba.fill(0)
   await rm(temp,{recursive:true,force:true})

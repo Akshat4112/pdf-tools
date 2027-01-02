@@ -28,6 +28,25 @@ test('projective center maps to diagonal intersection, not bilinear quad midpoin
   const result=rectifyScan(input,{corners:[[20,10],[40,10],[50,40],[10,40]],width:11,height:11})
   assert.deepEqual(at(result,5,5),[14,55,222,255])
 })
+test('explicit quarter-turn preserves labeled non-square corners and source pixels',()=>{
+  const input=frame(12,8),corners=[[0,0],[11,0],[11,7],[0,7]]
+  const red=[255,0,0,255],green=[0,255,0,255],blue=[0,0,255,255],black=[0,0,0,255]
+  corners.forEach(([x,y],i)=>point(input,x,y,[red,green,blue,black][i]))
+  const original=input.rgba.slice()
+  for(const [rotation,w,h,expected] of [
+    [0,12,8,[red,green,blue,black]],
+    [90,8,12,[black,red,green,blue]],
+    [180,12,8,[blue,black,red,green]],
+    [270,8,12,[green,blue,black,red]],
+  ]){
+    const result=rectifyScan(input,{corners,width:12,height:8,rotation})
+    assert.deepEqual([result.width,result.height],[w,h])
+    assert.deepEqual([at(result,0,0),at(result,w-1,0),at(result,w-1,h-1),at(result,0,h-1)],expected)
+    assert.deepEqual(input.rgba,original)
+  }
+  for(const rotation of [-90,360,45,NaN,'90',null])
+    assert.throws(()=>rectifyScan(input,{corners,width:12,height:8,rotation}),RangeError)
+})
 test('bounded brightness and grayscale, alpha composites with white',()=>{
   const input=frame(20,20);point(input,10,10,[200,100,0,255]);point(input,0,0,[0,0,0,0])
   const result=rectifyScan(input,{...options(),grayscale:true,brightness:10,contrast:1})
@@ -81,4 +100,20 @@ test('invalid re-review withdraws old result, total pixel budget and page count 
   s.exit()
   await s.requestPreview(true);for(let i=0;i<4;i++)s.capture(frame())
   assert.throws(()=>s.capture(frame()),RangeError);s.exit()
+})
+
+test('rotated review retains bounded pixel count; bad rotation withdraws the previous reviewed copy',async()=>{
+  const s=createFixtureScanSession({fixtureOnly:true,video:{srcObject:null},openMock:async()=>media().stream})
+  await s.requestPreview(true)
+  const input=frame(12,8),copy=input.rgba.slice(),id=s.capture(input)
+  s.review(id,{...options(12,8),rotation:90},true)
+  const reviewed=s.prepare()
+  assert.deepEqual([reviewed[0].width,reviewed[0].height],[8,12])
+  reviewed[0].rgba.fill(0)
+  assert.equal(s.summary().storedPixels,12*8*2)
+  assert.throws(()=>s.review(id,{...options(12,8),rotation:45},true),RangeError)
+  assert.throws(()=>s.prepare());assert.equal(s.summary().storedPixels,12*8)
+  s.review(id,{...options(12,8),rotation:270},true)
+  s.exit();assert.deepEqual(input.rgba,copy)
+  assert.equal(s.summary().storedPixels,0)
 })

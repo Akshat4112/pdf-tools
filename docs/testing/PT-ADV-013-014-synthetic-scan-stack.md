@@ -28,7 +28,13 @@ an independent projective-center/diagonal-intersection oracle). Exposure
 adjustments are explicit grayscale, brightness ±64, contrast 0.5–1.5;
 transparent RGB is composited on white. No automatic document boundary,
 orientation, blur, shadow/lighting removal, dewarping or quality claim.
-A wrong corner order is not guessed or auto-corrected.
+A wrong corner order is not guessed or auto-corrected. After manual rectification,
+the fixture now accepts a declared clockwise rotation of 0, 90, 180 or 270
+degrees; the caller's width/height describe the rectified raster before rotation.
+For 90/270 degrees the output dimensions swap. This is an explicit quarter-turn,
+not automatic orientation detection. Final pixels are written directly to
+rotated coordinates with the same pixel count and no second rotation raster.
+All other angles/types are refused before output allocation.
 
 The caller supplies output dimensions within the same raster budget.
 The stack retains original/clean copy separately; each review must be
@@ -71,6 +77,37 @@ Local observed Node v24.24.0 and PyMuPDF 1.28.0 results:
   `1852ff81370b1e27ef85d8a9336eb4bd16514c1405285d9399d77c8a8881d91a`
   (metadata/serialization hashes may vary). No personal content or output
   PDFs are retained or uploaded.
+
+## 2027-01-02 bounded rotation follow-up
+
+Application-independent synthetic reference only, based on main
+`9abd3f03393a15213236495854e7a239563bcc7b` and the existing merged #594 cohort.
+The existing camera mock, review/retake and PDF writer remain unchanged in
+scope; no new dependencies, camera access, product route or output compression.
+
+- On Node 24.24.0, **11/11** cleanup/stack tests passed, including a non-square
+  four-color independent corner permutation oracle for all four quarter-turns.
+  Six invalid rotation values are refused, the source pixels remain unchanged,
+  and invalid re-review withdraws the previous result. Storage pixel count
+  remains unchanged for a valid quarter-turn.
+- Installed the original spike lock (SHA-256
+  `36f7908515939a601fbf582e3bb09b29f8188a0c6e1c230137906405bf288178`)
+  without scripts, using its pinned canvas 1.2.1 and pdf-lib 1.17.1.
+  No OCR model was initialized.
+- The actual generated local three-page PDF now has the first reviewed page
+  manually rotated 90° clockwise and dimensions 96 × 140 points, followed by
+  100 × 75 and 120 × 90 points in order 3,2,1. Independent PyMuPDF 1.28.0
+  reopened it without repair, verified exact rendered RGB hashes for all
+  pages, and checked a fixed independent corner-color oracle: the dark green
+  marker is at the rotated page's top-right, while three other corners retain
+  their distinct expected background. Each page contains one image and no
+  native text/widgets/annotations. The mock track stopped, stack cleared, and
+  temporary PDF and reviewed copies were discarded.
+- Example local PDF SHA-256
+  `cab786877ba329e11bf4da60c65f479555c0f68fcb17c88ce21e8329e5061333`
+  (metadata/serialization hashes may vary). This is synthetic saved-file
+  verification, not physical-phone capture, product UI, deployed download,
+  OCR, scan-quality or secure-erasure evidence.
 
 Keep #202/#201 open for native device permission prompts and interruption,
 real capture/retake and manual corner controls, keyboard/accessibility,
