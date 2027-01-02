@@ -1,8 +1,9 @@
+import { isEditorFontFace, type EditorFontFace } from './fontChoice'
 import { pageSize, type PageGeometry, type PageView, type Point, type Rect } from './geometry'
 
 type ObjectBase<K> = Readonly<{ kind: K; id: string; pageNumber: number; rect: Rect; opacity: number }>
 type WithStroke = Readonly<{ color: string; strokeWidth: number }>
-export type TextObject = ObjectBase<'text'> & Readonly<{ text: string; fontSize: number; color: string }>
+export type TextObject = ObjectBase<'text'> & Readonly<{ text: string; fontSize: number; color: string; fontFace?: EditorFontFace }>
 export type ImageObject = ObjectBase<'image'> & Readonly<{ assetId: string }>
 export type RectangleObject = ObjectBase<'rectangle'> & WithStroke & Readonly<{ fillColor?: string }>
 export type EllipseObject = ObjectBase<'ellipse'> & WithStroke & Readonly<{ fillColor?: string }>
@@ -102,11 +103,13 @@ export function validateEditorObject(object: EditorObject, pages: readonly PageG
   const rect = cleanRect(object.rect, checkedPage(pages, pageNumber))
   const base = { id, pageNumber, opacity, rect }
   if (object.kind === 'text') {
+    const fontFace = object.fontFace === undefined ? 'regular' : object.fontFace
+    if (!isEditorFontFace(fontFace)) return invalid('Expected a supported editor font face.')
     if (typeof object.text !== 'string' || !object.text.trim() || object.text.length > EDITOR_LIMITS.text
         || hasControlText(object.text) || !range(object.fontSize, 1, 240)) {
       return invalid('Editor text or font size is out of range.')
     }
-    return Object.freeze({ ...base, kind: 'text', text: object.text, fontSize: object.fontSize, color: color(object.color) })
+    return Object.freeze({ ...base, kind: 'text', text: object.text, fontSize: object.fontSize, fontFace, color: color(object.color) })
   }
   if (object.kind === 'image') {
     if (!idIsValid(object.assetId)) return invalid('Invalid editor image asset ID.')
