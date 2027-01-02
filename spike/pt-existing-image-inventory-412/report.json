@@ -1,0 +1,185 @@
+{
+  "positive": {
+    "normal": {
+      "independent_exact_rgb_match": true,
+      "placements": [
+        {
+          "bbox": [
+            10,
+            50,
+            30,
+            70
+          ],
+          "document_sha256": "55d0806d8672f61be62f3a21964ed05a2c3f4fe5a4357482091a15a8625d59e3",
+          "page_xref": 4,
+          "placement": 0,
+          "preview_sha256": "8672e921bb05d075170839646dc4d0bc2e8320c7784fad9a64a60dbc84fcd407",
+          "preview_size": [
+            20,
+            20
+          ],
+          "resource": "/Animal",
+          "xref": 5
+        },
+        {
+          "bbox": [
+            50,
+            20,
+            80,
+            50
+          ],
+          "document_sha256": "55d0806d8672f61be62f3a21964ed05a2c3f4fe5a4357482091a15a8625d59e3",
+          "page_xref": 4,
+          "placement": 1,
+          "preview_sha256": "0892be385343a884d8eef2959065b1d4a97ddc9f1da22c4a80098dd15bca8133",
+          "preview_size": [
+            30,
+            30
+          ],
+          "resource": "/Tiles",
+          "xref": 6
+        }
+      ],
+      "sha256": "55d0806d8672f61be62f3a21964ed05a2c3f4fe5a4357482091a15a8625d59e3"
+    },
+    "rename": {
+      "independent_exact_rgb_match": true,
+      "placements": [
+        {
+          "bbox": [
+            10,
+            50,
+            30,
+            70
+          ],
+          "document_sha256": "ccd0a29324f6cb822b007071027247930bd54b4deb1a43596c0a8aeeee852106",
+          "page_xref": 4,
+          "placement": 0,
+          "preview_sha256": "8672e921bb05d075170839646dc4d0bc2e8320c7784fad9a64a60dbc84fcd407",
+          "preview_size": [
+            20,
+            20
+          ],
+          "resource": "/Different",
+          "xref": 5
+        },
+        {
+          "bbox": [
+            50,
+            20,
+            80,
+            50
+          ],
+          "document_sha256": "ccd0a29324f6cb822b007071027247930bd54b4deb1a43596c0a8aeeee852106",
+          "page_xref": 4,
+          "placement": 1,
+          "preview_sha256": "0892be385343a884d8eef2959065b1d4a97ddc9f1da22c4a80098dd15bca8133",
+          "preview_size": [
+            30,
+            30
+          ],
+          "resource": "/Second",
+          "xref": 6
+        }
+      ],
+      "sha256": "ccd0a29324f6cb822b007071027247930bd54b4deb1a43596c0a8aeeee852106"
+    },
+    "repeat": {
+      "independent_exact_rgb_match": true,
+      "placements": [
+        {
+          "bbox": [
+            10,
+            50,
+            30,
+            70
+          ],
+          "document_sha256": "2da9c932b1471efdd8eec4b1ff365c89ab86cbe5a960efe061243b8bfe40d4c8",
+          "page_xref": 4,
+          "placement": 0,
+          "preview_sha256": "8672e921bb05d075170839646dc4d0bc2e8320c7784fad9a64a60dbc84fcd407",
+          "preview_size": [
+            20,
+            20
+          ],
+          "resource": "/Animal",
+          "xref": 5
+        },
+        {
+          "bbox": [
+            50,
+            20,
+            80,
+            50
+          ],
+          "document_sha256": "2da9c932b1471efdd8eec4b1ff365c89ab86cbe5a960efe061243b8bfe40d4c8",
+          "page_xref": 4,
+          "placement": 1,
+          "preview_sha256": "f357e63a7add94a7581b0b151aed6988c45d417caccb4c71d553b9b1d476b249",
+          "preview_size": [
+            30,
+            30
+          ],
+          "resource": "/Animal",
+          "xref": 5
+        }
+      ],
+      "sha256": "2da9c932b1471efdd8eec4b1ff365c89ab86cbe5a960efe061243b8bfe40d4c8"
+    },
+    "reposition": {
+      "independent_exact_rgb_match": true,
+      "placements": [
+        {
+          "bbox": [
+            50,
+            20,
+            80,
+            50
+          ],
+          "document_sha256": "1b69a8b79734d0e2dfafe1a4776000eed41652fd73b667bd2fb177eb16a25ead",
+          "page_xref": 4,
+          "placement": 0,
+          "preview_sha256": "0892be385343a884d8eef2959065b1d4a97ddc9f1da22c4a80098dd15bca8133",
+          "preview_size": [
+            30,
+            30
+          ],
+          "resource": "/Tiles",
+          "xref": 6
+        },
+        {
+          "bbox": [
+            4,
+            10,
+            28,
+            26
+          ],
+          "document_sha256": "1b69a8b79734d0e2dfafe1a4776000eed41652fd73b667bd2fb177eb16a25ead",
+          "page_xref": 4,
+          "placement": 1,
+          "preview_sha256": "4e6dac9dd5895352e5de03f568562740a71ab569ebf474472efb157e1cde404f",
+          "preview_size": [
+            24,
+            16
+          ],
+          "resource": "/Animal",
+          "xref": 5
+        }
+      ],
+      "sha256": "1b69a8b79734d0e2dfafe1a4776000eed41652fd73b667bd2fb177eb16a25ead"
+    }
+  },
+  "refusals": {
+    "annotation": "page extras unsupported",
+    "extra": "unsupported operator sequence",
+    "mask": "image extras/filter/mask unsupported",
+    "multistream": "direct /Contents unsupported",
+    "nonrgb": "image format unsupported",
+    "outside": "placement outside page",
+    "overlap": "overlap unsupported",
+    "rotation": "rotation unsupported",
+    "skew": "skew/flip/scale unsupported",
+    "unresolved": "unresolved image resource"
+  },
+  "scope": "bounded synthetic image placement discovery/preview; no editing"
+}
