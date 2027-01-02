@@ -135,3 +135,40 @@ The earlier December 28 snapshot is retained in full. At this refresh, the exact
 The two docs-only candidates #581 and #585 each had a failed locked Linux WebKit R2 compatibility job at the existing `cropPdf.spec.ts` rotated/offset crop Download-button visibility assertion (35 of 36 R2 outputs passed in each, and 62 compatibility smoke checks passed). Their source changes are docs only, so the two failures do not establish that documentation caused the browser behavior; equally, they cannot be dismissed as a successful run. Keep both drafts held. No native OS/device/AT qualification or gate closure is implied; the R3 disposition remains unchanged.
 
 Subsequent exact candidate #591 `2ec029863198186ecc88a38bbe5c1d823db55b92` failed the same locked Linux WebKit crop Download-visibility assertion ([run 52499910212](https://github.com/Akshat4112/pdf-tools/actions/runs/52499910212)). It remains **unmerged/held**. Stacked draft [#592](https://github.com/Akshat4112/pdf-tools/pull/592) `3d07da8a55c66b886f75d3e309cd70d0f3b5ceee` is diagnostic-only, with unchanged quick-path output assertions and an additional settled-preview control; hosted result pending at review. No fix is claimed. Keep native sign-off and feature release separate.
+
+## 2027-01-02 source and gate disposition (UTC)
+
+Reviewed main `9abd3f03393a15213236495854e7a239563bcc7b`. This appendix
+supersedes stale pending-CI notes **only where an exact receipt exists**.
+The original observations, hold reasons and acceptance criteria remain.
+
+| Capability | Current receipt and disposition |
+| --- | --- |
+| OCR/searchable layer, OCR review, scan workflows | **Hidden.** [Merged #594](https://github.com/Akshat4112/pdf-tools/pull/594), exact green head `3d8120563b748b1786fc7248eaff0a8da6c50834`, all ten hosted workflows, including [full checks](https://github.com/Akshat4112/pdf-tools/actions/runs/52524950050) and [compatibility](https://github.com/Akshat4112/pdf-tools/actions/runs/52524950025). Isolated Node/WASM recognition, synthetic aligned layer and review contract, fake camera and synthetic ordered image-only PDF. No connected production OCR workflow, genuine camera/scan review or full accuracy/language/device/resource qualification. No new OCR asset/worker licence decision. |
+| Compression (Preserve / acknowledged image-only) | **Live narrow slice, no expanded release.** [#553](https://github.com/Akshat4112/pdf-tools/pull/553) is now merged; exact hosted [checks](https://github.com/Akshat4112/pdf-tools/actions/runs/52396099473) actual independent qpdf/PyMuPDF browser downloads retain synthetic navigation/markup/form in Preserve, intentionally discard them and selectable text in acknowledged image-only. [#450](https://github.com/Akshat4112/pdf-tools/pull/450) refreshed current main head `d1ec05e9cd345d7659d2a6adcf935b79fa2e1bc4`, eleven hosted workflow families green including [98 compatibility tests](https://github.com/Akshat4112/pdf-tools/actions/runs/53149148357); actual native Safari preview/save/reopen and physical Android, capacity and wider gate remain missing. Do not duplicate its native QA packet or widen support. |
+| Protect/Unlock | **Hidden; engine/privacy/security gate failed.** #594 archived separate #564 fixed authorized native AES-256 reference and the previously recorded diagnostic privacy failure. No approved newer maintained WASM engine. Keep #359 held; exact version/source/licence/security and credential-free diagnostics required before any browser/native output test or public route. |
+| Redaction | **Hidden; engine licence/removal gate unmet.** #594 archived #557 read-only declaration inventory and #567 fixed synthetic native reference. Independent synthetic evidence is not arbitrary PDF removal or secure erasure; no AGPL/product approval, native removal, UI export or broader claims. Existing Crop/Edit/Watermark modes are not redaction. |
+| Raster inputs and embedded images | **Existing JPG/PNG input and original JPEG extraction only.** Optional #560 evidence remains isolated until native/device/owner gates. No WebP/general image approval. |
+| Offline shell | **Hidden.** #594 retains prior #563 root/shared static fixture evidence; its dedicated-root update/refusal row was not run. New [offline fixture follow-up](../../app/spikes/offline-scope/README.md#2027-01-02-dedicated-root-update-and-refusal-qualification) adds both-origin update lifecycle and real browser assertions, with 4/4 locally passed pure Node tests (one emitted-worker VM case with fake cache). Actual locked browser follow-up remains pending; no install, production asset cache, PDF workflow or actual device qualification. |
+
+[#593](https://github.com/Akshat4112/pdf-tools/pull/593) merged exact
+docs-only head `23606401b2937494aa532c5ed038dd7ee8c565bd` and preserves
+the historical physical-device not-run and known Crop visibility symptom.
+Most recent held aggregate [#609](https://github.com/Akshat4112/pdf-tools/pull/609)
+reproduced the same Linux WebKit R2 symptom on [run 53054068388](https://github.com/Akshat4112/pdf-tools/actions/runs/53054068388),
+despite passing separate repair and attachment tests. Do not dismiss that
+failure or use intermittent passes as a fix. Neither #594 nor #593 authorizes
+release or qualifies native devices.
+
+**Sequence for #203/#204:** keep independent bounded fixture, warning,
+refusal, test-only exclusion, exact receipt and release-policy review work
+parallelizable now. Archive the evidence *per capability*; failing
+encryption or redaction gates block those features, not preparatory work on
+the 44 downstream open issues or unrelated existing tool maintenance.
+For each proposed release, require its own admission/readback, native/AT,
+bounded memory/cancellation, local-data and engine/licence/security review
+first. Record any intentionally deferred capability explicitly in support,
+cache and limit scope; do not make a blanket R3 pass. New offline registration,
+backend/upload, new engine or model, and release/deployment each remain separate
+decisions. Physical-device/native acceptance is not inferred from hosted browser
+CI. #203/#204 and all affected feature gates stay open.

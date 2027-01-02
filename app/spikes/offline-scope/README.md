@@ -58,3 +58,36 @@ Run after locked app dependency install. The disposable loopback browser context
 On 2026-12-28 Node 24.24.0 and headless Chromium 143.0.7499.0, all 3 pure manifest tests passed and both shared-path and dedicated-root browser fixture scenarios passed. The two contexts each cached exactly four verified static assets, excluded seven request variants from cache, preserved unrelated cache, verified cold versus warm navigation and explicit teardown. Shared-path failed update, stale asset and cache corruption tests passed; the dedicated-root variant did not run those three cases. The dedicated-domain production build and 50-page locale verifier passed and `dist` contained neither the fixture folder nor its worker/cache marker. Targeted Node syntax and lint passed. This supplements rather than replaces the earlier diagnostic and does not establish a full offline product, installed app or actual user-document privacy certification.
 
 Before a real R3 release: explicit owner/privacy acceptance; actual build-generated complete manifest and byte budgets including fonts, worker/wasm dependency paths, exact origin/domain and safe worker scope; verify first/warm/refresh and explicit offline status across supported tools/deep links; abrupt process termination, rollback, update/old-tab behavior on both origins, race/error recovery, corrupted cache recovery, user reset and secure limits, all supported browser/device native acceptance, and no document/settings/result cache. Keep #207 open. Do not copy the worker to public assets or register it from app HTML. No actual PDF document, output, or cache artifact should be committed or uploaded.
+
+## 2027-01-02: dedicated-root update and refusal qualification
+
+The previous receipt documents an actual shared-path update but an explicitly
+unexecuted dedicated-root update. The new synthetic test extends the same
+locked Chromium harness to run the bad-digest partial install, deferred
+activation, stale asset refusal and same-size poisoned-cache refusal on
+**both** origins. On the dedicated origin, a reloaded same-origin sibling
+is controlled by v1; closing the app alone must leave v2 waiting and the
+sibling able to read v1 offline. Only after the controlled sibling closes
+can v2 activate. An observer opened *before* initial registration is not
+reloaded or claimed; it checks cache inventory and injects a controlled
+synthetic corruption without using the service worker itself. The original
+shared-path uncontrolled-sibling and unrelated-cache invariants remain.
+
+A new pure Node VM test executes the exact **emitted worker source** for
+the dedicated root with in-memory fake cache and synthetic response
+fixtures. It checks bad-digest install cleanup, old shell before activation,
+explicit old cache removal on activation, new shell, stale asset and
+document/API/query/authorization/range non-interception, and 503 on
+same-size digest-poisoned cached bytes. `node --test
+app/spikes/offline-scope/verified-policy.test.mjs`: 4/4 passed locally,
+including this new case. This is worker semantics with simulated platform
+events, not evidence that a browser controls/activates clients correctly.
+
+Fresh exact hosted browser verification is required; the local Chromium
+wrapper has no executable and the locked Playwright browser download is
+unavailable in this execution environment. Do not mark the dedicated-root
+browser row passed based on the Node VM test. No production service worker,
+cache, manifest, app installation or real PDF offline output was added.
+`#207` remains gated by real asset inventory, explicit privacy/owner
+approval, physical devices, actual offline tools and native memory
+qualification.
