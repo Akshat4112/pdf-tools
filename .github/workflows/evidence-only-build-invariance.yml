@@ -1,0 +1,79 @@
+name: evidence-only static build invariance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/evidence-only-build-invariance.yml'
+permissions:
+  contents: read
+concurrency:
+  group: evidence-invariance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare-static-trees:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      HOME: /root
+      FROZEN_BASE: 9abd3f03393a15213236495854e7a239563bcc7b
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Require exact base and evidence-only file inventory
+        shell: bash
+        run: |
+          test "$BASE_SHA" = "$FROZEN_BASE"
+          test "$(git -C base rev-parse HEAD)" = "$FROZEN_BASE"
+          test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import {execFileSync} from 'node:child_process'
+          const read=dir=>new Map(execFileSync('git',['-C',dir,'ls-tree','-r','--full-tree','-z','HEAD'],{encoding:'utf8'}).split('\0').filter(Boolean).map(row=>{const [identity,path]=row.split('\t');return [path,identity]}))
+          const a=read('base'),b=read('candidate')
+          const changed=[...new Set([...a.keys(),...b.keys()])].filter(p=>a.get(p)!==b.get(p)).sort()
+          const expected=[".github/workflows/document-accessibility-order.yml",".github/workflows/evidence-only-build-invariance.yml","app/e2e/pdfSign.spec.ts","docs/architecture/PT-GAP-392-accessibility-diagnostics.md","docs/qa/PT-QA-003-r2-output-matrix.md","docs/tools/PT-ADV-012-redaction-review-prototype.md","spike/pt-3d-inert-stream-409/README.md","spike/pt-3d-inert-stream-409/probe.py","spike/pt-3d-inert-stream-409/report.json","spike/pt-accessibility-order-eval/verify_parent_tree.py","spike/pt-existing-image-inventory-412/README.md","spike/pt-existing-image-inventory-412/probe.py","spike/pt-existing-image-inventory-412/report.json","spike/pt-pdfx-tree-bounds-398/README.md","spike/pt-pdfx-tree-bounds-398/probe.py","spike/pt-pdfx-tree-bounds-398/report.json","spike/pt-sp-004/independent-redaction-gate.md","spike/pt-sp-004/independent-redaction-gate.py","spike/pt-sp-004/independent-redaction-shared-xobject-report.json"]
+          assert.deepEqual(changed,expected)
+          const allowed={".github/workflows/document-accessibility-order.yml":"100644 blob ae2dbf37d6e74d7b99dc360f0fe476eca8905c4b","docs/architecture/PT-GAP-392-accessibility-diagnostics.md":"100644 blob 3f555f9c14f1b017ef894d393a0163aea1f30d00","spike/pt-accessibility-order-eval/verify_parent_tree.py":"100644 blob a01ab8681e3f43e8db621f9b5fbad3993675edc8","spike/pt-3d-inert-stream-409/README.md":"100644 blob 4a70d71f9e748ffe2ddc5045877f000723ca443b","spike/pt-3d-inert-stream-409/probe.py":"100644 blob d9652019398ccb6383205460816b7ec5ec7445d7","spike/pt-3d-inert-stream-409/report.json":"100644 blob 816780633de5d8954d13af6a085f1ae9c1043123","spike/pt-pdfx-tree-bounds-398/README.md":"100644 blob bc77d50dbcbb76922686a63c1703f67df1c2d1e3","spike/pt-pdfx-tree-bounds-398/probe.py":"100644 blob b5491729171607d9e24f748a4f63bc2d525a2d4d","spike/pt-pdfx-tree-bounds-398/report.json":"100644 blob 466951ce4ee8a71c15024b224af46c9fbb24f9e7","spike/pt-existing-image-inventory-412/README.md":"100644 blob 109c9f25327690d802a87895baf7782e3c9cec85","spike/pt-existing-image-inventory-412/probe.py":"100644 blob 944738b945f8a0829dfd987751f8771b7352b5d6","spike/pt-existing-image-inventory-412/report.json":"100644 blob 3bb4522772831c1c9637a26d02f23c4936038ee4","app/e2e/pdfSign.spec.ts":"100644 blob 6f54e3fe82cbbe0ff7239030498cdda385e2a34c","docs/qa/PT-QA-003-r2-output-matrix.md":"100644 blob 42b198dae5dc451941ea937f6de95024a095b1ca","docs/tools/PT-ADV-012-redaction-review-prototype.md":"100644 blob d87a5a22f420b64822faf7682dd73f39599b41c0","spike/pt-sp-004/independent-redaction-gate.md":"100644 blob 63106bcb3f0ee578e4cb2a249aac4dfcee7cd4c7","spike/pt-sp-004/independent-redaction-gate.py":"100644 blob e2217b21eb546616d5d368e6de37ebf993619086","spike/pt-sp-004/independent-redaction-shared-xobject-report.json":"100644 blob 0ffed726052930f374da7387d0ee169b1e6ee852"}
+          for(const [path,identity] of Object.entries(allowed))assert.equal(b.get(path),identity,path)
+          for(const path of changed)assert.ok(!/^(app\/src\/|app\/public\/|app\/package|app\/vite|app\/index\.html|scripts\/|\.github\/workflows\/deploy-pages\.yml)/.test(path),path)
+          assert.deepEqual(a.get('app/package-lock.json'),b.get('app/package-lock.json'))
+          console.log('Exact evidence-only path/blob inventory passed:',changed.length,'paths')
+          JS
+      - name: Build exact baseline and candidate for both domains
+        shell: bash
+        run: |
+          set -euo pipefail
+          for checkout in base candidate; do
+            (
+              cd "$checkout/app"
+              npm ci
+              node ../scripts/check_supply_chain.mjs --self-test --write-notices
+              for domain in legacy custom; do
+                if [ "$domain" = custom ]; then export PDF_TOOLS_CUSTOM_DOMAIN=1; else unset PDF_TOOLS_CUSTOM_DOMAIN; fi
+                npm run build
+                if [ "$domain" = custom ]; then node ../scripts/verify-custom-domain.mjs dist; fi
+                (cd dist && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/$checkout-$domain.sha256"
+              done
+            )
+          done
+          for domain in legacy custom; do
+            diff -u "$RUNNER_TEMP/base-$domain.sha256" "$RUNNER_TEMP/candidate-$domain.sha256"
+            sha256sum "$RUNNER_TEMP/candidate-$domain.sha256"
+            printf '%s: byte-identical complete relative-file inventory before canary injection\n' "$domain"
+          done
+      # No source, generated PDF or site artifacts are uploaded. No push/deploy trigger.

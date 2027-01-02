@@ -93,11 +93,18 @@ test('declines a structural digital signature indicator before placing a mark', 
   await expect(page.getByRole('button',{name:'Add visual signature',exact:true})).toHaveCount(0)
 })
 
-test('can draw, undo, and cancel a local signature without retaining a draft', async ({ page }, testInfo) => {
+test('can draw, undo, cancel and download a local visual mark without retaining a canceled draft', async ({ page }, testInfo) => {
+  test.setTimeout(60_000)
   const d = await PDFDocument.create()
-  d.addPage([300,400])
+  d.addPage([300,400]).drawText('Untouched control page', {x: 25, y: 170})
+  const target = d.addPage([300,400])
+  target.drawText('Selected rotated page', {x: 25, y: 170})
+  target.setCropBox(15, 20, 270, 350)
+  target.setRotation(degrees(90))
+  const sourceBytes = await d.save()
   await page.goto('sign-pdf/')
-  await page.locator('input[type=file]').setInputFiles({name:'draw-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(await d.save())})
+  await page.locator('input[type=file]').setInputFiles({name:'draw-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(sourceBytes)})
+  await page.getByRole('combobox',{name:'Preview page',exact:true}).selectOption('2')
   const add = page.getByRole('button',{name:'Add visual signature',exact:true})
   const method = page.getByRole('radio',{name:'Draw',exact:true})
   const preview = page.getByRole('button',{name:'Create preview',exact:true})
@@ -135,4 +142,46 @@ test('can draw, undo, and cancel a local signature without retaining a draft', a
   await method.check()
   await expect(undo).toBeDisabled()
   await expect(page.getByRole('img',{name:'Preview of your visual signature'})).toHaveCount(0)
+  await expect(page.getByText('A visible mark only. It does not create a digital certificate or verify identity.',{exact:false})).toBeVisible()
+  await drawStroke()
+  await preview.click()
+  await page.getByRole('button',{name:'Use visual signature',exact:true}).click()
+  await expect(page.getByRole('button',{name:'Visual signature 1, page 2',exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Review signed copy',exact:true}).click()
+  const downloadButton = page.getByRole('button',{name:'Download visually signed PDF',exact:true})
+  await expect(downloadButton).toBeEnabled()
+  const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()])
+  expect(download.suggestedFilename()).toBe('draw-fixture-visually-signed.pdf')
+  const dir = await mkdtemp(join(tmpdir(),'drawn-sign-download-'))
+  try {
+    const source = join(dir,'source.pdf'), output = join(dir,'result.pdf')
+    await writeFile(source, sourceBytes)
+    await download.saveAs(output)
+    execFileSync('python3',['-c',`import pymupdf as p, sys
+with p.open(sys.argv[1]) as source, p.open(sys.argv[2]) as output:
+    assert not output.is_repaired
+    assert len(source) == len(output) == 2 and not output.is_form_pdf
+    for a, b in zip(source, output):
+        assert a.cropbox == b.cropbox and a.rotation == b.rotation
+        assert a.get_text() == b.get_text() and not list(b.annots() or [])
+    assert source[0].get_pixmap().samples == output[0].get_pixmap().samples
+    assert not output[0].get_image_info() and len(output[1].get_image_info()) == 1
+    # The new image's visible bounds are in rotated display coordinates.
+    image = output[1].get_image_info()[0]
+    bounds = p.Rect(image['bbox']) * output[1].rotation_matrix
+    bounds = p.Rect(bounds.x0 - 2, bounds.y0 - 2, bounds.x1 + 2, bounds.y1 + 2)
+    a, b = source[1].get_pixmap(), output[1].get_pixmap()
+    assert (a.width, a.height, a.n) == (b.width, b.height, b.n)
+    old, new = memoryview(a.samples), memoryview(b.samples)
+    changed = 0
+    for i in range(a.width * a.height):
+        offset = i * a.n
+        if max(abs(old[offset + c] - new[offset + c]) for c in range(a.n)) > 2:
+            changed += 1
+            assert bounds.contains(p.Point(i % a.width, i // a.width)), (i, bounds)
+    assert changed > 0, 'visible drawn mark was absent'
+`,source,output],{stdio:'pipe'})
+  } finally { await rm(dir,{recursive:true,force:true}) }
+  await page.getByRole('button',{name:'Start over',exact:true}).click()
+  await expect(downloadButton).toHaveCount(0)
 })

@@ -1,0 +1,135 @@
+{
+  "refusals": {
+    "bad_angle": "invalid rotation",
+    "bad_box": "non-positive or non-finite box",
+    "cycle": "parent cycle",
+    "depth": "depth limit",
+    "missing": "missing parent before catalog root",
+    "outside": "crop outside media: not supported"
+  },
+  "scope": "synthetic raw page tree; not PDF/X conformance",
+  "valid": {
+    "override": {
+      "independent": {
+        "raw_declarations_verified": true,
+        "renderer_page_extent": [
+          150.0,
+          240.0
+        ]
+      },
+      "inventory": {
+        "ArtBox": {
+          "source": null,
+          "value": [
+            25.0,
+            35.0,
+            175.0,
+            275.0
+          ]
+        },
+        "BleedBox": {
+          "source": null,
+          "value": [
+            25.0,
+            35.0,
+            175.0,
+            275.0
+          ]
+        },
+        "TrimBox": {
+          "source": 4,
+          "value": [
+            30.0,
+            40.0,
+            170.0,
+            270.0
+          ]
+        },
+        "chain": [
+          4,
+          6,
+          5,
+          2
+        ],
+        "crop": [
+          25.0,
+          35.0,
+          175.0,
+          275.0
+        ],
+        "crop_source": 6,
+        "media": [
+          10.0,
+          20.0,
+          210.0,
+          320.0
+        ],
+        "media_source": 2,
+        "rotation": 0,
+        "rotation_source": 4
+      },
+      "sha256": "084766fa99ca970fecf2e0eb93948c2ec4a823f6c0434ee0773eb9035478217c"
+    },
+    "valid": {
+      "independent": {
+        "raw_declarations_verified": true,
+        "renderer_page_extent": [
+          250.0,
+          160.0
+        ]
+      },
+      "inventory": {
+        "ArtBox": {
+          "source": null,
+          "value": [
+            20.0,
+            30.0,
+            180.0,
+            280.0
+          ]
+        },
+        "BleedBox": {
+          "source": null,
+          "value": [
+            20.0,
+            30.0,
+            180.0,
+            280.0
+          ]
+        },
+        "TrimBox": {
+          "source": 4,
+          "value": [
+            30.0,
+            40.0,
+            170.0,
+            270.0
+          ]
+        },
+        "chain": [
+          4,
+          6,
+          5,
+          2
+        ],
+        "crop": [
+          20.0,
+          30.0,
+          180.0,
+          280.0
+        ],
+        "crop_source": 5,
+        "media": [
+          10.0,
+          20.0,
+          210.0,
+          320.0
+        ],
+        "media_source": 2,
+        "rotation": 90,
+        "rotation_source": 6
+      },
+      "sha256": "c8eeac6bdb2afa7edd5becaf1f31877100edd39a2edb42764404e3ee8559c747"
+    }
+  }
+}
