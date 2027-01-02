@@ -108,6 +108,7 @@ jobs:
           receipts=$(mktemp -d "$RUNNER_TEMP/accessibility392-order.XXXXXX")
           PDF_ACCESSIBILITY_ORDER_RECEIPTS="$receipts" npx vitest run src/__tests__/documentAccessibility.test.ts --maxWorkers=2
           "$RUNNER_TEMP/accessibility-order-reader/bin/python3" ../spike/pt-accessibility-order-eval/verify.py "$receipts"
+          "$RUNNER_TEMP/accessibility-order-reader/bin/python3" ../spike/pt-accessibility-order-eval/verify_parent_tree.py
       - name: Actual Document Info browser route against legacy build
         run: |
           npm run build
