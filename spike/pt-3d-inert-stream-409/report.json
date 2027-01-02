@@ -1,0 +1,113 @@
+{
+  "cases": {
+    "auto": {
+      "independent": {
+        "xref_dictionaries_verified": true
+      },
+      "inventory": {
+        "action_keys_declared": false,
+        "activation_declared": true,
+        "annotation_subtype": "/3D",
+        "annotation_xref": 6,
+        "disposition": "refuse_3d_review",
+        "model_stream": true,
+        "model_subtype": "/U3D",
+        "model_type": "/3D",
+        "model_xref": 5,
+        "reason": "activation/action declaration; never execute"
+      },
+      "sha256": "438c7f3b7087358ff05112643c9cb2284e4888ac02c8b793bf35f2d66d4f84e7"
+    },
+    "missing": {
+      "independent": {
+        "xref_dictionaries_verified": true
+      },
+      "inventory": {
+        "action_keys_declared": false,
+        "activation_declared": false,
+        "annotation_subtype": "/3D",
+        "annotation_xref": 6,
+        "disposition": "refuse_3d_review",
+        "model_stream": false,
+        "model_subtype": null,
+        "model_type": null,
+        "model_xref": null,
+        "reason": "missing model declaration"
+      },
+      "sha256": "ec1284da59cf676e9914292406ffd69f8751fcfb31f305516abe1258760b6dee"
+    },
+    "nonstream": {
+      "independent": {
+        "xref_dictionaries_verified": true
+      },
+      "inventory": {
+        "action_keys_declared": false,
+        "activation_declared": false,
+        "annotation_subtype": "/3D",
+        "annotation_xref": 6,
+        "disposition": "refuse_3d_review",
+        "model_stream": false,
+        "model_subtype": null,
+        "model_type": "/3D",
+        "model_xref": 5,
+        "reason": "model declaration is not a stream"
+      },
+      "sha256": "b71129cf43984947e5673a3b6f7cb6ee3e8371deb27105a72dba4361ed689cbd"
+    },
+    "prc": {
+      "independent": {
+        "xref_dictionaries_verified": true
+      },
+      "inventory": {
+        "action_keys_declared": false,
+        "activation_declared": false,
+        "annotation_subtype": "/3D",
+        "annotation_xref": 6,
+        "disposition": "refuse_3d_review",
+        "model_stream": true,
+        "model_subtype": "/PRC",
+        "model_type": "/3D",
+        "model_xref": 5,
+        "reason": "declared subtype only; model validity unverified"
+      },
+      "sha256": "040a01de2ca61233bc5adc12813434b53b5b00819dd2dc1bd06c239404046f12"
+    },
+    "u3d": {
+      "independent": {
+        "xref_dictionaries_verified": true
+      },
+      "inventory": {
+        "action_keys_declared": false,
+        "activation_declared": false,
+        "annotation_subtype": "/3D",
+        "annotation_xref": 6,
+        "disposition": "refuse_3d_review",
+        "model_stream": true,
+        "model_subtype": "/U3D",
+        "model_type": "/3D",
+        "model_xref": 5,
+        "reason": "declared subtype only; model validity unverified"
+      },
+      "sha256": "13089708d126732520ecc29a9d19df5efa40ca8361f02dc7becbda52aa567eb4"
+    },
+    "unknown": {
+      "independent": {
+        "xref_dictionaries_verified": true
+      },
+      "inventory": {
+        "action_keys_declared": false,
+        "activation_declared": false,
+        "annotation_subtype": "/3D",
+        "annotation_xref": 6,
+        "disposition": "refuse_3d_review",
+        "model_stream": true,
+        "model_subtype": "/UnsupportedFixture",
+        "model_type": "/3D",
+        "model_xref": 5,
+        "reason": "unknown stream declaration"
+      },
+      "sha256": "fd1e5922556b48d15c61eb586f1a9356043f73a4fe0ff92f710b32d1c301f559"
+    }
+  },
+  "scope": "synthetic inert 3D metadata; not valid 3D review"
+}
