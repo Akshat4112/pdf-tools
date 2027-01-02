@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { verifyOutput } from '../src/outputs/verify'
 import { readableOutputStem } from '../src/security/fileNames'
-import type { CandidateOptions, CandidateResponse } from './protocol'
+import { parseCandidateResponse } from './protocol'
+import type { CandidateOptions } from './protocol'
 import { verifyCandidateText } from './verifyCandidateText'
 import './workspace.css'
 
@@ -125,13 +126,15 @@ export function DocumentConversionWorkspace({ title, formats, hint, byteLimit, p
       fail('This browser could not run local conversion.')
     }
     worker.onmessageerror = () => fail('This browser could not read the conversion result.')
-    worker.onmessage = async ({ data }: MessageEvent<CandidateResponse>) => {
-      if (running.current !== job) return
+    let received = false
+    worker.onmessage = async ({ data }: MessageEvent<unknown>) => {
+      if (running.current !== job || received) return
+      received = true
       worker.terminate()
-      if (!data.ok) { fail(data.message); return }
-      const { bytes, pageCount, expectedPageText } = data.result
       try {
-        if (!Number.isInteger(pageCount) || pageCount < 1 || pageCount > pageLimit) throw new Error()
+        const response = parseCandidateResponse(data, pageLimit)
+        if (!response.ok) { fail(response.message); return }
+        const { bytes, pageCount, expectedPageText } = response.result
         const out = await verifyOutput({
           name: readableOutputStem(selected.name) + '.pdf', mimeType: 'application/pdf', bytes, expectedPages: pageCount,
         })
