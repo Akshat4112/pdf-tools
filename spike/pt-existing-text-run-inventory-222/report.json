@@ -1,0 +1,154 @@
+{
+  "overlay_negative": {
+    "old_text_extracted": true,
+    "refused": "font resource profile",
+    "visual_reference_exact": true
+  },
+  "positive": {
+    "duplicate": {
+      "checks": {
+        "changed_pixels_confined": true,
+        "font_size_and_geometry_unchanged": true,
+        "image_geometry_preserved": true,
+        "independent_reference_pixels": true,
+        "old_operand_occurrence_reduced_by_one": true,
+        "only_selected_stream_operand_changed": true,
+        "other_text_geometry_and_contents": true,
+        "selected_text_at_original_origin": true,
+        "unaffected_image_stream_bytes": true,
+        "unaffected_page_pixels": true,
+        "unaffected_page_stream_bytes": true
+      },
+      "output_sha256": "09568929f3ad5304b557e7753231026af59bb6281aa7c24903d9dc0bd3acbf7e",
+      "selection": {
+        "baseline": [
+          20,
+          50
+        ],
+        "content_xref": 8,
+        "document_sha256": "999fbff59d9b4157c22c25821c298449382f5d1a0e1a5c71fda54e4a46bdb67d",
+        "font_resource": "/Alpha",
+        "font_size": 16,
+        "operator": 3,
+        "page": 0,
+        "page_xref": 4,
+        "text": "111"
+      },
+      "single_revision": true,
+      "source_sha256": "999fbff59d9b4157c22c25821c298449382f5d1a0e1a5c71fda54e4a46bdb67d"
+    },
+    "normal": {
+      "checks": {
+        "changed_pixels_confined": true,
+        "font_size_and_geometry_unchanged": true,
+        "image_geometry_preserved": true,
+        "independent_reference_pixels": true,
+        "old_operand_occurrence_reduced_by_one": true,
+        "only_selected_stream_operand_changed": true,
+        "other_text_geometry_and_contents": true,
+        "selected_text_at_original_origin": true,
+        "unaffected_image_stream_bytes": true,
+        "unaffected_page_pixels": true,
+        "unaffected_page_stream_bytes": true
+      },
+      "output_sha256": "42fa528c96f805ed8191b7a37c8fcdfc8e67966d5bf7390ca7b1ffca87d84828",
+      "selection": {
+        "baseline": [
+          20,
+          50
+        ],
+        "content_xref": 8,
+        "document_sha256": "fc606b9a8a718ced69ddb2ab8c3289545158f50fefe699b835416c3101a39d1a",
+        "font_resource": "/Alpha",
+        "font_size": 16,
+        "operator": 3,
+        "page": 0,
+        "page_xref": 4,
+        "text": "111"
+      },
+      "single_revision": true,
+      "source_sha256": "fc606b9a8a718ced69ddb2ab8c3289545158f50fefe699b835416c3101a39d1a"
+    },
+    "rename": {
+      "checks": {
+        "changed_pixels_confined": true,
+        "font_size_and_geometry_unchanged": true,
+        "image_geometry_preserved": true,
+        "independent_reference_pixels": true,
+        "old_operand_occurrence_reduced_by_one": true,
+        "only_selected_stream_operand_changed": true,
+        "other_text_geometry_and_contents": true,
+        "selected_text_at_original_origin": true,
+        "unaffected_image_stream_bytes": true,
+        "unaffected_page_pixels": true,
+        "unaffected_page_stream_bytes": true
+      },
+      "output_sha256": "8bc6960a0c5af35edf9d22ff7f1506dc0c40d5ad7532dc5ebeee8e11ef76a77b",
+      "selection": {
+        "baseline": [
+          20,
+          50
+        ],
+        "content_xref": 8,
+        "document_sha256": "023288a7edc1f9bec990a1ff521856c5b7accc05e211b6b8ad1ad2d6232b6b76",
+        "font_resource": "/Renamed",
+        "font_size": 16,
+        "operator": 3,
+        "page": 0,
+        "page_xref": 4,
+        "text": "111"
+      },
+      "single_revision": true,
+      "source_sha256": "023288a7edc1f9bec990a1ff521856c5b7accc05e211b6b8ad1ad2d6232b6b76"
+    },
+    "reorder": {
+      "checks": {
+        "changed_pixels_confined": true,
+        "font_size_and_geometry_unchanged": true,
+        "image_geometry_preserved": true,
+        "independent_reference_pixels": true,
+        "old_operand_occurrence_reduced_by_one": true,
+        "only_selected_stream_operand_changed": true,
+        "other_text_geometry_and_contents": true,
+        "selected_text_at_original_origin": true,
+        "unaffected_image_stream_bytes": true,
+        "unaffected_page_pixels": true,
+        "unaffected_page_stream_bytes": true
+      },
+      "output_sha256": "2efd702c94fc74502405e2d192d4ac547a8d7cf9d593483e4f766d5f0211df2b",
+      "selection": {
+        "baseline": [
+          10,
+          40
+        ],
+        "content_xref": 8,
+        "document_sha256": "2ebeb09af6aedc6d6a8d20b11295be0994141ea365356b7db6fcd8c0ef063801",
+        "font_resource": "/Alpha",
+        "font_size": 18,
+        "operator": 8,
+        "page": 0,
+        "page_xref": 4,
+        "text": "111"
+      },
+      "single_revision": true,
+      "source_sha256": "2ebeb09af6aedc6d6a8d20b11295be0994141ea365356b7db6fcd8c0ef063801"
+    }
+  },
+  "refusals": {
+    "extra": "unsupported image operators",
+    "font": "font/encoding unsupported",
+    "glyph": "glyph/reflow unsupported",
+    "length_change": "glyph/reflow unsupported",
+    "multistream": "non-reference /Contents",
+    "no_op": "no-op replacement",
+    "overlap": "overlapping/nearby geometry unsupported",
+    "reflow": "glyph/reflow unsupported",
+    "rotation": "rotation unsupported",
+    "shared": "shared content stream unsupported",
+    "skew": "text transform or size unsupported",
+    "stale": "stale or unknown selection",
+    "tj": "unsupported text operators",
+    "unsupported_replacement": "glyph/reflow unsupported"
+  },
+  "scope": "synthetic-only bounded standard Helvetica digit run replacement"
+}
