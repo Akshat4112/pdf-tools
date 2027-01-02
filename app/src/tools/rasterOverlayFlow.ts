@@ -9,7 +9,7 @@ import {renderPdfPageImage} from '../engines/pdfRaster'
 import {validateFile} from '../validation/validate'
 import {verifyOutput} from '../outputs/verify'
 import {toolError,type ToolError} from '../registry'
-import {placement,tintPixels,limits,type Options,type Channel} from './rasterOverlayPlan'
+import {placement,resolvePageMapping,tintPixels,limits,type Options,type Channel} from './rasterOverlayPlan'
 
 export interface Source {displayName:string;bytes:Uint8Array}
 interface Page {geometry:PosterGeometry;raster:PdfImagePagePlan}
@@ -162,16 +162,18 @@ export async function rasterOverlay(base:Source,top:Source,settings:Options,sign
   checkSources(base,top)
   first=await inspectOrdinary({displayName:base.displayName,bytes:new Uint8Array(base.bytes)},signal)
   second=await inspectOrdinary({displayName:top.displayName,bytes:new Uint8Array(top.bytes)},signal)
-  if(first.pages.length!==second.pages.length)throw failure('E-CONFIG-01','Choose PDFs with matching page counts (1–4 pages each).','fix-field')
+  let mapping:number[]
+  try{mapping=resolvePageMapping(first.pages.length,second.pages.length,config.pageMapping)}
+  catch(e){throw failure('E-CONFIG-01',e instanceof Error?e.message:'Choose valid page mapping.','fix-field')}
   if([...first.pages,...second.pages].reduce((n,p)=>n+p.raster.width*p.raster.height,0)>limits.totalPixels)throw unsupported()
-  let plan:ReturnType<typeof placement>[]
-  try{plan=first.pages.map((p,i)=>placement(p.geometry,second!.pages[i].geometry,config))}
+  let plan:(ReturnType<typeof placement>&{overlayPage:number})[]
+  try{plan=first.pages.map((p,i)=>({...placement(p.geometry,second!.pages[mapping[i]-1].geometry,config),overlayPage:mapping[i]}))}
   catch(e){if(e instanceof Error&&e.message.startsWith('Overlay would extend'))throw failure('E-CONFIG-01','Overlay would extend outside a base page. Reduce scale or offsets.','fix-field');throw failure('E-CONFIG-01','Choose valid opacity, scale, offsets, alignment and color channels.','fix-field')}
   const output=await PDFDocument.create({updateMetadata:false}),frames:Uint8Array[]=[]
   let total=0
   for(let i=0;i<plan.length;i++){
    signal.throwIfAborted()
-   const a=first.pages[i],b=second.pages[i],p=plan[i],w=a.raster.width,h=a.raster.height
+   const a=first.pages[i],p=plan[i],b=second.pages[p.overlayPage-1],w=a.raster.width,h=a.raster.height
    const frame=canvas(w,h)
    try{
     frame.g.fillStyle='#fff';frame.g.fillRect(0,0,w,h)

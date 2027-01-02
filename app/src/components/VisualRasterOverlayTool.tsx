@@ -23,7 +23,7 @@ export default function VisualRasterOverlayTool({onBack,onExit}:{onBack():void;o
  const reset=useCallback(()=>{clearFiles();setOptions(defaults);setAck(false);setStatus('Read the visual-copy limitations first.')},[clearFiles])
  function cancel(){invalidate();setStatus('Cancelled. No output prepared.');requestAnimationFrame(()=>prepareButton.current?.focus())}
  function change(patch:Partial<Options>){invalidate();setOptions(o=>({...o,...patch}));setStatus('Settings changed. Prepare a new visual preview.')}
- function choose(which:'base'|'top',file:File|null){invalidate();(which==='base'?setBase:setTop)(file);setStatus('Selection changed. Prepare a new visual preview.')}
+ function choose(which:'base'|'top',file:File|null){invalidate();(which==='base'?setBase:setTop)(file);setOptions(o=>({...o,pageMapping:''}));setStatus('Selection changed. Prepare a new visual preview.')}
  useEffect(()=>{
   // The bfcache snapshot must not retain old file inputs, review DOM or URLs.
   // Flush the reset before pagehide returns; also discard a persisted restored view.
@@ -101,7 +101,7 @@ export default function VisualRasterOverlayTool({onBack,onExit}:{onBack():void;o
   <header className="tool-header"><h1 className="tool-heading" tabIndex={-1} ref={heading}>Compare PDFs: visual overlay (image-only)</h1><p className="tool-subtitle">Pair pages of two ordinary static PDFs and create a separate, flattened 96 dpi image-only PDF.</p></header>
   <section className="panel" aria-label="Visual-copy limitations">
    <p><strong>Raster-only output:</strong> Selectable text, vector editability, document structure, annotations, metadata and original page resources are not preserved. No editable PDF layers or color-management certification. The original files stay unchanged. It is not redaction, sanitation, a difference classifier or a vector-preserving overlay.</p>
-   <p>Only 1–4 matching pages, 10 MiB combined, ordinary physical pages and bounded render memory. Detected unsupported declared structures, signed/encrypted/interactive files, annotations, advanced resources and out-of-bounds placements are refused. Color channels are optional luminance-based red/blue visual ink tints; white becomes transparent in a tinted layer, not a faithful recoloring. White artwork in original-color mode may obscure the base. Inspect every actual output page.</p>
+   <p>Only 1–4 pages in each PDF, 10 MiB combined, ordinary physical pages and bounded render memory. Detected unsupported declared structures, signed/encrypted/interactive files, annotations, advanced resources and out-of-bounds placements are refused. Color channels are optional luminance-based red/blue visual ink tints; white becomes transparent in a tinted layer, not a faithful recoloring. White artwork in original-color mode may obscure the base. Inspect every actual output page.</p>
    <label className="raster-overlay-check"><input ref={ackInput} type="checkbox" checked={ack} onChange={e=>{clearFiles();setAck(e.target.checked);setStatus(e.target.checked?'Choose the two ordinary PDFs.':'Read the visual-copy limitations first.')}}/>I understand this is a raster-only visual copy and loses selectable text and vector editability.</label>
   </section>
   <section className="panel" aria-label="Visual overlay source and settings">
@@ -111,6 +111,8 @@ export default function VisualRasterOverlayTool({onBack,onExit}:{onBack():void;o
    <label className="raster-overlay-field">Overlay PDF <input ref={topInput} disabled={!ack} type="file" accept=".pdf,application/pdf" onChange={e=>choose('top',e.target.files?.[0]??null)}/></label>
    {top&&<p>Overlay PDF chosen ({top.size} bytes).</p>}
    <div className="raster-overlay-settings">
+    <label>Overlay page mapping (optional) <input type="text" maxLength={64} value={options.pageMapping??''} placeholder="2, 1, 2, 1" aria-describedby="overlay-page-mapping-help" onChange={e=>change({pageMapping:e.target.value})}/></label>
+    <p id="overlay-page-mapping-help">Leave blank for matching page counts in order. Or list one overlay page number per base page, separated by commas (e.g. 2, 1, 2, 1). Repeats are allowed. All base pages stay in order; choosing a new source clears the mapping.</p>
     <label>Alignment <select value={options.alignment} onChange={e=>change({alignment:e.target.value as Options['alignment']})}><option value="center">Fit centered</option><option value="top-left">Fit top left</option></select></label>
     <label>Opacity (5–100%) <input type="number" min="5" max="100" value={Number.isFinite(options.opacity*100)?options.opacity*100:''} onChange={e=>change({opacity:e.target.valueAsNumber/100})}/></label>
     <label>Scale relative to fit (10–100%) <input type="number" min="10" max="100" value={Number.isFinite(options.scale*100)?options.scale*100:''} onChange={e=>change({scale:e.target.valueAsNumber/100})}/></label>
@@ -128,6 +130,7 @@ export default function VisualRasterOverlayTool({onBack,onExit}:{onBack():void;o
    {error&&<p role="alert" className="warning">{error}</p>}
   </section>
   {result&&<section className="panel" aria-label="Verified visual copy"><h2 className="panel-title" ref={reviewHeading} tabIndex={-1}>Review exact raster-only PDF</h2><label>Preview page <select value={page} onChange={e=>{stopPreview();setPreviewReady(false);setDownloadConsent(false);setPage(Number(e.target.value))}}>{result.plan.map((_,i)=><option key={i} value={i+1}>{i+1}</option>)}</select></label>
+   <p>Base page {page} → overlay page {result.plan[page-1].overlayPage}.</p>
    <p>Overlay position from bottom left: {result.plan[page-1].x.toFixed(2)}, {result.plan[page-1].y.toFixed(2)} pt. Size: {result.plan[page-1].w.toFixed(2)} × {result.plan[page-1].h.toFixed(2)} pt; opacity {Math.round(options.opacity*100)}%.</p>
    <canvas key={page} ref={canvas} role="img" aria-label={'Rendered raster-only PDF page '+page} data-preview-ready={previewReady?'true':undefined} className="raster-overlay-canvas"/>
    <p>{rendered.length}/{result.plan.length} pages previewed.</p>
