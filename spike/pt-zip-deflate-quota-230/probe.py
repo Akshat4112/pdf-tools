@@ -17,7 +17,7 @@ MAX_COUNT=16
 MAX_RATIO=64
 MAX_NAME=60
 PLAIN=re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,59}\Z",re.ASCII)
-RESERVED_DEVICES={"con","prn","aux","nul",*("com"+str(i) for i in range(1,10)),*("lpt"+str(i) for i in range(1,10))}
+RESERVED_DEVICES={"con","prn","aux","nul",*("com"+str(i) for i in range(10)),*("lpt"+str(i) for i in range(10))}
 ZIP_MARKERS=(b"PK\x03\x04",b"PK\x01\x02",b"PK\x05\x06",b"PK\x07\x08",b"PK\x06\x06",b"PK\x06\x07")
 CL=struct.Struct("<4s6H3I5H2I")
 LH=struct.Struct("<4s5H3I2H")
@@ -257,6 +257,8 @@ def main():
         "reserved_lpt1":authored_archive([("LPT1.png",png((1,2,3)))]),
         "reserved_prn_multi_extension":authored_archive([("prn.extra.png",png((1,2,3)))]),
         "reserved_com9_casefold":authored_archive([("cOm9.png",png((1,2,3)))]),
+        "reserved_com0_app_policy":authored_archive([("COM0.png",png((1,2,3)))]),
+        "reserved_lpt0_app_policy":authored_archive([("LPT0.png",png((1,2,3)))]),
         "forged_size":patch_sizes(compressed,declared=100),
         "forged_larger_size":patch_sizes(compressed,declared=3000),
         "local_size_mismatch":bytes(mismatch),
